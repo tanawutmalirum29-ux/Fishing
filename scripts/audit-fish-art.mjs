@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fishData } from "../js/fish-data.js";
+import { fishData, catalogLimits } from "../js/fish-data.js";
+import { retiredFish } from "../js/retired-fish.js";
 import { fishPortrait } from "../js/portraits.js";
 import { fishArt } from "../js/art.js";
 import { locationList } from "../js/locations.js";
@@ -15,13 +16,23 @@ const catalogIds = Object.keys(fishData).sort();
 const locationIds = locationList.map(place => place.id).sort();
 assert.deepEqual(catalogIds, locationIds, "Every fishing location needs one catalog");
 
+const activeNames = new Set();
+const retiredNames = new Set(retiredFish.map(f => f.name));
 const usedArtwork = new Map();
 const records = [];
 const statistics = [];
 const csvCell = value => '"' + String(value ?? "").replaceAll('"', '""') + '"';
 for (const location of locationList) {
   let complete = 0;
-  for (const fish of fishData[location.id]) {
+  const fishList = fishData[location.id];
+  assert.equal(fishList.length, 45, location.id + ": expected 45 fish");
+  for (const [rarity, count] of Object.entries(catalogLimits)) {
+    assert.equal(fishList.filter(f => f.rarity === rarity).length, count, location.id + "/" + rarity);
+  }
+  for (const fish of fishList) {
+    assert.ok(!activeNames.has(fish.name) && !retiredNames.has(fish.name), "Duplicate or retired active fish: " + fish.name);
+    activeNames.add(fish.name);
+    assert.ok(fish.minWeight > 0 && fish.maxWeight >= fish.minWeight, "Invalid weights: " + fish.name);
     assert.ok(fish.name && fish.rarity, location.id + ": fish is missing its name or rarity");
     const item = { ...fish, location: location.id };
     const slug = fishPortrait(item);
@@ -45,6 +56,8 @@ for (const location of locationList) {
   statistics.push({ id: location.id, location: location.name, total: fishData[location.id].length, complete });
 }
 
+assert.equal(activeNames.size, 585, "Expected 585 active species");
+assert.equal(retiredNames.size, retiredFish.length, "Duplicate retired fish");
 const actualAssets = (await readdir(imageDir)).filter(name => name.endsWith(".webp")).sort();
 assert.deepEqual(actualAssets, [...usedArtwork.keys()].map(slug => slug + ".webp").sort(),
   "Every WebP asset must belong to exactly one registered fish");

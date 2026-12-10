@@ -83,6 +83,8 @@ jobs:
           node-version: "22"
       - name: Check all fish art against catalog and report
         run: node scripts/audit-fish-art.mjs --check-report
+      - name: Check catalog quotas, rarity odds and saved quest migration
+        run: node scripts/test-catalog.mjs
       - name: Build Workers static assets
         run: node scripts/build-pages.mjs
       - name: Verify Wrangler HTML responses and refresh routing

@@ -86,11 +86,11 @@ a local Wrangler Worker and verifies GET and HEAD requests, content types,
 normal page routes, and the absence of attachment responses. A live
 Cloudflare deployment still needs to be checked after merging.
 
-The catalog currently has **873 distinct fish across 13 locations**.
-There are now **82 unique WebP portraits**, including all 26 of 26 Cosmic fish. The other **791 fish**
+The active catalog has **585 distinct fish across 13 locations**, exactly 45 per location (10 Common, 10 Rare, 10 Epic, 6 Legendary, 4 Mythical, 3 Secret, 2 Cosmic).
+All **82 unique WebP portraits** are retained, including all 26 Cosmic fish. The other **503 active fish**
 must display without a picture until their own illustrated assets are made.
 The old name/rarity-based fallback art was removed by PR #1; do not
-reintroduce it to disguise missing artwork. See
+reintroduce it to disguise missing artwork. The trim retires 296 unillustrated species, adds eight distinct variants using existing same-location/tier weight ranges, and preserves the previous aggregate rarity probabilities. Retired fish are excluded from casts and new quests but their old inventory, museum metadata and sales remain valid. Saved species quests that can no longer be completed are archived with their progress and replaced individually; surviving quest IDs and other saved progress remain intact. See
 `docs/fish-art-coverage.csv` for all species and their exact art status.
 
 Run `node scripts/audit-fish-art.mjs --check-report` to verify that
@@ -124,7 +124,7 @@ nonempty collections and quests and tests repeated navigation (rather than
 testing an empty account only).
 
 Quest generation is lazy so opening Cast Club does not allocate the full
-26k-entry quest catalog. Unique gameplay/quest IDs and persisted save data
+17k-entry active quest catalog. Existing gameplay/quest IDs and persisted save data
 remain unchanged. Static artwork/fonts have a one-hour browser cache; HTML and
 scripts still revalidate so future deploys become available promptly.
 
