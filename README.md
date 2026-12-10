@@ -28,6 +28,16 @@ New and existing accounts receive the bamboo rod, wooden float and 10 bait once.
 
 Rod limits apply to the natural species and status weight ranges. Luck adjusts the relative draw weights by rarity. The five specialist lures target heavier fish, special statuses, Secret/Cosmic fish, bite time or reel-zone width. All catch records, sales, quests and tournament progress use the landed weight.
 
+### Location buffs and live odds
+
+The first 15 minutes of every UTC half-hour slot are boosted; the next 15 minutes are a break. The integer Unix slot selects the location by modulo the current catalog length and a deterministic 32-bit hash selects level 1/2/3 with nominal weights 90%/9.9%/0.1%. The round never restarts at midnight. All clients on the same catalog version and correct clocks agree. Adding locations changes the modulo rotation at deployment; coordinate catalog releases if continuity across versions matters. Client time and future buffs are predictable/manipulable, not server-authoritative.
+
+The shared fishing pool multiplies the existing per-species rarity weight (including legacy count rescaling) by (1 + (rod luck + lure luck)/100 * tier/6), the applicable specialist lure factor, status weight and the eligible natural weight mass. The normalized pool is used by the draw and fitting room. Giant takes the greater of two conditional weight draws. Each successive buff uses nondecreasing likelihood ratios by rarity, so higher tiers cannot lower any upper-tail rarity probability for an eligible loadout. Base weights, equipment prices, luck, weight limits and specialist bonuses are unchanged. Secret/Cosmic boost weights have been moderated to address near-certain high-rarity combinations; level 3 still excludes common fish.
+
+A paid cast persists its original result, equipment, luck and buff slot in a document-scoped receipt. Escape permits one paid retry at a time, retaining the specimen; landing consumes the active receipt before another call can settle it. Reopening the page abandons the old attempt (as before); guest progress is local. Web Locks or an IndexedDB write transaction serialize same-origin save mutations when available. On a browser lacking both, cross-tab concurrency is not guaranteed. Quest and tournament keys remain separate localStorage records; this is not a crash-atomic server transaction. The fitting room shows odds for the next cast, not a reroll of an active specimen.
+
+Run `node scripts/test-tackle.mjs` to validate all 13 × 12 × 13 × 4 = 8,112 loadouts, upper-tail probabilities, countdown boundaries and receipts. `node scripts/simulate-buffs.mjs` compares the old/new buff weights, with seeded landed-catch samples, across every gear/map combination. The simulation assumes every cast lands, excludes gifts and quest rewards, and uses the existing 100 G bait cost. Actual success rates, device performance and long-term economy require playtesting.
+
 ### Economy sample
 
 Run `node scripts/simulate-tackle.mjs` for a seeded simulation of 2,028,000 landed fish across every rod, lure and location. Use `--all` for all gear pairs. This sample visits the 13 locations equally, lands every cast, sells the catch and pays 100 G per bait. Gifts, retries, buffs and quest rewards are excluded.
