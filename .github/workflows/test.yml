@@ -67,6 +67,9 @@ jobs:
       - name: Test stable canvas and automatic fish sales
         if: matrix.browser != 'chromium'
         run: python -m unittest discover -s tests -p test_auto_sell.py -v
+      - name: Verify Retina rod, scene fallback and UI controls
+        if: matrix.browser != 'chromium'
+        run: python -m unittest discover -s tests -p test_ui_audit.py -v
 
 
   workers-routes:
