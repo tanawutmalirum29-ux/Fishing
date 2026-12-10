@@ -54,7 +54,3 @@ python3 -m http.server 3000 --directory dist
 ถ้ามี Cloudflare Pages project อยู่แล้วและต้องการอัปโหลดเอง สามารถใช้ `npx wrangler pages deploy dist --project-name <ชื่อโปรเจกต์ใน Cloudflare>` หลังจาก build เสร็จ (ต้องล็อกอิน Wrangler ก่อน) หรือแก้ค่า build/output ของ Pages project เดิมให้ตรงกับตารางด้านบน
 
 **หมายเหตุ:** ข้อมูลเกมเก็บอยู่ใน `localStorage` ของแต่ละ origin เมื่อเปลี่ยนจากโดเมนเดิมเป็นโดเมน Cloudflare ข้อมูลเซฟจะไม่ย้ายตามเอง การเข้าสู่ระบบ Google ยังไม่เปิดใช้งานเพราะค่า Firebase ใน `auth.js` ยังว่างอยู่ แต่โหมด Guest เล่นได้ตามปกติ
-
-## Cloudflare Workers (รวม Preview)
-
-หากใช้ Workers Builds แทน Pages ให้ตั้ง Root directory เป็นค่าเริ่มต้น, Build command เป็น `node scripts/build-pages.mjs` (หรือเว้นว่างเพื่อใช้ Wrangler custom build), Deploy command สำหรับ production เป็น `npx wrangler deploy` และสำหรับ preview เป็น `npx wrangler preview` ตามการตั้งค่า Cloudflare. ไฟล์ `wrangler.jsonc` กำหนด static assets จาก `dist` และเปิด `previews` แล้ว ชื่อ Worker เริ่มต้นคือ `fishing`; หากชื่อใน Dashboard ต่างกัน ให้ปรับ `name` ให้ตรงกัน. ไม่ต้องตั้ง Pages output directory ใน Workers.
