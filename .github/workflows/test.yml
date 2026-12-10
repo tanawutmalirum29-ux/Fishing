@@ -17,11 +17,16 @@ jobs:
       - uses: actions/checkout@v6
       - name: Build and validate static assets
         run: node scripts/build-pages.mjs
+      - name: Validate Cloudflare Workers Preview configuration
+        run: |
+          node -e 'const c=JSON.parse(require("fs").readFileSync("wrangler.jsonc","utf8")); if (!c.previews || c.assets.directory !== "./dist" || c.build.command !== "node scripts/build-pages.mjs") process.exit(1)'
       - name: Check published files
         run: |
           test -f dist/index.html
-          test -f dist/storageตกปลา.html
-          test -f dist/museumตกปลา.html
+          test -f dist/storage.html
+          test -f dist/museum.html
+          test -f dist/tournament.html
+          test -f dist/_redirects
           test -f dist/assets/scenes/river.webp
           test -f dist/js/save.js
           test ! -e dist/tests
@@ -29,7 +34,13 @@ jobs:
           test ! -e dist/.github
 
   browser:
-    name: Fishing flows in Chromium
+    name: Game checks (${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      BROWSER_ENGINE: ${{ matrix.browser }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -39,7 +50,11 @@ jobs:
           python-version: "3.12"
       - name: Install the browser test runner
         run: python -m pip install "playwright==1.56.0"
-      - name: Install Chromium on supported Ubuntu
-        run: python -m playwright install --with-deps chromium
-      - name: Run the game tests
+      - name: Install the selected browser
+        run: python -m playwright install --with-deps "$BROWSER_ENGINE"
+      - name: Run gameplay and viewport checks
+        if: matrix.browser == 'chromium'
         run: python -m unittest discover -s tests -v
+      - name: Run viewport and collection checks
+        if: matrix.browser != 'chromium'
+        run: python -m unittest discover -s tests -p test_viewports.py -v

@@ -1,4 +1,4 @@
-import { speciesByName } from "./locationตกปลา.js";
+import { speciesByName } from "./locations.js";
 
 export function stored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }

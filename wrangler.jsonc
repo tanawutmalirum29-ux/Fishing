@@ -1,0 +1,12 @@
+{
+  "name": "fishing",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "none"
+  },
+  "build": {
+    "command": "node scripts/build-pages.mjs"
+  },
+  "previews": {}
+}

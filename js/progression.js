@@ -1,6 +1,6 @@
 import { generateAllQuests } from "./quest/questData.js";
 import { awardXP, changeSave, stored } from "./save.js";
-import { locationList } from "./locationตกปลา.js";
+import { locationList } from "./locations.js";
 
 const pool = generateAllQuests();
 export const rerollDelay = 5 * 60 * 1000;
