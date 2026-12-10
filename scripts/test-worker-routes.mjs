@@ -89,8 +89,17 @@ for (const [name, id] of [["ปลาหัวใส", 305], ["ปลากร�
   assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
   assert.ok((await response.arrayBuffer()).byteLength > 100, name + " must decode from a real asset");
 }
+// Check Sky Realm portraits and their content-versioned URLs.
+for (const [name, id] of [["ปลาปีกลม", 458], ["ปลาพายุหมุน", 489], ["มหานกจักรวาลฟ้าสวรรค์", 519]]) {
+  const slug = fishPortrait({ name, location: "skyrealm" });
+  assert.match(slug, new RegExp("^skyrealm-" + id + "-[0-9a-f]{12}$"));
+  const response = await fetch(base + "/assets/fish/" + slug + ".webp");
+  assert.equal(response.status, 200, name);
+  assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
+  assert.ok((await response.arrayBuffer()).byteLength > 100, name + " must load a real asset");
+}
 // Superseded artwork must not survive as a reachable static asset.
-for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp"]) {
+for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp", "/assets/fish/wind-wing.webp", "/assets/fish/feather-fish.webp", "/assets/fish/cosmic-celestial-sky-deity.webp", "/assets/fish/cosmic-celestial-sky-bird.webp"]) {
   const old = await fetch(base + oldPath);
   assert.equal(old.status, 404, oldPath + " must be retired");
 }
