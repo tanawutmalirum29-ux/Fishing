@@ -20,8 +20,8 @@ VIEWPORTS = [
 COMMON = ("#clubHeader nav a", "#profileButton", "#audioButton")
 CONTROLS = {
     "index.html": ("#actionButton", "#helpButton", "#locationButton", "#guideButton", "#questButton", "#recentButton"),
-    "storage.html": ("#search", "#rarityFilter", "#sellBatch", ".page-controls button", ".specimen", ".sell-btn"),
-    "museum.html": ("#search", "#rarityFilter", "#sort", ".page-controls button", ".specimen"),
+    "storage.html": ("#search", "#rarityFilter + .club-select-trigger", "#sellBatch", ".page-controls button", ".specimen", ".sell-btn"),
+    "museum.html": ("#search", "#rarityFilter + .club-select-trigger", "#sort + .club-select-trigger", ".page-controls button", ".specimen"),
     "tournament.html": ("#challengeTab", "#standingTab", ".page-controls button", ".challenge-card"),
 }
 

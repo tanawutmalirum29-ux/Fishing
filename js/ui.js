@@ -1,5 +1,6 @@
 import "../auth.js";
 import "./viewport.js";
+import { closeStyledSelect, installStyledControls } from "./controls.js";
 import { paginate } from "./pagination.js";
 import { game, xpForLevel } from "./save.js";
 import { rarityKeys, speciesByName, waterById } from "./locations.js";
@@ -72,6 +73,7 @@ export function initUI() {
   document.addEventListener("club-audio", updateAudio);
   updateWallet();
   updateAudio();
+  installStyledControls();
 }
 function updateWallet() {
   const amount = $("walletAmount");
@@ -93,6 +95,7 @@ export function toast(message) {
   toastTimer = setTimeout(() => { el.hidden = true; }, 3600);
 }
 export function panel(title, html, { wide = false, back = null, closeReturnsToBack = false } = {}) {
+  closeStyledSelect();
   const dialog = $("clubDialog");
   panelPages?.dispose(); panelPages = null;
   dialog.classList.remove("paged-dialog");
@@ -118,7 +121,7 @@ export function pagedPanel(title, toolbar, gridClass, template, first = 0) {
   panelPages = pages;
   return {body, pages};
 }
-export function closePanel() { $("clubDialog").close(); }
+export function closePanel() { closeStyledSelect(); $("clubDialog").close(); }
 function dismissPanel() {
   const action = closeAction;
   if (action) {
