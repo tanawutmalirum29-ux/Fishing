@@ -11,6 +11,7 @@
   <link rel="preload" href="./assets/fonts/kanit-regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="./assets/fonts/kanit-bold.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="./css/club.css">
+  <link rel="stylesheet" href="./css/shop.css">
   <link rel="preload" as="image" href="./assets/scenes/river.webp">
   <script type="module" src="./js/spa.js"></script>
 </head>
@@ -34,6 +35,12 @@
           <div id="splashLayer" class="splash-layer" aria-hidden="true"></div>
           <div id="catchReveal" class="catch-reveal" hidden></div>
         </div>
+        <div class="dock-outfit" aria-label="อุปกรณ์ตกปลา">
+          <span class="dock-gear"><img id="dockRodArt" alt=""><b id="dockRod"></b></span>
+          <span class="dock-gear"><img id="dockLureArt" alt=""><b id="dockLure"></b></span>
+          <a class="dock-bait" href="#shop/bait" id="dockBaitLink"><img src="./assets/tackle/bait-pocket.webp" alt=""><span>เหยื่อ <b id="dockBait"></b></span></a>
+          <a href="#shop" class="outfit-link" aria-label="เปลี่ยนอุปกรณ์"><i class="icon i-sliders" aria-hidden="true"></i><span>เปลี่ยนชุด</span></a>
+        </div>
         <div class="play-console">
           <div class="session-line">
             <div class="session-state"><span class="state-dot"></span><strong id="phaseTitle">พร้อมเหวี่ยงเบ็ด</strong></div>
@@ -47,7 +54,7 @@
           </div>
           <div class="action-line">
             <p class="hint" id="phaseHint">กด <kbd>Space</kbd> หรือแตะปุ่มเพื่อเหวี่ยงเบ็ด</p>
-            <button id="actionButton" class="cast-btn" disabled><i class="icon i-water" aria-hidden="true"></i> เหวี่ยงเบ็ด <span class="cast-price">300 G</span></button>
+            <button id="actionButton" class="cast-btn" disabled><i class="icon i-water" aria-hidden="true"></i> เหวี่ยงเบ็ด <span class="cast-price">1 เหยื่อ</span></button>
           </div>
         </div>
         <span id="liveCast" class="sr-only" role="status"></span>
@@ -76,6 +83,34 @@
       </aside>
     </div>
   </main>
+  <template id="screen-shop">
+    <main class="wrap shop-screen">
+      <header class="shop-mast">
+        <div class="shop-scene">
+          <h1>ร้านอุปกรณ์ตกปลา</h1>
+          <p id="shopEquipped"></p>
+        </div>
+        <section class="bait-book" aria-label="เหยื่อกินในกระเป๋า">
+          <div class="stock-top"><img src="./assets/tackle/bait-pocket.webp" alt="">
+            <div><span>เหยื่อกินในกระเป๋า</span><strong><span id="shopBait">10</span> <small>ชิ้น</small></strong></div>
+          </div>
+          <div class="stock-refill"><div id="shopLimit"></div><progress id="baitMeter" aria-label="เหยื่อที่ฟื้นได้ตามเลเวล"></progress><p id="baitClock"></p></div>
+          <button id="emergencyBait" type="button" hidden>รับเหยื่อฉุกเฉิน 1 ชิ้น</button>
+        </section>
+      </header>
+      <div class="shop-toolbar">
+        <div class="shop-tabs" role="group" aria-label="ประเภทสินค้า">
+          <button type="button" data-kind="rod" aria-pressed="true">คันเบ็ด</button>
+          <button type="button" data-kind="lure" aria-pressed="false">เหยื่อล่อ</button>
+          <button type="button" data-kind="bait" aria-pressed="false">เหยื่อกิน</button>
+        </div>
+        <button id="tryLoadout" class="soft-btn" type="button" aria-haspopup="dialog"><i class="icon i-sliders" aria-hidden="true"></i> ลองจัดชุด</button>
+      </div>
+      <section id="shopGrid" class="paged-grid shop-grid" aria-label="สินค้า"></section>
+      <nav id="shopPager" class="pager" aria-label="เปลี่ยนหน้าสินค้า"></nav>
+    </main>
+  </template>
+
   <template id="screen-storage">
 <main class="wrap collection-screen">
     <header class="collection-mast sand">

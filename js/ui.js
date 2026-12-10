@@ -13,6 +13,7 @@ const compactMoney = new Intl.NumberFormat("th-TH", { notation: "compact", maxim
 let backAction, closeAction, toastTimer, panelPages;
 const nav = [
   ["game","#game","water","ท่าตกปลา"],
+  ["shop","#shop","shop","ร้านค้า"],
   ["storage","#storage","backpack2","คลังปลา"],
   ["museum","#museum","journal-bookmark","พิพิธภัณฑ์"],
   ["tournament","#tournament","trophy","แข่งขัน"]
@@ -22,7 +23,7 @@ export function setActivePage(page) {
     if (link.getAttribute("href") === "#" + page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  const titles = { game:"ท่าตกปลา", storage:"คลังปลา", museum:"พิพิธภัณฑ์ปลา", tournament:"ทัวร์นาเมนต์" };
+  const titles = { game:"ท่าตกปลา", shop:"ร้านอุปกรณ์ตกปลา", storage:"คลังปลา", museum:"พิพิธภัณฑ์ปลา", tournament:"ทัวร์นาเมนต์" };
   document.title = (titles[page] || titles.game) + " · Cast Club";
 }
 function setMotion() {

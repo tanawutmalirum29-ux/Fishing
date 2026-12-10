@@ -38,20 +38,20 @@ async function html(path, options = {}) {
 }
 
 await waitForWorker();
-// All four screens must live in one HTML document (not four separately booted apps).
+// All five screens must live in one HTML document (not four separately booted apps).
 const shell = await (await fetch(base + "/index.html")).text();
-for (const view of ["storage", "museum", "tournament"]) {
+for (const view of ["shop", "storage", "museum", "tournament"]) {
   assert.ok(shell.includes('id="screen-' + view + '"'),
     "The app shell must embed the " + view + " template");
 }
 assert.ok(shell.includes('src="./js/spa.js"'), "The SPA router must boot the app");
-for (const [path, view] of [["/storage.html","storage"], ["/museum.html","museum"],
+for (const [path, view] of [["/shop.html","shop"], ["/storage.html","storage"], ["/museum.html","museum"],
                             ["/tournament.html","tournament"]]) {
   const legacy = await (await fetch(base + path)).text();
   assert.ok(legacy.includes("index.html#" + view), path + " must preserve old bookmarks");
 }
 
-for (const path of ["/", "/", "/index.html", "/storage", "/storage.html",
+for (const path of ["/", "/", "/index.html", "/shop", "/shop.html", "/storage", "/storage.html",
                     "/museum", "/museum.html", "/tournament", "/tournament.html"]) {
   await html(path);
 }

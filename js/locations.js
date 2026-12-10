@@ -1,4 +1,5 @@
 import { fishData, catalogLimits, legacyRarityCounts } from "./fish-data.js";
+import { rods, lures } from "./equipment.js";
 import { retiredFish } from "./retired-fish.js";
 
 export const locationList = [
@@ -50,8 +51,6 @@ const statuses = [
   ["เพชร", 20, 3.999], ["คริสตัล", 25, 1], ["สายรุ้ง", 50, 0.001]
 ];
 export const hitsByRarity = { common: 2, rare: 3, epic: 4, legendary: 5, mythical: 6, secret: 8, cosmic: 9 };
-export const CAST_COST = 300;
-export const RETRY_COST = 1500;
 
 let buffCycle = "";
 let buffTier = 0;
@@ -69,15 +68,6 @@ export function activeBuff(now = new Date()) {
     seconds: (15 - minute % 30) * 60 - now.getSeconds() };
 }
 
-function weightedPick(items, weight) {
-  let roll = Math.random() * items.reduce((sum, item) => sum + weight(item), 0);
-  for (const item of items) {
-    roll -= weight(item);
-    if (roll < 0) return item;
-  }
-  return items[items.length - 1];
-}
-
 // Rescale within each tier to preserve its original aggregate weight for every buff.
 export function speciesRollWeight(location, rarity, rates = baseRates) {
   const id = Object.hasOwn(fishData, location) ? location : "river";
@@ -85,16 +75,59 @@ export function speciesRollWeight(location, rarity, rates = baseRates) {
     ? 13.9 : rates[rarityKeys.indexOf(rarity)];
   return rate * legacyRarityCounts[id][rarity] / catalogLimits[rarity];
 }
-export function rollFish(location) {
-  const buff = activeBuff();
+
+// The original weight draw accepted a base weight w with probability
+// 1 - min(0.1, w/9999). Integrate that density so a partly eligible
+// interval keeps exactly its probability mass, even at the 10% breakpoint.
+const weightScale = 9999;
+const breakpoint = weightScale * 0.1;
+const breakMass = breakpoint * 0.95;
+function weightMass(w) {
+  return w <= breakpoint ? w * (1 - w / (2 * weightScale)) : breakMass + (w - breakpoint) * 0.9;
+}
+function weightAtMass(mass) {
+  return mass <= breakMass ? 2 * mass / (1 + Math.sqrt(1 - 2 * mass / weightScale))
+    : breakpoint + (mass - breakMass) / 0.9;
+}
+
+// Weight each species/status pair by the part of its natural range the rod can
+// actually land. Fixed-weight species carry their full probability if eligible.
+export function fishingPool(location, rod, lure, buff = activeBuff()) {
   const rates = buff?.water.id === location ? buff.rates : baseRates;
-  const fish = weightedPick(fishAt(location), item => speciesRollWeight(location, item.rarity, rates));
-  const [status, multiplier] = weightedPick(statuses, item => item[2]);
-  let baseWeight;
-  do {
-    baseWeight = fish.minWeight + Math.random() * (fish.maxWeight - fish.minWeight);
-  } while (Math.random() < Math.min(0.1, baseWeight / 9999));
-  return { name: fish.name, rarity: fish.rarity, location, status,
-    weight: Number((baseWeight * multiplier).toFixed(2)),
+  const pairs = [];
+  let total = 0;
+  for (const fish of fishAt(location)) {
+    const tier = rarityKeys.indexOf(fish.rarity);
+    let chance = speciesRollWeight(location, fish.rarity, rates)
+      * (1 + (rod.luck + lure.luck) / 100 * tier / (rarityKeys.length - 1));
+    if (lure.id === "eclipse" && tier >= rarityKeys.indexOf("secret")) chance *= lure.bonus;
+    if (!chance) continue;
+    const naturalMass = weightMass(fish.maxWeight) - weightMass(fish.minWeight);
+    for (const [status, multiplier, rate] of statuses) {
+      const low = Math.max(fish.minWeight, rod.min / multiplier);
+      const high = Math.min(fish.maxWeight, rod.max / multiplier);
+      if (high < low || (high === low && naturalMass > 0)) continue;
+      const startMass = weightMass(low), mass = weightMass(high) - startMass;
+      const share = naturalMass > 0 ? mass / naturalMass : 1;
+      const statusBonus = lure.id === "mutant" && status !== "ธรรมดา" ? lure.bonus : 1;
+      total += chance * rate * share * statusBonus;
+      pairs.push({ fish, status, multiplier, startMass, mass, cumulative: total });
+    }
+  }
+  return { location, pairs, total, draws: lure.id === "giant" ? lure.bonus : 1 };
+}
+export function drawFish(pool, random = Math.random) {
+  if (!pool.pairs.length) return null;
+  const ticket = random() * pool.total;
+  const pair = pool.pairs.find(pair => ticket < pair.cumulative) || pool.pairs.at(-1);
+  const { fish, status, multiplier, startMass, mass } = pair;
+  let quantile = random();
+  if (pool.draws === 2) quantile = Math.max(quantile, random());
+  const base = weightAtMass(startMass + quantile * mass);
+  return { name: fish.name, rarity: fish.rarity, location: pool.location, status,
+    weight: Number((base * multiplier).toFixed(2)),
     barSpeed: 200 + Math.min(fish.maxWeight * 0.5, 500) };
+}
+export function rollFish(location, rod = rods[0], lure = lures[0]) {
+  return drawFish(fishingPool(location, rod, lure));
 }

@@ -20,7 +20,8 @@ VIEWPORTS = [
 ]
 COMMON = ("#clubHeader nav a", "#profileButton", "#audioButton")
 CONTROLS = {
-    "index.html": ("#actionButton", "#helpButton", "#locationButton", "#guideButton", "#questButton", "#recentButton"),
+    "index.html": ("#actionButton", ".outfit-link", "#dockBaitLink", "#helpButton", "#locationButton", "#guideButton", "#questButton", "#recentButton"),
+    "shop.html": ("#tryLoadout", ".shop-tabs button", ".shop-action", ".item-display", "#shopPager button"),
     "storage.html": ("#search", "#rarityFilter + .club-select-trigger", "#sellBatch", ".page-controls button", ".specimen", ".sell-btn"),
     "museum.html": ("#search", "#rarityFilter + .club-select-trigger", "#sort + .club-select-trigger", ".page-controls button", ".specimen"),
     "tournament.html": ("#challengeTab", "#standingTab", ".page-controls button", ".challenge-card"),
@@ -104,7 +105,7 @@ class ScreenLayouts(unittest.TestCase):
         }""", selectors)
         self.assertEqual(issues, [])
 
-    def test_four_screens_fit_without_document_scroll(self):
+    def test_five_screens_fit_without_document_scroll(self):
         for route, selectors in CONTROLS.items():
             self.page.goto(self.url + route)
             expect(self.page.locator(selectors[0]).first).to_be_visible()
@@ -113,6 +114,29 @@ class ScreenLayouts(unittest.TestCase):
                 with self.subTest(route=route, viewport=(width, height)):
                     self.resize(width, height)
                     self.assert_fits(COMMON + selectors)
+
+    def test_shop_pages_show_every_illustrated_product(self):
+        self.resize(390, 720)
+        self.page.goto(self.url + "shop.html")
+        for kind, count in [("rod", 12), ("lure", 13), ("bait", 4)]:
+            self.page.locator(f'[data-kind="{kind}"]').click()
+            seen = []
+            while True:
+                cards = self.page.locator("#shopGrid [data-product]")
+                expect(cards.first).to_be_visible()
+                seen.extend(cards.evaluate_all("(els) => els.map(e => e.dataset.product)"))
+                images = cards.locator("img:not(.coin)")
+                self.assertTrue(images.evaluate_all(
+                    "(els) => Promise.all(els.map(i => i.decode())).then(() => els.every(i => i.naturalWidth > 0))"
+                ))
+                nxt = self.page.locator("#shopPager [data-next]")
+                if nxt.is_disabled():
+                    break
+                nxt.click()
+            self.assertEqual(len(seen), count)
+            self.assertEqual(len(set(seen)), count)
+        self.resize(568, 320)
+        self.assert_fits(COMMON + CONTROLS["shop.html"])
 
     def test_reeling_after_rotation_keeps_controls_reachable(self):
         self.page.goto(self.url)

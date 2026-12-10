@@ -23,6 +23,7 @@ jobs:
       - name: Check published files
         run: |
           test -f dist/index.html
+          test -f dist/shop.html
           test -f dist/storage.html
           test -f dist/museum.html
           test -f dist/tournament.html
@@ -85,6 +86,8 @@ jobs:
         run: node scripts/audit-fish-art.mjs --check-report
       - name: Check catalog quotas, rarity odds and saved quest migration
         run: node scripts/test-catalog.mjs
+      - name: Check tackle, bait regeneration and catch ranges
+        run: node scripts/test-tackle.mjs
       - name: Build Workers static assets
         run: node scripts/build-pages.mjs
       - name: Verify Wrangler HTML responses and refresh routing
