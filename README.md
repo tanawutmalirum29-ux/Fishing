@@ -14,7 +14,7 @@ Start `python3 -m http.server 3000` in the repository and open `http://localhost
 | Species museum | `museum.html` |
 | Daily tournament and local standings | `tournament.html` |
 
-On short screens the dock keeps casting and reeling in view. The field guide, quests, and recent catches have their own buttons. Storage and the museum fit as many entries as the screen can display, with page controls for the rest. A bulk sale applies to all entries matching the current filter. The confirmation shows the quantity and price.
+On short screens the dock keeps casting and reeling in view. The field guide, quests, and recent catches have their own buttons. The shop (rods/lures), storage, museum, and tournament challenges/standings use local horizontal scrolling, with no scrollbar or page controls. All four consumable bait packs fit on one screen. Headers, navigation, filters and the document remain fixed. A bulk sale applies to all entries matching the current filter. The confirmation shows the quantity and price.
 
 Each illustrated species has its own entry in `js/portraits.js`. The game shows text for species without a matching portrait. When adding art, verify the Thai catalog name and identifying features and register a separate file in `assets/fish/`. River and Sea portraits use `<location>-<questIndex>-<git-blob-sha-prefix>.webp`; when artwork changes, remove the superseded path and register the new one so browser and CDN caches cannot serve the previous image.
 

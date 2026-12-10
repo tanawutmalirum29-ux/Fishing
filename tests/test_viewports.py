@@ -21,10 +21,10 @@ VIEWPORTS = [
 COMMON = ("#clubHeader nav a", "#profileButton", "#audioButton")
 CONTROLS = {
     "index.html": ("#actionButton", ".outfit-link", "#dockBaitLink", "#helpButton", "#locationButton", "#guideButton", "#questButton", "#recentButton"),
-    "shop.html": ("#tryLoadout", ".shop-tabs button", ".shop-action", ".item-display", "#shopPager button"),
-    "storage.html": ("#search", "#rarityFilter + .club-select-trigger", "#sellBatch", ".page-controls button", ".specimen", ".sell-btn"),
-    "museum.html": ("#search", "#rarityFilter + .club-select-trigger", "#sort + .club-select-trigger", ".page-controls button", ".specimen"),
-    "tournament.html": ("#challengeTab", "#standingTab", ".page-controls button", ".challenge-card"),
+    "shop.html": ("#tryLoadout", ".shop-tabs button", "#shopGrid", ".shop-action", ".item-display"),
+    "storage.html": ("#search", "#rarityFilter + .club-select-trigger", "#sellBatch", "#collectionGrid", ".specimen", ".sell-btn"),
+    "museum.html": ("#search", "#rarityFilter + .club-select-trigger", "#sort + .club-select-trigger", "#collectionGrid", ".specimen"),
+    "tournament.html": ("#challengeTab", "#standingTab", "#tourGrid", ".challenge-card"),
 }
 
 
@@ -59,7 +59,7 @@ class ScreenLayouts(unittest.TestCase):
         self.errors = []
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
         self.page.goto(self.url + "storage.html")
-        expect(self.page.locator("#collectionPager output")).to_be_visible()
+        expect(self.page.locator("#collectionGrid .collection-empty")).to_be_visible()
         self.page.evaluate("""async () => {
           const {speciesByName} = await import('./js/locations.js');
           const fish = [...speciesByName.values()].slice(0,89).map((f,i) => ({
@@ -90,6 +90,15 @@ class ScreenLayouts(unittest.TestCase):
             if (!elements.length) issues.push('missing '+sel);
             for (const el of elements) {
               const r = el.getBoundingClientRect();
+              const rail = el.closest(".horizontal-grid");
+              const bounds = rail && rail !== el ? rail.getBoundingClientRect() : null;
+              if (bounds && rail.dataset.singlePage !== "true") {
+                if (r.width < 2 || r.height < 2 || r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1) {
+                  issues.push(sel+' outside rail vertically'); break;
+                }
+                // Offscreen columns are intentional; test their hit targets when scrolled into view.
+                if (r.left < bounds.left - 1 || r.right > bounds.right + 1) continue;
+              }
               if (r.width < 2 || r.height < 2 || r.top < -1 || r.left < -1 ||
                   r.bottom > innerHeight + 1 || r.right > innerWidth + 1) {
                 issues.push(sel+' outside '+[r.x,r.y,r.width,r.height].map(Math.round));
@@ -115,28 +124,93 @@ class ScreenLayouts(unittest.TestCase):
                     self.resize(width, height)
                     self.assert_fits(COMMON + selectors)
 
-    def test_shop_pages_show_every_illustrated_product(self):
+    def assert_rail(self, grid, overflowing=None):
+        info = grid.evaluate("""el => ({
+          width: el.clientWidth, scrollWidth: el.scrollWidth,
+          height: el.clientHeight, scrollHeight: el.scrollHeight,
+          scrollbar: getComputedStyle(el).scrollbarWidth,
+          overflowY: getComputedStyle(el).overflowY,
+          left: el.scrollLeft
+        })""")
+        self.assertEqual(info["scrollbar"], "none")
+        self.assertEqual(info["overflowY"], "hidden")
+        self.assertLessEqual(info["scrollHeight"], info["height"] + 1)
+        if overflowing is not None:
+            self.assertEqual(info["scrollWidth"] > info["width"] + 1, overflowing)
+        return info
+
+    def test_shop_scroll_shows_every_illustrated_product_and_bait_fits(self):
         self.resize(390, 720)
         self.page.goto(self.url + "shop.html")
+        grid = self.page.locator("#shopGrid")
         for kind, count in [("rod", 12), ("lure", 13), ("bait", 4)]:
             self.page.locator(f'[data-kind="{kind}"]').click()
-            seen = []
-            while True:
-                cards = self.page.locator("#shopGrid [data-product]")
-                expect(cards.first).to_be_visible()
-                seen.extend(cards.evaluate_all("(els) => els.map(e => e.dataset.product)"))
-                images = cards.locator("img:not(.coin)")
-                self.assertTrue(images.evaluate_all(
-                    "(els) => Promise.all(els.map(i => i.decode())).then(() => els.every(i => i.naturalWidth > 0))"
-                ))
-                nxt = self.page.locator("#shopPager [data-next]")
-                if nxt.is_disabled():
-                    break
-                nxt.click()
-            self.assertEqual(len(seen), count)
-            self.assertEqual(len(set(seen)), count)
-        self.resize(568, 320)
-        self.assert_fits(COMMON + CONTROLS["shop.html"])
+            cards = grid.locator("[data-product]")
+            expect(cards).to_have_count(count)
+            ids = cards.evaluate_all("(els) => els.map(e => e.dataset.product)")
+            self.assertEqual(len(set(ids)), count)
+            self.assertTrue(cards.locator("img:not(.coin)").evaluate_all(
+                "(els) => Promise.all(els.map(i => i.decode())).then(() => els.every(i => i.naturalWidth > 0))"
+            ))
+            self.assert_rail(grid, kind != "bait")
+            if kind != "bait":
+                cards.last.scroll_into_view_if_needed()
+                expect(cards.last).to_be_in_viewport()
+                self.assertGreater(grid.evaluate("el => el.scrollLeft"), 0)
+                self.assert_fits(COMMON + CONTROLS["shop.html"])
+        expect(self.page.locator("#shopPager")).to_have_count(0)
+        for width, height in VIEWPORTS:
+            with self.subTest(bait_viewport=(width,height)):
+                self.resize(width, height)
+                self.assert_rail(grid, False)
+                self.assert_fits(COMMON + CONTROLS["shop.html"])
+                self.assertEqual(grid.evaluate("el => el.scrollLeft"), 0)
+
+    def test_local_drag_wheel_and_clicks_do_not_move_document(self):
+        self.resize(320, 568)
+        self.page.evaluate("""() => localStorage.setItem('tournamentData', JSON.stringify({
+          points: 1, leaderboard: Array.from({length: 40}, (_, i) => ({
+            userId: 'p'+i, username: 'Player '+i, points: 100-i
+          }))
+        }))""")
+        for route, grid_id, cards in [
+            ("shop", "#shopGrid", "[data-preview]"),
+            ("storage", "#collectionGrid", ".specimen"),
+            ("museum", "#collectionGrid", ".specimen"),
+            ("tournament", "#tourGrid", ".challenge-card"),
+            ("standings", "#tourGrid", ".standing"),
+        ]:
+            with self.subTest(route=route):
+                self.page.goto(self.url + ("tournament" if route == "standings" else route) + ".html")
+                if route == "standings":
+                    self.page.locator("#standingTab").click()
+                grid = self.page.locator(grid_id)
+                expect(grid.locator(cards).first).to_be_visible()
+                self.assert_rail(grid, True)
+                header = self.page.locator("#clubHeader").bounding_box()
+                target = grid.locator(cards).first.bounding_box()
+                self.assertIsNotNone(target)
+                x = target["x"] + target["width"] * .8
+                y = target["y"] + target["height"] * .5
+                self.page.mouse.move(x, y)
+                self.page.mouse.down()
+                self.page.mouse.move(x - min(100, target["width"]*.55), y, steps=8)
+                self.page.mouse.up()
+                self.page.wait_for_function("id => document.querySelector(id).scrollLeft > 0", arg=grid_id)
+                expect(self.page.locator("dialog[open]")).to_have_count(0)
+                self.assertEqual(self.page.locator("#clubHeader").bounding_box(), header)
+                grid.evaluate("el => el.scrollLeft = 0")
+                grid.hover()
+                self.page.mouse.wheel(500, 0)
+                self.page.wait_for_function("id => document.querySelector(id).scrollLeft > 0", arg=grid_id)
+                grid.locator(cards).last.scroll_into_view_if_needed()
+                expect(grid.locator(cards).last).to_be_in_viewport()
+                if route != "standings":
+                    grid.locator(cards).last.click()
+                    expect(self.page.locator("dialog[open]")).to_be_visible()
+                    self.page.keyboard.press("Escape")
+                self.assertEqual(self.page.evaluate("[scrollX,scrollY]"), [0,0])
+                self.assertEqual(grid.evaluate("el => el.scrollTop"), 0)
 
     def test_reeling_after_rotation_keeps_controls_reachable(self):
         self.page.goto(self.url)
@@ -242,26 +316,23 @@ class ScreenLayouts(unittest.TestCase):
                 self.assertEqual(len(set(discovered)), 13)
                 self.page.locator("#dialogClose").click()
 
-    def test_pages_cover_every_item_and_survive_resize(self):
+    def test_scroll_covers_every_item_and_survives_resize(self):
         self.resize(320,568)
         self.page.goto(self.url + "storage.html")
         grid = self.page.locator("#collectionGrid")
-        expect(grid.locator("[data-sell]").first).to_be_visible()
-        seen = []
-        while True:
-            seen += grid.locator("[data-sell]").evaluate_all("(els) => els.map(e => e.dataset.sell)")
-            next_page = self.page.locator("[data-next]")
-            if next_page.is_disabled():
-                break
-            next_page.click()
-        self.assertEqual(len(seen), 89)
+        expect(grid.locator("[data-sell]")).to_have_count(89)
+        seen = grid.locator("[data-sell]").evaluate_all("(els) => els.map(e => e.dataset.sell)")
         self.assertEqual(len(set(seen)), 89)
+        self.assert_rail(grid, True)
+        grid.locator("[data-sell]").last.scroll_into_view_if_needed()
+        expect(grid.locator("[data-sell]").last).to_be_in_viewport()
         self.resize(1024,768)
+        expect(grid.locator("[data-sell]")).to_have_count(89)
         self.assert_fits(COMMON + CONTROLS["storage.html"])
         self.page.locator("#search").fill("ปลาที่ไม่อยู่ในสมุด")
         expect(self.page.locator("#clearFilters")).to_be_visible()
         self.page.locator("#clearFilters").click()
-        expect(self.page.locator("[data-prev]")).to_be_disabled()
+        self.assertEqual(grid.evaluate("el => el.scrollLeft"), 0)
         self.page.locator("#rarityFilter").select_option("rare")
         self.page.locator("#sellBatch").click()
         expect(self.page.locator("#dialogTitle")).to_have_text("ยืนยันการขาย")

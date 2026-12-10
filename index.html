@@ -106,8 +106,7 @@
         </div>
         <button id="tryLoadout" class="soft-btn" type="button" aria-haspopup="dialog"><i class="icon i-sliders" aria-hidden="true"></i> ลองจัดชุด</button>
       </div>
-      <section id="shopGrid" class="paged-grid shop-grid" aria-label="สินค้า"></section>
-      <nav id="shopPager" class="pager" aria-label="เปลี่ยนหน้าสินค้า"></nav>
+      <section id="shopGrid" class="paged-grid horizontal-grid shop-grid" tabindex="0" aria-label="สินค้า"></section>
     </main>
   </template>
 
@@ -123,8 +122,7 @@
       <button class="soft-btn sell-batch" id="sellBatch">ขายทั้งหมด</button>
       <button class="soft-btn auto-sell-control" id="autoSellButton" type="button" aria-haspopup="dialog">ขายอัตโนมัติ · ปิด</button>
     </div>
-    <section id="collectionGrid" class="paged-grid collection-grid" aria-label="คลังปลา"></section>
-    <nav id="collectionPager" class="pager" aria-label="เปลี่ยนหน้ารายการปลา"></nav>
+    <section id="collectionGrid" class="paged-grid horizontal-grid collection-grid" tabindex="0" aria-label="คลังปลา"></section>
   </main>
   </template>
 
@@ -139,8 +137,7 @@
       <label class="picker"><select id="rarityFilter" aria-label="กรองตามความหายาก"></select></label>
       <label class="picker"><i class="icon i-sliders" aria-hidden="true"></i><select id="sort" aria-label="เรียงตาม"><option value="rarity">ความหายาก</option><option value="weight">น้ำหนัก</option><option value="name">ชื่อปลา</option></select></label>
     </div>
-    <section id="collectionGrid" class="paged-grid collection-grid" aria-label="พิพิธภัณฑ์ปลา"></section>
-    <nav id="collectionPager" class="pager" aria-label="เปลี่ยนหน้ารายการปลา"></nav>
+    <section id="collectionGrid" class="paged-grid horizontal-grid collection-grid" tabindex="0" aria-label="พิพิธภัณฑ์ปลา"></section>
   </main>
   </template>
 
@@ -155,8 +152,7 @@
       <button id="standingTab" aria-pressed="false"><i class="icon i-award" aria-hidden="true"></i> อันดับบนเครื่อง</button>
       <span id="tourSummary"></span>
     </div>
-    <section id="tourGrid" class="paged-grid tour-grid" aria-label="รายการแข่งขัน"></section>
-    <nav id="tourPager" class="pager" aria-label="เปลี่ยนหน้ารายการแข่งขัน"></nav>
+    <section id="tourGrid" class="paged-grid horizontal-grid tour-grid" tabindex="0" aria-label="รายการแข่งขัน"></section>
   </main>
   </template>
 </body>

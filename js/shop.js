@@ -1,7 +1,7 @@
 import { coin, esc, icon, num } from "./art.js";
 import { BAIT_INTERVAL, BAIT_PER_LEVEL, CAST_BAIT, baitLimit, canClaimBait, catalog, equipped, gearImage, rods } from "./equipment.js";
 import { buyItem, claimEmergencyBait, equipItems, game } from "./save.js";
-import { paginate } from "./pagination.js";
+import { horizontalList } from "./horizontal-list.js";
 import { closePanel, panel, toast } from "./ui.js";
 import { sound } from "./audio.js";
 
@@ -88,7 +88,7 @@ export function initShop(screen) {
   const $ = selector => screen.querySelector(selector);
   const grid = $("#shopGrid");
   let kind = "rod", busy = false;
-  const pages = paginate(grid, $("#shopPager"), items => {
+  const pages = horizontalList(grid, items => {
     const focused = document.activeElement;
     const itemId = grid.contains(focused) && (focused.dataset.item || focused.dataset.preview);
     grid.innerHTML = items.map(item => itemCard(kind, item)).join("");
@@ -97,7 +97,7 @@ export function initShop(screen) {
         : grid.querySelector(`[data-item="${itemId}"]:not(:disabled)`) || grid.querySelector(`[data-preview="${itemId}"]`);
       next?.focus({ preventScroll: true });
     }
-  });
+  }, { singlePage: () => kind === "bait" });
   function clock() {
     if (!screen.isConnected) return;
     const { bait, nextBaitAt } = game.tackle;

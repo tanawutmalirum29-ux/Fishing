@@ -2,7 +2,7 @@ import { card, coin, esc, icon, num, rarityOptions } from "./art.js";
 import { configureAutoSell, game, museumFish, museumDiscoveryCounts, priceOf, saveReady, sellFish } from "./save.js";
 import { rarities, rarityKeys, speciesByName } from "./locations.js";
 import { closePanel, initUI, panel, showFish, toast } from "./ui.js";
-import { paginate } from "./pagination.js";
+import { horizontalList } from "./horizontal-list.js";
 import { syncStyledSelect } from "./controls.js";
 import { sound } from "./audio.js";
 
@@ -13,7 +13,7 @@ export async function collection(museum, root = document) {
   const $ = id => root.querySelector("#" + id) || document.getElementById(id);
   const grid = $("collectionGrid");
   let rarity = "all", query = "", sort = "rarity", shown = [];
-  const pager = paginate(grid, $("collectionPager"), paint);
+  const pager = horizontalList(grid, paint);
   $("rarityFilter").innerHTML = rarityOptions();
   function render(reset = false) {
     const all = museum ? museumFish() : game.inventory;
