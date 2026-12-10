@@ -1,4 +1,4 @@
-import { rarityKeys, speciesByName } from "./locations.js";
+import { rarityKeys, speciesByName, retiredSpeciesByName } from "./locations.js";
 
 export function stored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -136,10 +136,17 @@ export function sellFish(ids) {
     return { count: sold.length, earnings };
   });
 }
+export function museumDiscoveryCounts() {
+  const names = Object.keys(game.museum);
+  const active = names.filter(name => speciesByName.has(name)).length;
+  return { active, archived: names.length - active };
+}
 export function museumFish() {
-  return Object.entries(game.museum).map(([name, record]) => ({
-    ...speciesByName.get(name), name, rarity: speciesByName.get(name)?.rarity || "common", ...record
-  }));
+  return Object.entries(game.museum).map(([name, record]) => {
+    const species = speciesByName.get(name) || retiredSpeciesByName.get(name);
+    return { ...species, ...record, name, rarity: species?.rarity || record.rarity || "common",
+      retired: !speciesByName.has(name) };
+  });
 }
 
 // Even-hour gifts use the same keys as the original game.

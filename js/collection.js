@@ -1,5 +1,5 @@
 import { card, coin, esc, icon, num, rarityOptions } from "./art.js";
-import { configureAutoSell, game, museumFish, priceOf, saveReady, sellFish } from "./save.js";
+import { configureAutoSell, game, museumFish, museumDiscoveryCounts, priceOf, saveReady, sellFish } from "./save.js";
 import { rarities, rarityKeys, speciesByName } from "./locations.js";
 import { closePanel, initUI, panel, showFish, toast } from "./ui.js";
 import { paginate } from "./pagination.js";
@@ -17,7 +17,8 @@ export async function collection(museum, root = document) {
   $("rarityFilter").innerHTML = rarityOptions();
   function render(reset = false) {
     const all = museum ? museumFish() : game.inventory;
-    $("collectionCount").textContent = museum ? `ค้นพบ ${num(all.length)} จาก ${num(speciesByName.size)} ชนิด` : `เก็บไว้ ${num(all.length)} ตัว`;
+    const discovery = museum ? museumDiscoveryCounts() : null;
+    $("collectionCount").textContent = museum ? `ค้นพบ ${num(discovery.active)} จาก ${num(speciesByName.size)} ชนิด${discovery.archived ? " · เก่า " + num(discovery.archived) : ""}` : `เก็บไว้ ${num(all.length)} ตัว`;
     const total = all.reduce((sum, f) => sum + (museum ? f.count : priceOf(f)), 0);
     $("collectionValue").innerHTML = museum ? `${num(total)} <small>ตัวที่เคยจับ</small>` : `${coin} ${num(total)} <small>G</small>`;
     shown = all.filter(f => (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim()));

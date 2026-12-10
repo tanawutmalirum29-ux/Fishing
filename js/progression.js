@@ -1,8 +1,8 @@
 import { generateAllQuests } from "./quest/questData.js";
 import { awardXP, changeSave, stored } from "./save.js";
-import { locationList } from "./locations.js";
+import { locationList, retiredSpeciesByName } from "./locations.js";
 
-// Avoid allocating ~26,000 quest objects at game startup on low-memory iPads.
+// Avoid allocating the active quest pool at game startup on low-memory iPads.
 // Build the same stable-ID pool only when a quest is actually requested.
 let pool;
 function getPool() { return pool ||= generateAllQuests(); }
@@ -34,7 +34,28 @@ function dealQuests() {
 }
 export function quests() {
   const list = stored("quests", []);
-  if (Array.isArray(list) && list.length) return list;
+  if (Array.isArray(list) && list.length) {
+    // Replace only unfinishable species quests; archive progress without granting
+    // extra rewards, changing other quests or resetting the reroll cooldown.
+    const isRetired = q => (q.type === "catchFishName" && retiredSpeciesByName.has(q.fishName))
+      || (q.type === "multi" && q.conditions?.some(c => c.field === "fishName" && c.op === "=" && retiredSpeciesByName.has(c.value)));
+    const retired = list.filter(isRetired);
+    if (!retired.length) return list;
+    const previous = stored("retiredFishQuests", []);
+    const history = Array.isArray(previous) ? previous : [];
+    const unique = new Map(history.map(q => [q.id + ":" + q.description, q]));
+    for (const q of retired) unique.set(q.id + ":" + q.description, q);
+    const used = new Set(list.map(q => q.id));
+    const next = list.map(q => {
+      if (!isRetired(q)) return q;
+      const fresh = pickQuest(used);
+      used.add(fresh.id);
+      return fresh;
+    });
+    localStorage.setItem("retiredFishQuests", JSON.stringify([...unique.values()]));
+    localStorage.setItem("quests", JSON.stringify(next));
+    return next;
+  }
   const fresh = dealQuests();
   localStorage.setItem("quests", JSON.stringify(fresh));
   return fresh;
