@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { BAIT_INTERVAL, baitLimit, rods, lures } from "../js/equipment.js";
+import { fishStatuses, maximumBaseWeight, maxCatchWeightByStatus } from "../js/fish-rules.js";
 import { locationList, fishingPool, drawFish, rarityKeys, fishingOdds, displayOdds, simulationBuff, activeBuff, buffSchedule, buffTierForRound, BUFF_ROUND_MS, BUFF_ACTIVE_MS } from "../js/locations.js";
 
 let now = Date.UTC(2026, 0, 1, 13);
@@ -9,7 +10,7 @@ globalThis.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (ke
 globalThis.window = { addEventListener() {} };
 globalThis.document = { dispatchEvent() {} };
 if (!globalThis.navigator) globalThis.navigator = {};
-const legacy = { money: 100000, inventory: [{ id: "old", name: "ปลาเดิม", weight: 3 }], custom: 73 };
+const legacy = { money: 100000, inventory: [{ id: "old", name: "ปลาเดิม", weight: 3 }, { id: "old-rainbow", name: "จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์", rarity: "cosmic", location: "river", status: "สายรุ้ง", weight: 333300 }], custom: 73 };
 localStorage.setItem("gameData", JSON.stringify(legacy));
 const save = await import("../js/save.js");
 await save.saveReady;
@@ -96,7 +97,34 @@ assert.equal(await save.claimEmergencyBait(), false);
 
 let seed = 37;
 const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
-const multipliers = { "ธรรมดา": 5, "ทอง": 10, "มรกต": 15, "เพชร": 20, "คริสตัล": 25, "สายรุ้ง": 50 };
+const multipliers = { "ธรรมดา": 5, "ทอง": 7, "มรกต": 10, "เพชร": 14, "คริสตัล": 19, "สายรุ้ง": 25 };
+assert.deepEqual(Object.fromEntries(fishStatuses.map(([status, multiplier]) => [status, multiplier])), multipliers);
+assert.deepEqual(fishStatuses.map(row => row[2]), [80, 6, 5, 3.999, 1, 0.001]);
+assert.equal(maximumBaseWeight, 6666);
+assert.deepEqual(Object.values(maxCatchWeightByStatus), [33330, 46662, 66660, 93324, 126654, 166650]);
+const expectedRodRanges = {
+  bamboo: [0, 500], fiber: [0, 2000], carbon: [0, 5000], titanium: [0, 15000],
+  dragon: [0, 33330], abyss: [0, 66660], celestial: [0, 126654], cosmic: [0, 166650],
+  hunter: [500, 5000], titan: [2000, 15000], leviathan: [5000, 33330], sovereign: [10000, 66660]
+};
+assert.deepEqual(Object.fromEntries(rods.map(rod => [rod.id, [rod.min, rod.max]])), expectedRodRanges);
+const cosmicRod = rods.find(rod => rod.id === "cosmic");
+// Exercise every status at the actual upper endpoint in each map, rather than
+// depending on a random draw to find the very rare rainbow state.
+for (const water of locationList) {
+  const pool = fishingPool(water.id, cosmicRod, lures[0], null);
+  for (const [status, multiplier] of Object.entries(multipliers)) {
+    const i = pool.pairs.findIndex(pair => pair.fish.maxWeight === maximumBaseWeight && pair.status === status);
+    assert.ok(i >= 0, water.id + "/" + status);
+    const pair = pool.pairs[i];
+    const low = i ? pool.pairs[i - 1].cumulative : 0;
+    const ticket = (low + (pair.cumulative - low) / 2) / pool.total;
+    const draws = [ticket, 1 - Number.EPSILON];
+    const caught = drawFish(pool, () => draws.shift());
+    assert.equal(caught.status, status);
+    assert.equal(caught.weight, maximumBaseWeight * multiplier);
+  }
+}
 let combinations = 0;
 for (const water of locationList) {
   for (const rod of rods) {
@@ -115,6 +143,11 @@ for (const water of locationList) {
           assert.ok(odds.slice(k).reduce((a,b) => a+b,0) + 1e-10 >= previous.slice(k).reduce((a,b) => a+b,0), [water.id,rod.id,lure.id,level,k].join("/"));
         }
         previous = odds;
+        for (const pair of pool.pairs) {
+          assert.equal(pair.multiplier, multipliers[pair.status]);
+          assert.ok(pair.fish.minWeight * pair.multiplier <= rod.max);
+          assert.ok(pair.fish.maxWeight * pair.multiplier >= rod.min);
+        }
         const eligible = new Map(pool.pairs.map(pair => [pair.fish.name, pair.fish]));
         for (let n = 0; n < 6; n++) {
           const fish = drawFish(pool, random);

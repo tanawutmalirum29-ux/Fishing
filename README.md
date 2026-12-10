@@ -26,13 +26,13 @@ The shop has 12 permanent rods, 13 permanent lures and four packs of the same co
 
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes, including time away. Players can buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 
-Rod limits apply to the natural species and status weight ranges. Luck adjusts the relative draw weights by rarity. The five specialist lures target heavier fish, special statuses, Secret/Cosmic fish, bite time or reel-zone width. All catch records, sales, quests and tournament progress use the landed weight.
+Rod limits apply to the natural species and status weight ranges. Status weight multipliers are normal ×5, gold ×7, emerald ×10, diamond ×14, crystal ×19 and rainbow ×25; their relative roll weights are unchanged. The maximum active base weight is 6,666 kg, so the new maximum catch is 166,650 kg. The four late-game standard rods (Dragon, Abyss, Celestial, Cosmic) derive their caps from the maximum active species at normal, emerald, crystal and rainbow respectively. Specialist rods preserve their minimum guarantees and use lower caps. Existing catches and records retain their original weight; only new casts use the updated rules. Luck adjusts the relative draw weights by rarity. The five specialist lures target heavier fish, special statuses, Secret/Cosmic fish, bite time or reel-zone width. All catch records, sales, quests and tournament progress use the landed weight.
 
 ### Location buffs and live odds
 
 The first 15 minutes of every UTC half-hour slot are boosted; the next 15 minutes are a break. The integer Unix slot selects the location by modulo the current catalog length and a deterministic 32-bit hash selects level 1/2/3 with nominal weights 90%/9.9%/0.1%. The round never restarts at midnight. All clients on the same catalog version and correct clocks agree. Adding locations changes the modulo rotation at deployment; coordinate catalog releases if continuity across versions matters. Client time and future buffs are predictable/manipulable, not server-authoritative.
 
-The shared fishing pool multiplies the existing per-species rarity weight (including legacy count rescaling) by (1 + (rod luck + lure luck)/100 * tier/6), the applicable specialist lure factor, status weight and the eligible natural weight mass. The normalized pool is used by the draw and fitting room. Giant takes the greater of two conditional weight draws. Each successive buff uses nondecreasing likelihood ratios by rarity, so higher tiers cannot lower any upper-tail rarity probability for an eligible loadout. Base weights, equipment prices, luck, weight limits and specialist bonuses are unchanged. Secret/Cosmic boost weights have been moderated to address near-certain high-rarity combinations; level 3 still excludes common fish.
+The shared fishing pool multiplies the existing per-species rarity weight (including legacy count rescaling) by (1 + (rod luck + lure luck)/100 * tier/6), the applicable specialist lure factor, status weight and the eligible natural weight mass. The normalized pool is used by the draw and fitting room. Giant takes the greater of two conditional weight draws. Each successive buff uses nondecreasing likelihood ratios by rarity, so higher tiers cannot lower any upper-tail rarity probability for an eligible loadout. Base rarity weights, equipment prices, luck and specialist lure bonuses are unchanged by the buff overhaul; status multipliers and rod caps follow the weight rules above. Secret/Cosmic boost weights have been moderated to address near-certain high-rarity combinations; level 3 still excludes common fish.
 
 A paid cast persists its original result, equipment, luck and buff slot in a document-scoped receipt. Escape permits one paid retry at a time, retaining the specimen; landing consumes the active receipt before another call can settle it. Reopening the page abandons the old attempt (as before); guest progress is local. Web Locks or an IndexedDB write transaction serialize same-origin save mutations when available. On a browser lacking both, cross-tab concurrency is not guaranteed. Quest and tournament keys remain separate localStorage records; this is not a crash-atomic server transaction. The fitting room shows odds for the next cast, not a reroll of an active specimen.
 
@@ -42,15 +42,7 @@ Run `node scripts/test-tackle.mjs` to validate all 13 × 12 × 13 × 4 = 8,112 l
 
 Run `node scripts/simulate-tackle.mjs` for a seeded simulation of 2,028,000 landed fish across every rod, lure and location. Use `--all` for all gear pairs. This sample visits the 13 locations equally, lands every cast, sells the catch and pays 100 G per bait. Gifts, retries, buffs and quest rewards are excluded.
 
-| Rod with wooden float | Mean weight (kg) | Net G / landed cast | XP / landed cast |
-| --- | ---: | ---: | ---: |
-| Bamboo | 68 | 158 | 83 |
-| Carbon | 172 | 495 | 140 |
-| Cosmic | 344 | 948 | 208 |
-| Hunter | 1,797 | 5,733 | 1,019 |
-| Sovereign | 16,491 | 35,193 | 4,655 |
-
-Hunter costs 1M G. At the sampled returns its income advantage over Carbon covers that price in about 191 landed casts. XP above 2,000 kg follows a gentler curve. This reduces Sovereign’s mean award from 8,245 to 4,655 XP. The daily 50,000 kg tournament target equals roughly three average Sovereign catches, and still awards its existing points once per day. Completion times in play depend on reeling success, location and buffs.
+The earlier numerical sample used the previous status multipliers and equipment caps; rerun the simulation for the current balance instead of treating those historical figures as current. XP above 2,000 kg still follows its gentler curve. The daily 50,000 kg tournament target and its rewards are unchanged, and completion times depend on reeling success, location and buffs.
 
 ## Save data
 

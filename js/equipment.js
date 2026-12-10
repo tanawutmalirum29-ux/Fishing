@@ -1,3 +1,5 @@
+import { maxCatchWeightByStatus as maxWeight } from "./fish-rules.js";
+
 // Luck is a bonus to the draw weights. Kilograms are measured after fish status.
 function rod(id, name, min, max, luck, price, color, tipY = 0.1) {
   return { id, name, min, max, luck, price, color, tipY };
@@ -7,14 +9,16 @@ export const rods = [
   rod("fiber", "ไฟเบอร์", 0, 2000, 5, 10000, "#ede1b4", 0.06),
   rod("carbon", "คาร์บอน", 0, 5000, 10, 50000, "#489389", 0.06),
   rod("titanium", "ไทเทเนียม", 0, 15000, 20, 250000, "#a5c6d5", 0.06),
-  rod("dragon", "ดราก้อน", 0, 35000, 30, 1000000, "#e78154", 0.13),
-  rod("abyss", "อบิส", 0, 100000, 45, 5000000, "#559fc8", 0.17),
-  rod("celestial", "เซเลสเชียล", 0, 200000, 60, 25000000, "#ffdb85", 0.13),
-  rod("cosmic", "คอสมิก", 0, 333300, 80, 100000000, "#bc94f3"),
+  // Endgame rods follow the maximum active species weight at successive statuses.
+  rod("dragon", "ดราก้อน", 0, maxWeight["ธรรมดา"], 30, 1000000, "#e78154", 0.13),
+  rod("abyss", "อบิส", 0, maxWeight["มรกต"], 45, 5000000, "#559fc8", 0.17),
+  rod("celestial", "เซเลสเชียล", 0, maxWeight["คริสตัล"], 60, 25000000, "#ffdb85", 0.13),
+  rod("cosmic", "คอสมิก", 0, maxWeight["สายรุ้ง"], 80, 100000000, "#bc94f3"),
   rod("hunter", "Hunter", 500, 5000, 10, 1000000, "#a0ae68"),
-  rod("titan", "Titan", 2000, 20000, 20, 5000000, "#d29163", 0.13),
-  rod("leviathan", "Leviathan", 5000, 50000, 30, 25000000, "#59c0b9", 0.16),
-  rod("sovereign", "Sovereign", 10000, 100000, 40, 100000000, "#caa2d9")
+  // Specialist rods retain their guaranteed minimum and trade maximum for it.
+  rod("titan", "Titan", 2000, 15000, 20, 5000000, "#d29163", 0.13),
+  rod("leviathan", "Leviathan", 5000, maxWeight["ธรรมดา"], 30, 25000000, "#59c0b9", 0.16),
+  rod("sovereign", "Sovereign", 10000, maxWeight["มรกต"], 40, 100000000, "#caa2d9")
 ];
 function lure(id, name, luck, price, effect = "", bonus = 0) {
   return { id, name, luck, price, effect, bonus };
