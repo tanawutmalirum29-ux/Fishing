@@ -114,3 +114,19 @@ URLs still route to those compatibility entrypoints. No new backend is needed.
 When modifying navigation, use hash links (`href="#storage"` etc.) inside the
 SPA to avoid causing a full document reload. `js/spa.js` is the only browser
 entrypoint; the other views are templates and their controllers initialize once.
+
+## Returning from another app or switching tabs
+
+The SPA paginator never measures an off-DOM screen or renders an empty list
+from invalid dimensions; it rerenders the active screen once its layout has
+settled, including rapid tab changes on iPad Safari. The regression suite seeds
+nonempty collections and quests and tests repeated navigation (rather than
+testing an empty account only).
+
+Quest generation is lazy so opening Cast Club does not allocate the full
+26k-entry quest catalog. Unique gameplay/quest IDs and persisted save data
+remain unchanged. Static artwork/fonts have a one-hour browser cache; HTML and
+scripts still revalidate so future deploys become available promptly.
+
+The tab icon is the Cast Club bobber in standard ICO/32-pixel PNG formats with
+an Apple touch icon; all are included in the Workers/Pages `dist/` build.

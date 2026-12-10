@@ -2,7 +2,10 @@ import { generateAllQuests } from "./quest/questData.js";
 import { awardXP, changeSave, stored } from "./save.js";
 import { locationList } from "./locations.js";
 
-const pool = generateAllQuests();
+// Avoid allocating ~26,000 quest objects at game startup on low-memory iPads.
+// Build the same stable-ID pool only when a quest is actually requested.
+let pool;
+function getPool() { return pool ||= generateAllQuests(); }
 export const rerollDelay = 5 * 60 * 1000;
 const dailyChallenges = [
   { id: 1, type: "catchRarity", rarity: "common", target: 150, rewardPoints: 90, desc: "จับปลาระดับธรรมดา 150 ตัว" },
@@ -16,9 +19,10 @@ const dailyChallenges = [
 
 function pickQuest(used) {
   // An index into a large generated pool is cheaper than sorting the whole pool.
-  let index = Math.floor(Math.random() * pool.length);
-  while (used.has(pool[index].id)) index = (index + 1) % pool.length;
-  return { ...pool[index], progress: 0, completed: false };
+  const list = getPool();
+  let index = Math.floor(Math.random() * list.length);
+  while (used.has(list[index].id)) index = (index + 1) % list.length;
+  return { ...list[index], progress: 0, completed: false };
 }
 function dealQuests() {
   const used = new Set();

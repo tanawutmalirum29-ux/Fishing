@@ -82,4 +82,5 @@ export function initTournament(root = document) {
   });
   refresh(true); tick();
   setInterval(tick, 1000);
+  return { activate() { refresh(); tick(); } };
 }

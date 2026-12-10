@@ -1,4 +1,5 @@
 """Regression tests for persistent Cast Club single-page navigation."""
+import json
 import os
 import threading
 import unittest
@@ -143,6 +144,69 @@ class SinglePageNavigation(unittest.TestCase):
                 )
                 self.page.reload()
                 expect(self.page.locator("body")).to_have_attribute("data-page", route)
+
+    def test_nonempty_collections_and_quests_survive_rapid_revisits(self):
+        # A cached SPA screen can be removed before its first async render
+        # completes. The screenshot regression had five fish in the summary
+        # while the card grid was empty, plus seven hidden challenge cards.
+        fish = [
+            {"id": f"cached-{i}", "name": f"ทดสอบปลาชนิด {i}",
+             "rarity": ["common", "rare", "epic"][i % 3],
+             "location": "river", "weight": 2 + i, "status": "ธรรมดา"}
+            for i in range(5)
+        ]
+        self.context.add_init_script("""(() => { const saved = %s;
+          if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+          if (localStorage.getItem('spa.five-seeded')) return;
+          localStorage.setItem('gameData', JSON.stringify({
+            money:1000, inventory:saved, museum:Object.fromEntries(
+              saved.map(f => [f.name, {count:1, heaviest:f.weight}])
+            )
+          }));
+          localStorage.setItem('spa.five-seeded','1');
+        })()""" % json.dumps(fish, ensure_ascii=False))
+        self.page.goto(self.url + "index.html#storage")
+        expect(self.page.locator("#collectionCount")).to_contain_text("5")
+        expect(self.page.locator("#collectionGrid .fish-card").first).to_be_visible()
+        total = self.page.locator("#collectionPager [data-range]")
+        expect(total).to_contain_text("จาก 5")
+        icon_href = self.page.locator('link[rel="icon"][type="image/png"]').get_attribute("href")
+        self.assertTrue(icon_href.startswith("./favicon-32.png"))
+
+        for _ in range(7):
+            for route, grid, card_selector in [
+                ("museum", "#collectionGrid", ".fish-card"),
+                ("tournament", "#tourGrid", ".challenge-card"),
+                ("storage", "#collectionGrid", ".fish-card"),
+            ]:
+                self.page.locator(f'#clubHeader nav a[href="#{route}"]').click()
+                expect(self.page.locator("body")).to_have_attribute("data-page", route)
+                expect(self.page.locator(f"{grid} {card_selector}").first).to_be_visible(timeout=5000)
+                pager_id = "#tourPager" if route == "tournament" else "#collectionPager"
+                expect(self.page.locator(f"{pager_id} [data-page]")).not_to_contain_text("0 /")
+                expect(self.page.locator(f"{pager_id} [data-range]")).not_to_contain_text("0–0")
+                self.assertEqual(self.page.evaluate("document.querySelectorAll('#clubHeader').length"), 1)
+        self.assertEqual(self.page.evaluate("performance.getEntriesByType('navigation').length"), 1)
+
+    def test_favicon_loads_on_every_route_and_after_history_navigation(self):
+        self.open_game()
+        links = self.page.locator('head link[rel="icon"]')
+        self.assertEqual(links.count(), 2)
+        self.assertEqual(self.page.locator('link[rel="apple-touch-icon"]').count(), 1)
+        for route in ["storage", "museum", "tournament", "game"]:
+            self.page.locator(f'#clubHeader nav a[href="#{route}"]').click()
+            expect(self.page.locator("body")).to_have_attribute("data-page", route)
+            result = self.page.evaluate("""async () => {
+              const png = document.querySelector('link[rel="icon"][type="image/png"]');
+              const ico = document.querySelector('link[rel="icon"][type="image/x-icon"]');
+              const apple = document.querySelector('link[rel="apple-touch-icon"]');
+              const responses = await Promise.all([png, ico, apple].map(link => fetch(link.href)));
+              return responses.map(r => ({status:r.status,type:r.headers.get('content-type')}));
+            }""")
+            self.assertEqual([r["status"] for r in result], [200, 200, 200])
+            self.assertTrue(result[0]["type"].startswith("image/png"))
+            self.assertTrue(result[1]["type"].startswith(("image/x-icon", "image/vnd.microsoft.icon")))
+            self.assertTrue(result[2]["type"].startswith("image/png"))
 
     def test_dialog_navigation_closes_without_recreating_the_header(self):
         self.open_game()

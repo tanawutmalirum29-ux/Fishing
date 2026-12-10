@@ -84,4 +84,5 @@ export async function collection(museum, root = document) {
   };
   document.addEventListener("club-save", () => render());
   render();
+  return { activate: render };
 }

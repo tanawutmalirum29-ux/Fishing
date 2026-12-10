@@ -55,6 +55,22 @@ for (const path of ["/", "/", "/index.html", "/storage", "/storage.html",
   await html(path);
 }
 await html("/", { method: "HEAD" });
+for (const [name, mime] of [
+  ["/favicon.ico", "image/x-icon"],
+  ["/favicon-32.png", "image/png"],
+  ["/apple-touch-icon.png", "image/png"]
+]) {
+  const r = await fetch(base + name);
+  assert.equal(r.status, 200, name);
+  assert.ok((await r.arrayBuffer()).byteLength > 200, name + " must not be empty");
+  assert.ok((r.headers.get("content-type") || "").includes(mime) ||
+    (name.endsWith(".ico") && (r.headers.get("content-type") || "").includes("image/vnd.microsoft.icon")),
+    name + " must be an icon, not HTML");
+  assert.doesNotMatch(r.headers.get("content-disposition") || "", /attachment/i);
+}
+const fishCache = await fetch(base + "/assets/fish/lionfish.webp");
+assert.match(fishCache.headers.get("cache-control") || "", /max-age=3600/,
+  "Unchanged artwork should be cached on return visits");
 const fish = await fetch(base + "/assets/fish/lionfish.webp");
 assert.equal(fish.status, 200);
 assert.match(fish.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);

@@ -15,6 +15,8 @@ const dialog = document.getElementById("clubDialog");
 const validPages = new Set(["game", "storage", "museum", "tournament"]);
 const screens = new Map([["game", gameScreen]]);
 const initialized = new Set(["game"]);
+const controllers = new Map();
+let routeSequence = 0;
 let active = "game";
 let activeScreen = gameScreen;
 
@@ -26,6 +28,7 @@ function openRoute() {
   const next = routeName();
   if (next === active && document.body.dataset.page === next) {
     setActivePage(next);
+    requestAnimationFrame(() => controllers.get(next)?.activate?.());
     return;
   }
   const previous = active;
@@ -48,20 +51,37 @@ function openRoute() {
   document.body.dataset.page = next;
   setActivePage(next);
 
-  // View controllers run exactly once and retain their page/filter state.
+  // Re-attachment happens without a reload, but measured grid sizes can be
+  // zero until the view is actually in the layout. Recompute after the route
+  // becomes visible and after any asynchronous first-time initializer.
+  const sequence = ++routeSequence;
+  function activate() {
+    if (active === next && sequence === routeSequence) {
+      controllers.get(next)?.activate?.();
+    }
+  }
   if (!initialized.has(next)) {
     initialized.add(next);
     if (next === "storage" || next === "museum") {
-      collection(next === "museum", screen).catch(error => {
+      collection(next === "museum", screen).then(controller => {
+        controllers.set(next, controller);
+        requestAnimationFrame(activate);
+      }).catch(error => {
+        initialized.delete(next);
         console.error("Failed to initialize collection view:", error);
       });
     } else if (next === "tournament") {
-      initTournament(screen);
+      controllers.set(next, initTournament(screen));
     }
   }
+  requestAnimationFrame(activate);
   document.dispatchEvent(new CustomEvent("club-route", { detail: { page: next, previous } }));
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", openRoute);
 window.addEventListener("pageshow", openRoute);
+document.addEventListener("visibilitychange", () => {
+  // iPad Safari can discard computed layout while a tab is in the background.
+  if (!document.hidden) requestAnimationFrame(() => controllers.get(active)?.activate?.());
+});
 openRoute();
