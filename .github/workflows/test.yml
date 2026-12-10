@@ -58,3 +58,25 @@ jobs:
       - name: Run viewport and collection checks
         if: matrix.browser != 'chromium'
         run: python -m unittest discover -s tests -p test_viewports.py -v
+
+
+  workers-routes:
+    name: Validate Workers refresh and portrait mapping
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - name: Check all fish art against catalog and report
+        run: node scripts/audit-fish-art.mjs --check-report
+      - name: Build Workers static assets
+        run: node scripts/build-pages.mjs
+      - name: Verify Wrangler HTML responses and refresh routing
+        run: |
+          set -eu
+          npx --yes wrangler@4.172.1 dev --local --ip 127.0.0.1 --port 8787 > /tmp/fishing-wrangler.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          node scripts/test-worker-routes.mjs || { cat /tmp/fishing-wrangler.log; exit 1; }
