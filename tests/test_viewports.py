@@ -211,6 +211,39 @@ class ScreenLayouts(unittest.TestCase):
                     self.page.keyboard.press("Escape")
                 self.assertEqual(self.page.evaluate("[scrollX,scrollY]"), [0,0])
                 self.assertEqual(grid.evaluate("el => el.scrollTop"), 0)
+                self.assertEqual(grid.evaluate("el => getComputedStyle(el).outlineStyle"), "none")
+
+    def test_horizontal_rails_have_no_pointer_focus_outline(self):
+        self.resize(820, 680)
+        for route, selector in [
+            ("shop", "#shopGrid"), ("storage", "#collectionGrid"),
+            ("museum", "#collectionGrid"), ("tournament", "#tourGrid"),
+        ]:
+            with self.subTest(route=route):
+                self.page.goto(self.url + route + ".html")
+                rail = self.page.locator(selector)
+                expect(rail).to_be_visible()
+                self.page.locator("#clubHeader").click(position={"x": 2, "y": 2})
+                # Browsers differ on whether a pointer-focused scroll region
+                # matches :focus-visible. Explicitly focus it to cover either.
+                rail.evaluate("el => el.focus({preventScroll:true})")
+                self.assertEqual(rail.evaluate("el => getComputedStyle(el).outlineStyle"), "none")
+                self.page.keyboard.press("ArrowRight")
+                self.assertEqual(rail.evaluate("el => getComputedStyle(el).outlineStyle"), "solid")
+                self.page.locator("#clubHeader").click(position={"x": 2, "y": 2})
+                rail.evaluate("el => el.focus({preventScroll:true})")
+                self.assertEqual(rail.evaluate("el => getComputedStyle(el).outlineStyle"), "none")
+        self.page.goto(self.url + "index.html")
+        for button in ["#locationButton", "#guideButton"]:
+            with self.subTest(button=button):
+                self.page.locator(button).click()
+                rail = self.page.locator("#bookGrid")
+                expect(rail).to_be_visible()
+                rail.evaluate("el => el.focus({preventScroll:true})")
+                self.assertEqual(rail.evaluate("el => getComputedStyle(el).outlineStyle"), "none")
+                self.page.keyboard.press("ArrowRight")
+                self.assertEqual(rail.evaluate("el => getComputedStyle(el).outlineStyle"), "solid")
+                self.page.locator("#dialogClose").click()
 
     def test_touch_swipe_is_local_and_does_not_activate_cards(self):
         if os.getenv("BROWSER_ENGINE", "chromium") != "chromium":
