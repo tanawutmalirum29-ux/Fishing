@@ -2,7 +2,7 @@ import { sound } from "./audio.js";
 import { card, esc, rarityOptions, icon, num } from "./art.js";
 import { buffSchedule, fishAt, locationList, sceneUrl, waterById } from "./locations.js";
 import { quests, reroll, rerollRemaining } from "./progression.js";
-import { closePanel, pagedPanel, panel, showFish, toast } from "./ui.js";
+import { closePanel, horizontalPanel, pagedPanel, panel, showFish, toast } from "./ui.js";
 import { syncStyledSelect } from "./controls.js";
 
 const $ = id => document.getElementById(id);
@@ -18,18 +18,13 @@ export function showHelp() {
 }
 export function chooseLocation(current, choose, focusBuff = false) {
   const state = buffSchedule();
-  const {body, pages} = pagedPanel("เลือกจุดตกปลา", '<div id="buffMapSummary" class="buff-map-summary"><b data-buff-map-label></b><small data-buff-map-time></small><button class="soft-btn" type="button" data-buff-jump>ไปยังด่าน</button></div>', "water-grid", rows => rows.map(w =>
+  const {body, list} = horizontalPanel("เลือกจุดตกปลา", '<div id="buffMapSummary" class="buff-map-summary"><b data-buff-map-label></b><small data-buff-map-time></small><button class="soft-btn" type="button" data-buff-jump>ไปยังด่าน</button></div>', "water-grid", rows => rows.map(w =>
     `<button class="water-choice${w.id === current ? " chosen" : ""}" data-water="${w.id}" aria-label="${esc(w.name)}" aria-pressed="${w.id === current}">
       <span class="water-thumb"><img loading="lazy" src="${sceneUrl(w.id)}" alt=""></span>
       <span class="water-name">${esc(w.name)}</span>
       <span class="water-buff" hidden><b></b><small></small></span>
-      ${w.id === current ? icon("check-circle") : ""}</button>`).join(""), locationList.findIndex(w => w.id === (focusBuff ? state.water.id : current)));
-  pages.update(locationList);
-  const grid = body.querySelector("#bookGrid");
-  // Pagination replaces cards only on a user/layout change, never on a timer.
-  const observer = new MutationObserver(() => renderLocationBuffs());
-  observer.observe(grid, { childList: true });
-  document.addEventListener("club-panel-close", () => observer.disconnect(), { once: true });
+      ${w.id === current ? icon("check-circle") : ""}</button>`).join(""), {initialIndex: locationList.findIndex(w => w.id === (focusBuff ? state.water.id : current))});
+  list.update(locationList);
   renderLocationBuffs();
   body.onclick = e => {
     const btn = e.target.closest("[data-water]");
@@ -58,21 +53,21 @@ function renderLocationBuffs() {
     writeText(badge.querySelector("small"), time);
   }
 }
-export function guide(id, rarity = "all", query = "", first = 0) {
+export function guide(id, rarity = "all", query = "", anchor = 0) {
   const tools = `<label class="search-field">${icon("search")}<input type="search" id="guideSearch" aria-label="ค้นหาปลาในแหล่งน้ำ" placeholder="ค้นหาชื่อปลา" value="${esc(query)}"></label>
     <select id="guideRarity" aria-label="กรองคู่มือปลาตามระดับ">${rarityOptions()}</select>`;
-  const {body, pages} = pagedPanel("คู่มือปลา · " + waterById(id).name, tools, "guide-grid", rows =>
-    rows.length ? rows.map(f => card({ ...f, location:id })).join("") : '<p class="empty-text">ไม่พบปลาที่ตรงกับการค้นหา</p>', first);
+  const {body, list} = horizontalPanel("คู่มือปลา · " + waterById(id).name, tools, "guide-grid", rows =>
+    rows.length ? rows.map(f => card({ ...f, location:id })).join("") : '<p class="empty-text">ไม่พบปลาที่ตรงกับการค้นหา</p>', {initialAnchor: anchor});
   const filtered = () => fishAt(id).filter(f => (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim()));
   $("guideRarity").value = rarity;
   syncStyledSelect($("guideRarity"));
-  pages.update(filtered());
-  $("guideSearch").oninput = e => { query = e.target.value; pages.update(filtered(), true); };
-  $("guideRarity").onchange = e => { rarity = e.target.value; pages.update(filtered(), true); };
+  list.update(filtered());
+  $("guideSearch").oninput = e => { query = e.target.value; list.update(filtered(), true); };
+  $("guideRarity").onchange = e => { rarity = e.target.value; list.update(filtered(), true); };
   body.onclick = e => {
     const button = e.target.closest("[data-species]");
     if (!button) return;
-    const index = pages.first;
+    const index = list.anchor;
     showFish({ ...fishAt(id).find(f => f.name === button.dataset.species), location:id },
       () => guide(id, rarity, query, index), { closeReturnsToBack: true });
   };

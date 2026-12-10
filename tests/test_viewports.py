@@ -279,7 +279,8 @@ class ScreenLayouts(unittest.TestCase):
                 self.assert_fits(COMMON + ("#actionButton", "#locationButton", "#guideButton"))
                 self.page.locator("#locationButton").click()
                 expect(self.page.locator("#clubDialog")).to_be_visible()
-                expect(self.page.locator("#bookPager [data-page]")).to_be_visible()
+                expect(self.page.locator("#bookGrid")).to_have_class(__import__("re").compile("horizontal-grid"))
+                expect(self.page.locator("#bookPager")).to_have_count(0)
                 # The main document must never scroll, even if the user swipes
                 # or an open modal gets wheel input.
                 self.page.mouse.move(width / 2, height / 2)
@@ -324,15 +325,14 @@ class ScreenLayouts(unittest.TestCase):
                 expect(self.page.locator("#locationButton")).to_be_enabled()
                 self.page.locator("#locationButton").click()
                 expect(self.page.locator("#clubDialog")).to_be_visible()
-                # The picker intentionally opens on the saved location's page.
-                # This fixture starts at mooncrater, so scan from page one.
-                while not self.page.locator("#bookPager [data-prev]").is_disabled():
-                    self.page.locator("#bookPager [data-prev]").click()
-                discovered = []
-                while True:
-                    cards = self.page.locator("#bookGrid .water-choice")
-                    expect(cards.first).to_be_visible()
-                    issues = cards.evaluate_all("""async cards => {
+                # All maps are present in one horizontal rail; the saved map
+                # is initially brought into view, even on a narrow screen.
+                grid = self.page.locator("#bookGrid")
+                cards = grid.locator(".water-choice")
+                expect(cards).to_have_count(13)
+                expect(grid.locator(".chosen")).to_be_in_viewport()
+                self.assert_rail(grid)
+                issues = cards.evaluate_all("""async cards => {
                       const {activeBuff} = await import('./js/locations.js');
                       const buff = activeBuff();
                       return cards.flatMap(card => {
@@ -373,15 +373,72 @@ class ScreenLayouts(unittest.TestCase):
                         problems.push('name background transparent');
                       return problems;
                     })}""")
-                    self.assertEqual(issues, [])
-                    discovered.extend(cards.evaluate_all("cards => cards.map(c => c.dataset.water)"))
-                    button = self.page.locator("#bookPager [data-next]")
-                    if button.is_disabled():
-                        break
-                    button.click()
-                self.assertEqual(len(discovered), 13)
+                self.assertEqual(issues, [])
+                discovered = cards.evaluate_all("cards => cards.map(c => c.dataset.water)")
                 self.assertEqual(len(set(discovered)), 13)
+                cards.first.scroll_into_view_if_needed()
+                expect(cards.first).to_be_in_viewport()
+                cards.last.scroll_into_view_if_needed()
+                expect(cards.last).to_be_in_viewport()
                 self.page.locator("#dialogClose").click()
+
+    def test_map_and_guide_swipe_keep_modal_and_document_fixed(self):
+        self.resize(320, 568)
+        self.page.goto(self.url + "index.html")
+        for button, card_selector in [("#locationButton", ".water-choice"), ("#guideButton", ".specimen")]:
+            with self.subTest(button=button):
+                self.page.locator(button).click()
+                grid = self.page.locator("#bookGrid")
+                expect(grid.locator(card_selector).first).to_be_visible()
+                self.assert_rail(grid, True)
+                expect(self.page.locator("#bookPager")).to_have_count(0)
+                grid.evaluate("el => el.scrollLeft = 0")
+                head = self.page.locator(".dialog-head").bounding_box()
+                toolbar = self.page.locator(".book-toolbar").bounding_box()
+                title = self.page.locator("#dialogTitle").inner_text()
+                target = grid.locator(card_selector).first.bounding_box()
+                x = target["x"] + target["width"] * .8
+                y = target["y"] + target["height"] * .5
+                self.page.mouse.move(x, y)
+                self.page.mouse.down()
+                self.page.mouse.move(x - min(100, target["width"] * .55), y, steps=8)
+                self.page.mouse.up()
+                self.page.wait_for_function("document.querySelector('#bookGrid').scrollLeft > 0")
+                expect(self.page.locator("#dialogTitle")).to_have_text(title)
+                self.assertEqual(self.page.locator(".dialog-head").bounding_box(), head)
+                self.assertEqual(self.page.locator(".book-toolbar").bounding_box(), toolbar)
+                grid.locator(card_selector).last.scroll_into_view_if_needed()
+                expect(grid.locator(card_selector).last).to_be_in_viewport()
+                self.assertEqual(self.page.evaluate("[scrollX,scrollY,document.querySelector('#dialogBody').scrollTop]"), [0,0,0])
+                self.page.locator("#dialogClose").click()
+                expect(self.page.locator("#clubDialog")).not_to_be_visible()
+
+    def test_map_and_guide_fit_all_viewports(self):
+        self.page.goto(self.url + "index.html")
+        for button, cards in [("#locationButton", ".water-choice"), ("#guideButton", ".specimen")]:
+            self.page.locator(button).click()
+            grid = self.page.locator("#bookGrid")
+            for width, height in VIEWPORTS:
+                with self.subTest(button=button, viewport=(width,height)):
+                    self.resize(width, height)
+                    self.assert_rail(grid)
+                    result = self.page.evaluate("""selector => {
+                      const dialog = document.querySelector('#clubDialog'), body = document.querySelector('#dialogBody');
+                      const rail = document.querySelector('#bookGrid'), b = rail.getBoundingClientRect();
+                      const close = document.querySelector('#dialogClose').getBoundingClientRect();
+                      return {
+                        fixed: !scrollX && !scrollY && !body.scrollTop && !body.scrollLeft,
+                        fits: b.width > 0 && b.height > 0 && b.left >= -1 && b.right <= innerWidth+1 &&
+                          b.top >= close.bottom-1 && b.bottom <= innerHeight+1 &&
+                          dialog.getBoundingClientRect().bottom <= innerHeight+1,
+                        cardsFit: [...rail.querySelectorAll(selector)].every(c => {
+                          const r = c.getBoundingClientRect();
+                          return r.top >= b.top-1 && r.bottom <= b.bottom+1 && r.width > 0 && r.height > 0;
+                        })
+                      };
+                    }""", cards)
+                    self.assertTrue(all(result.values()), result)
+            self.page.locator("#dialogClose").click()
 
     def test_scroll_covers_every_item_and_survives_resize(self):
         self.resize(320,568)

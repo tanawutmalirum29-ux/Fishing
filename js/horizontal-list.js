@@ -1,10 +1,12 @@
 // A native, clipped horizontal list with adaptive columns. Only this region
 // scrolls; dialogs continue to use the independent pagination controller.
-export function horizontalList(grid, paint, { singlePage = () => false } = {}) {
+export function horizontalList(grid, paint, { singlePage = () => false, initialIndex = 0, initialAnchor = null } = {}) {
   let items = [], position = 0, rows = 1, step = 0, width = 0, height = 0;
   let dirty = true, queued = false, resetPending = false;
-  let drag = null, suppressClick = false;
-  const measurable = () => grid.isConnected && grid.clientWidth > 0 && grid.clientHeight > 0;
+  let drag = null, suppressClick = false, disposed = false;
+  const listeners = new AbortController();
+  const signal = listeners.signal;
+  const measurable = () => !disposed && grid.isConnected && grid.clientWidth > 0 && grid.clientHeight > 0;
   const positive = (value, fallback) => Number.isFinite(value) && value > 0 ? value : fallback;
 
   function setPosition(value) {
@@ -32,7 +34,8 @@ export function horizontalList(grid, paint, { singlePage = () => false } = {}) {
     }
     const nextCell = Math.max(1, (w - gap * (columns - 1)) / columns);
     const nextStep = nextCell + gap;
-    const anchor = step ? position / step * rows : 0;
+    const anchor = step ? position / step * rows
+      : initialAnchor ?? Math.floor(Math.max(0, initialIndex) / nextRows) * nextRows;
     const geometryChanged = width !== w || height !== h || rows !== nextRows || Math.abs(nextStep - step) > 0.1;
     const desired = resetPending || fixed ? 0 : geometryChanged ? anchor / nextRows * nextStep : position;
     grid.dataset.singlePage = String(fixed);
@@ -49,7 +52,7 @@ export function horizontalList(grid, paint, { singlePage = () => false } = {}) {
   }
 
   function queueRender() {
-    if (queued) return;
+    if (disposed || queued) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
@@ -62,7 +65,7 @@ export function horizontalList(grid, paint, { singlePage = () => false } = {}) {
     if (!measurable()) return;
     position = grid.scrollLeft;
     if (grid.scrollTop) grid.scrollTop = 0;
-  }, { passive: true });
+  }, { passive: true, signal });
   const canScroll = () => grid.scrollWidth > grid.clientWidth + 1 && !singlePage();
   // A horizontal trackpad gesture stays horizontal; a conventional wheel
   // can also traverse the list. Do not hijack pinch-to-zoom.
@@ -73,7 +76,7 @@ export function horizontalList(grid, paint, { singlePage = () => false } = {}) {
     event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? grid.clientWidth : 1;
     setPosition(grid.scrollLeft + delta * unit);
-  }, { passive: false });
+  }, { passive: false, signal });
   grid.addEventListener("keydown", event => {
     if (event.target !== grid || !canScroll()) return;
     const movement = { ArrowLeft: -step, ArrowRight: step, PageUp: -grid.clientWidth,
@@ -81,14 +84,14 @@ export function horizontalList(grid, paint, { singlePage = () => false } = {}) {
     if (movement === undefined) return;
     event.preventDefault();
     setPosition(grid.scrollLeft + movement);
-  });
+  }, { signal });
   // Touch uses the browser's native horizontal momentum. Mouse dragging
   // starts only after a threshold and must never buy, sell or open a card.
   grid.addEventListener("pointerdown", event => {
     suppressClick = false;
     if (event.pointerType !== "mouse" || event.button !== 0 || !canScroll()) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: grid.scrollLeft, active: false };
-  }, true);
+  }, { capture: true, signal });
   window.addEventListener("pointermove", event => {
     if (!drag || event.pointerId !== drag.id) return;
     if (!(event.buttons & 1)) { finish(event); return; }
@@ -103,28 +106,40 @@ export function horizontalList(grid, paint, { singlePage = () => false } = {}) {
     }
     event.preventDefault();
     setPosition(drag.left - dx);
-  }, { passive: false });
+  }, { passive: false, signal });
   function finish(event) {
     if (!drag || event.pointerId !== drag.id) return;
-    if (grid.hasPointerCapture(drag.id)) grid.releasePointerCapture(drag.id);
+    const id = drag.id;
     drag = null;
+    if (grid.hasPointerCapture(id)) grid.releasePointerCapture(id);
     delete grid.dataset.dragging;
   }
-  window.addEventListener("pointerup", finish);
-  window.addEventListener("pointercancel", finish);
-  grid.addEventListener("lostpointercapture", finish);
-  grid.addEventListener("dragstart", event => event.preventDefault());
+  window.addEventListener("pointerup", finish, { signal });
+  window.addEventListener("pointercancel", finish, { signal });
+  grid.addEventListener("lostpointercapture", finish, { signal });
+  grid.addEventListener("dragstart", event => event.preventDefault(), { signal });
   grid.addEventListener("click", event => {
     if (suppressClick && event.detail !== 0) {
       suppressClick = false;
       event.preventDefault();
       event.stopImmediatePropagation();
     }
-  }, true);
+  }, { capture: true, signal });
   const observer = new ResizeObserver(queueRender);
   observer.observe(grid);
   return {
+    // Store the item-relative position, so a modal can restore the same part
+    // of the list even when the viewport is rotated while viewing details.
+    get anchor() { return step ? (measurable() ? grid.scrollLeft : position) / step * rows : 0; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      observer.disconnect();
+      listeners.abort();
+      if (drag) finish({ pointerId: drag.id });
+    },
     update(nextItems, reset = false) {
+      if (disposed) return;
       items = Array.isArray(nextItems) ? nextItems : [];
       dirty = true;
       resetPending ||= reset;

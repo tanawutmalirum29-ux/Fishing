@@ -2,6 +2,7 @@ import "../auth.js";
 import "./viewport.js";
 import { closeStyledSelect, installStyledControls, syncStyledSelect } from "./controls.js";
 import { paginate } from "./pagination.js";
+import { horizontalList } from "./horizontal-list.js";
 import { museumDiscoveryCounts, game, xpForLevel } from "./save.js";
 import { rarityKeys, speciesByName, retiredSpeciesByName, waterById } from "./locations.js";
 import { coin, esc, fishArt, icon, num, rarityLabel } from "./art.js";
@@ -109,7 +110,7 @@ export function panel(title, html, { wide = false, back = null, closeReturnsToBa
   closeStyledSelect();
   const dialog = $("clubDialog");
   panelPages?.dispose(); panelPages = null;
-  dialog.classList.remove("paged-dialog");
+  dialog.classList.remove("paged-dialog", "horizontal-dialog");
   backAction = back;
   closeAction = closeReturnsToBack ? back : null;
   $("dialogBack").hidden = !back || closeReturnsToBack;
@@ -131,6 +132,14 @@ export function pagedPanel(title, toolbar, gridClass, template, first = 0) {
   const pages = paginate(grid, $("bookPager"), rows => { grid.innerHTML = template(rows); }, first);
   panelPages = pages;
   return {body, pages};
+}
+export function horizontalPanel(title, toolbar, gridClass, template, options = {}) {
+  const body = panel(title, `${toolbar ? `<div class="book-toolbar">${toolbar}</div>` : ""}
+    <div class="paged-grid horizontal-grid ${gridClass}" id="bookGrid" role="region" aria-label="${esc(title)}" tabindex="0"></div>`, {wide:true});
+  $("clubDialog").classList.add("paged-dialog", "horizontal-dialog");
+  const list = horizontalList($("bookGrid"), rows => { $("bookGrid").innerHTML = template(rows); }, options);
+  panelPages = list;
+  return {body, list};
 }
 export function closePanel() { closeStyledSelect(); $("clubDialog").close(); }
 function dismissPanel() {
