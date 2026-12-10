@@ -1,0 +1,88 @@
+// Luck is a bonus to the draw weights. Kilograms are measured after fish status.
+function rod(id, name, min, max, luck, price, color, tipY = 0.1) {
+  return { id, name, min, max, luck, price, color, tipY };
+}
+export const rods = [
+  rod("bamboo", "ไม้ไผ่", 0, 500, 0, 0, "#d5aa60", 0.06),
+  rod("fiber", "ไฟเบอร์", 0, 2000, 5, 10000, "#ede1b4", 0.06),
+  rod("carbon", "คาร์บอน", 0, 5000, 10, 50000, "#489389", 0.06),
+  rod("titanium", "ไทเทเนียม", 0, 15000, 20, 250000, "#a5c6d5", 0.06),
+  rod("dragon", "ดราก้อน", 0, 35000, 30, 1000000, "#e78154", 0.13),
+  rod("abyss", "อบิส", 0, 100000, 45, 5000000, "#559fc8", 0.17),
+  rod("celestial", "เซเลสเชียล", 0, 200000, 60, 25000000, "#ffdb85", 0.13),
+  rod("cosmic", "คอสมิก", 0, 333300, 80, 100000000, "#bc94f3"),
+  rod("hunter", "Hunter", 500, 5000, 10, 1000000, "#a0ae68"),
+  rod("titan", "Titan", 2000, 20000, 20, 5000000, "#d29163", 0.13),
+  rod("leviathan", "Leviathan", 5000, 50000, 30, 25000000, "#59c0b9", 0.16),
+  rod("sovereign", "Sovereign", 10000, 100000, 40, 100000000, "#caa2d9")
+];
+function lure(id, name, luck, price, effect = "", bonus = 0) {
+  return { id, name, luck, price, effect, bonus };
+}
+export const lures = [
+  lure("wood", "ทุ่นไม้", 0, 0),
+  lure("silver", "เหยื่อเงิน", 10, 5000),
+  lure("gold", "เหยื่อทอง", 25, 30000),
+  lure("emerald", "เหยื่อมรกต", 40, 150000),
+  lure("diamond", "เหยื่อเพชร", 60, 750000),
+  lure("crystal", "เหยื่อคริสตัล", 85, 3000000),
+  lure("rainbow", "เหยื่อสายรุ้ง", 120, 15000000),
+  lure("cosmos", "เหยื่อจักรวาล", 200, 75000000),
+  lure("giant", "เหยื่อล่อยักษ์", 0, 250000, "ลุ้นน้ำหนัก 2 ครั้ง ใช้ค่าที่สูงกว่า", 2),
+  lure("mutant", "เหยื่อกลายพันธุ์", 0, 1250000, "เพิ่มน้ำหนักสุ่มสถานะพิเศษ ×2", 2),
+  lure("eclipse", "เหยื่อจักรวาลลึกลับ", 0, 35000000, "เพิ่มน้ำหนักสุ่ม Secret / Cosmic ×3", 3),
+  lure("swift", "เหยื่อความเร็ว", 0, 120000, "ลดเวลารอปลากินเบ็ด 35%", 0.35),
+  lure("control", "เหยื่อควบคุม", 0, 200000, "ขยายช่องเย่อ 6% ของแถบ", 0.06)
+];
+export const baitPacks = [
+  { id: "pocket", name: "ซองพกพา", quantity: 10, price: 1000 },
+  { id: "tin", name: "กระป๋องเหยื่อ", quantity: 100, price: 10000 },
+  { id: "box", name: "ลังเสบียง", quantity: 1000, price: 95000 },
+  { id: "supply", name: "ชุดเสบียงใหญ่", quantity: 10000, price: 900000 }
+];
+export const catalog = { rod: rods, lure: lures, bait: baitPacks };
+export const CAST_BAIT = 1;
+export const RETRY_BAIT = 5;
+export const STARTER_BAIT = 30;
+export const BAIT_INTERVAL = 5 * 60 * 1000;
+export const BAIT_PER_LEVEL = 2;
+export const baitLimit = level => STARTER_BAIT + BAIT_PER_LEVEL * (Math.max(1, Math.floor(level)) - 1);
+export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.webp`;
+export function equipped(tackle) {
+  return { rod: rods.find(item => item.id === tackle.rod), lure: lures.find(item => item.id === tackle.lure) };
+}
+function ownedIds(items, ids) {
+  return items.filter((item, index) => index === 0 || (Array.isArray(ids) && ids.includes(item.id))).map(item => item.id);
+}
+export function readTackle(raw = {}) {
+  const ownedRods = ownedIds(rods, raw?.ownedRods);
+  const ownedLures = ownedIds(lures, raw?.ownedLures);
+  return {
+    ownedRods, ownedLures,
+    rod: ownedRods.includes(raw?.rod) ? raw.rod : ownedRods[0],
+    lure: ownedLures.includes(raw?.lure) ? raw.lure : ownedLures[0],
+    bait: Number.isSafeInteger(raw?.bait) && raw.bait >= 0 ? raw.bait : STARTER_BAIT,
+    nextBaitAt: Number.isFinite(raw?.nextBaitAt) ? raw.nextBaitAt : null,
+    lastEmergencyAt: Number.isFinite(raw?.lastEmergencyAt) ? raw.lastEmergencyAt : null
+  };
+}
+// Only regeneration stops at the limit. A full bag stores no elapsed time.
+export function settleBait(tackle, level, now) {
+  const limit = baitLimit(level);
+  if (tackle.bait >= limit) {
+    tackle.nextBaitAt = null;
+    return;
+  }
+  if (tackle.nextBaitAt === null || tackle.nextBaitAt > now + BAIT_INTERVAL) {
+    tackle.nextBaitAt = now + BAIT_INTERVAL;
+  }
+  if (tackle.nextBaitAt > now) return;
+  const due = 1 + Math.floor((now - tackle.nextBaitAt) / BAIT_INTERVAL);
+  tackle.bait = Math.min(limit, tackle.bait + due);
+  tackle.nextBaitAt = tackle.bait === limit ? null : tackle.nextBaitAt + due * BAIT_INTERVAL;
+}
+export function canClaimBait(state, now = Date.now()) {
+  const t = state.tackle;
+  return t.bait === 0 && state.money < baitPacks[0].price
+    && (t.lastEmergencyAt === null || now - t.lastEmergencyAt >= BAIT_INTERVAL);
+}

@@ -87,6 +87,7 @@ class SinglePageNavigation(unittest.TestCase):
         self.page.locator("#audioButton").click()
         expect(self.page.locator("#audioButton")).to_have_attribute("aria-pressed", "false")
         routes = [
+            ("shop", "#shopGrid"),
             ("storage", "#collectionGrid"),
             ("museum", "#collectionGrid"),
             ("tournament", "#tourClock"),
@@ -133,7 +134,7 @@ class SinglePageNavigation(unittest.TestCase):
         )
 
     def test_legacy_bookmarks_redirect_to_the_same_shell(self):
-        for route in ["storage", "museum", "tournament"]:
+        for route in ["shop", "storage", "museum", "tournament"]:
             with self.subTest(route=route):
                 self.page.goto(self.url + route + ".html")
                 expect(self.page.locator("body")).to_have_attribute("data-page", route)

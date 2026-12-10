@@ -1,0 +1,17 @@
+const priceRates = {
+  common: [6, 0.85], rare: [8, 0.83], epic: [12, 0.80], legendary: [18, 0.78],
+  mythical: [24, 0.75], secret: [34, 0.73], cosmic: [5, 0.85]
+};
+export function priceOf(fish) {
+  const [base, exponent] = priceRates[fish.rarity] || priceRates.common;
+  return base * Math.max(0, Number(fish.weight) || 0) ** exponent;
+}
+export function catchXP(fish) {
+  const multiplier = { common: 4, rare: 3, epic: 2 }[fish.rarity] || 1;
+  // Keep the early curve. Above 2 t the reward still increases with the
+  // actual catch weight, with a continuous slope at the transition.
+  const threshold = 2000;
+  const weightForXP = fish.weight <= threshold ? fish.weight
+    : 2 * Math.sqrt(threshold * fish.weight) - threshold;
+  return Math.max(1, Math.floor(weightForXP * 0.5)) * multiplier;
+}

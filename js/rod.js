@@ -1,6 +1,8 @@
 const canvas = document.querySelector("#rod");
 const ctx = canvas.getContext("2d");
 let state = "ready", pull = 0;
+const portrait = document.getElementById("dockRodArt");
+let equippedRod;
 
 function draw() {
   const cssWidth = canvas.clientWidth;
@@ -39,8 +41,23 @@ function draw() {
     ctx.strokeStyle = "rgba(26,60,60,.46)"; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.strokeStyle = "rgba(246,250,220,.8)"; ctx.lineWidth = .75; ctx.stroke();
   }
+  if (equippedRod && portrait.complete && portrait.naturalWidth) {
+    // Anchor the illustrated tip to the line. Mirror the catalogue portrait
+    // to put its handle in the angler's right hand for every canvas ratio.
+    const w = portrait.naturalWidth, h = portrait.naturalHeight;
+    const buttX = (1.016 - tip[0]) * width, buttY = (1.07 - tip[1]) * height;
+    const dx = w * 0.96, dy = h * (0.82 - equippedRod.tipY);
+    const size = Math.hypot(buttX, buttY) / Math.hypot(dx, dy);
+    ctx.save();
+    ctx.translate(tip[0] * width, tip[1] * height);
+    ctx.rotate(Math.atan2(buttY, buttX) - Math.atan2(dy, dx));
+    ctx.scale(-size, size);
+    ctx.drawImage(portrait, -w * 0.99, -h * equippedRod.tipY);
+    ctx.restore();
+    return;
+  }
   line([[1.016,1.07],grip,mid,tip],"#20352f",3.4);
-  line([grip,mid,tip],"#ccab67",1.45);
+  line([grip,mid,tip],equippedRod?.color || "#ccab67",1.8);
   line([[1.016,1.07],grip],"#493422",7);
   line([[1.015,1.065],grip],"#c88a51",4.6);
   line([[.991,1.012],[.979,.982]],"#6c5138",4.8);
@@ -55,10 +72,17 @@ function draw() {
   ctx.fillStyle = "#32433d"; ctx.beginPath(); ctx.ellipse(.947*width,.952*height,5,4,-.5,0,2*Math.PI); ctx.fill();
   ctx.fillStyle = "#b6b39a"; ctx.beginPath(); ctx.arc(.946*width,.947*height,2.1,0,2*Math.PI); ctx.fill();
 }
+portrait.addEventListener("load", draw);
 new ResizeObserver(draw).observe(canvas);
 window.addEventListener("resize", draw, { passive: true });
 export function poseRod(next, tension = 0) {
   state = next;
   pull = tension;
+  draw();
+}
+
+export function setRod(rod) {
+  if (equippedRod === rod) return;
+  equippedRod = rod;
   draw();
 }

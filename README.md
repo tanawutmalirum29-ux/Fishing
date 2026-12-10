@@ -9,6 +9,7 @@ Start `python3 -m http.server 3000` in the repository and open `http://localhost
 | Page | Address |
 | --- | --- |
 | Fishing dock | `index.html` |
+| Tackle shop and fitting room | `index.html#shop` |
 | Fish storage and sales | `storage.html` |
 | Species museum | `museum.html` |
 | Daily tournament and local standings | `tournament.html` |
@@ -18,6 +19,28 @@ On short screens the dock keeps casting and reeling in view. The field guide, qu
 Each illustrated species has its own entry in `js/portraits.js`. The game shows text for species without a matching portrait. When adding art, verify the Thai catalog name and identifying features and register a separate file in `assets/fish/`. River and Sea portraits use `<location>-<questIndex>-<git-blob-sha-prefix>.webp`; when artwork changes, remove the superseded path and register the new one so browser and CDN caches cannot serve the previous image.
 
 Use the speaker to mute the game. The angler profile contains volume, habitat ambience and motion settings. Synthesized sound starts after an interaction. Optional Google sign-in uses the Firebase configuration in `auth.js`. That configuration is empty by default.
+
+## Tackle and bait
+
+The shop has 12 permanent rods, 13 permanent lures and four packs of the same consumable bait. The fitting room previews every combination and can equip an owned pair together. A cast uses one bait when it starts and a retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+
+New and existing accounts receive the bamboo rod, wooden float and 30 bait once. The automatic refill limit starts at 30 and increases by two per level. Below it, one bait returns every five minutes, including time away. Players can buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
+
+Rod limits apply to the natural species and status weight ranges. Luck adjusts the relative draw weights by rarity. The five specialist lures target heavier fish, special statuses, Secret/Cosmic fish, bite time or reel-zone width. All catch records, sales, quests and tournament progress use the landed weight.
+
+### Economy sample
+
+Run `node scripts/simulate-tackle.mjs` for a seeded simulation of 2,028,000 landed fish across every rod, lure and location. Use `--all` for all gear pairs. This sample visits the 13 locations equally, lands every cast, sells the catch and pays 100 G per bait. Gifts, retries, buffs and quest rewards are excluded.
+
+| Rod with wooden float | Mean weight (kg) | Net G / landed cast | XP / landed cast |
+| --- | ---: | ---: | ---: |
+| Bamboo | 68 | 158 | 83 |
+| Carbon | 172 | 495 | 140 |
+| Cosmic | 344 | 948 | 208 |
+| Hunter | 1,797 | 5,733 | 1,019 |
+| Sovereign | 16,491 | 35,193 | 4,655 |
+
+Hunter costs 1M G. At the sampled returns its income advantage over Carbon covers that price in about 191 landed casts. XP above 2,000 kg follows a gentler curve. This reduces Sovereign’s mean award from 8,245 to 4,655 XP. The daily 50,000 kg tournament target equals roughly three average Sovereign catches, and still awards its existing points once per day. Completion times in play depend on reeling success, location and buffs.
 
 ## Save data
 
@@ -72,7 +95,7 @@ Cloudflare **Workers Builds** uses the Preview command to deploy non-production 
 | Deploy command | `npx wrangler deploy` |
 | Preview command | `npx wrangler preview` |
 
-`wrangler.jsonc` defines the Workers Static Assets directory (`./dist`), runs the four-page build and includes the required `previews` block. The `_redirects` and `_headers` files are copied into the static assets directory for both Pages and Workers. If the existing Worker has a different name in Cloudflare, change the `name` field in `wrangler.jsonc` to match that Worker before production deployment. PR preview builds do not deploy to production.
+`wrangler.jsonc` defines the Workers Static Assets directory (`./dist`), runs the five-page build and includes the required `previews` block. The `_redirects` and `_headers` files are copied into the static assets directory for both Pages and Workers. If the existing Worker has a different name in Cloudflare, change the `name` field in `wrangler.jsonc` to match that Worker before production deployment. PR preview builds do not deploy to production.
 
 Cloudflare Pages remains supported with the separate settings above; it uses `dist` as its output directory.
 
@@ -101,8 +124,8 @@ art, register it in `js/portraits.js` and regenerate the report with
 
 ## Single-page navigation (no reload between screens)
 
-All four Cast Club screens are embedded in `index.html` and routed in the browser with
-`#game`, `#storage`, `#museum`, and `#tournament`. The shared top bar,
+All five Cast Club screens are embedded in `index.html` and routed in the browser with
+`#game`, `#shop`, `#storage`, `#museum`, and `#tournament`. The shared top bar,
 account, audio graph, saved game state and fishing scene remain mounted across
 navigation. The browser's Back and Forward buttons follow the screen history;
 refreshing a route such as `/index.html#museum` restores that screen.

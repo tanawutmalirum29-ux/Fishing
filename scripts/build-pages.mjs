@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = join(root, 'dist');
-const pages = ['index.html', 'storage.html', 'museum.html', 'tournament.html'];
+const pages = ['index.html', 'shop.html', 'storage.html', 'museum.html', 'tournament.html'];
 const files = [...pages, 'game.js', 'auth.js', 'tournament.js', 'favicon.ico', 'favicon-32.png', 'apple-touch-icon.png', '_headers', '_redirects'];
 const directories = ['assets', 'css', 'js'];
 

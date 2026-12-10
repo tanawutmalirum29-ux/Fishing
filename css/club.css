@@ -360,7 +360,7 @@ body[data-page="storage"] .collection-grid:not([data-density="full"]) .fish-card
   .brand { font-size: 23px; }
   .brand-icon,.brand-icon img { width: 29px; height: 33px; }
   .brand-icon::after { width: 24px; }
-  .bar-inner nav { position: fixed; z-index: 5; inset: auto 0 0; padding: 3px max(8px,env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); background: #fbfaf5; border-top: 1px solid var(--line); height: calc(var(--nav-foot) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .bar-inner nav { position: fixed; z-index: 5; inset: auto 0 0; padding: 3px max(8px,env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); background: #fbfaf5; border-top: 1px solid var(--line); height: calc(var(--nav-foot) + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
   .bar-inner nav a { justify-content: center; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.1; padding: 4px; }
   .station-board { grid-template: minmax(0,1fr) auto / minmax(0,1fr); gap: 8px; }
   .dock-journal { display: flex; flex-direction: column; gap: 6px; }

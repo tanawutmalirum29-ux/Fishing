@@ -1,4 +1,8 @@
-import { rarityKeys, speciesByName, retiredSpeciesByName } from "./locations.js";
+import { catchXP, priceOf } from "./economy.js";
+import { catalog, equipped, readTackle, settleBait, canClaimBait, CAST_BAIT, RETRY_BAIT } from "./equipment.js";
+import { rarityKeys, speciesByName, retiredSpeciesByName, rollFish } from "./locations.js";
+
+export { priceOf };
 
 export function stored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -17,6 +21,7 @@ function load() {
     ...raw,
     playerId: raw.playerId || "P" + Math.floor(Math.random() * 1e8).toString().padStart(8, "0"),
     money: finite(raw.money, 1500),
+    tackle: readTackle(raw.tackle),
     totalCasts: { value: finite(valueOf(raw.totalCasts)) },
     totalWeight: { value: finite(valueOf(raw.totalWeight)) },
     heaviestFish: { value: valueOf(raw.heaviestFish) || null },
@@ -46,7 +51,11 @@ export function refreshGame() {
 export function changeSave(edit) {
   function change() {
     game = load();
+    const now = Date.now();
+    settleBait(game.tackle, game.currentLevel, now);
     const result = edit(game);
+    // Spending, purchases and level-ups can start or stop the refill clock.
+    settleBait(game.tackle, game.currentLevel, now);
     persist();
     document.dispatchEvent(new Event("club-save"));
     return result;
@@ -67,11 +76,48 @@ export function awardXP(state, amount) {
     state.currentLevel++;
   }
 }
-export function pay(cost) {
+export function buyItem(kind, id) {
   return changeSave(state => {
-    if (state.money < cost) return false;
-    state.money -= cost;
+    if (!Object.hasOwn(catalog, kind)) return false;
+    const item = catalog[kind].find(item => item.id === id);
+    if (!item) return false;
+    const owned = kind === "rod" ? state.tackle.ownedRods : state.tackle.ownedLures;
+    if (state.money < item.price || (kind !== "bait" && owned.includes(id))) return false;
+    state.money -= item.price;
+    if (kind === "bait") state.tackle.bait += item.quantity;
+    else owned.push(id);
     return true;
+  });
+}
+export function equipItems({ rod, lure }) {
+  return changeSave(({ tackle }) => {
+    if ((rod !== undefined && !tackle.ownedRods.includes(rod))
+        || (lure !== undefined && !tackle.ownedLures.includes(lure))) return false;
+    if (rod !== undefined) tackle.rod = rod;
+    if (lure !== undefined) tackle.lure = lure;
+    return true;
+  });
+}
+export function claimEmergencyBait() {
+  return changeSave(state => {
+    if (!canClaimBait(state)) return false;
+    state.tackle.lastEmergencyAt = Date.now();
+    state.tackle.bait++;
+    return true;
+  });
+}
+export function beginCast(location, escapedFish = null) {
+  return changeSave(({ tackle }) => {
+    const cost = escapedFish ? RETRY_BAIT : CAST_BAIT;
+    if (tackle.bait < cost) return { error: "bait" };
+    const { rod, lure } = equipped(tackle);
+    if (escapedFish && (escapedFish.weight < rod.min || escapedFish.weight > rod.max)) {
+      return { error: "range" };
+    }
+    const fish = escapedFish || rollFish(location, rod, lure);
+    if (!fish) return { error: "range" };
+    tackle.bait -= cost;
+    return { fish, rod, lure };
   });
 }
 
@@ -112,20 +158,11 @@ export function recordCatch(state, fish) {
     entry.lastCaught = new Date().toISOString();
   }
   state.museum[fish.name] = entry;
-  const multiplier = { common: 4, rare: 3, epic: 2 }[fish.rarity] || 1;
-  const xp = Math.max(1, Math.floor(fish.weight * 0.5)) * multiplier;
+  const xp = catchXP(fish);
   awardXP(state, xp);
   return xp;
 }
 
-const priceRates = {
-  common: [6, 0.85], rare: [8, 0.83], epic: [12, 0.80], legendary: [18, 0.78],
-  mythical: [24, 0.75], secret: [34, 0.73], cosmic: [5, 0.85]
-};
-export function priceOf(fish) {
-  const [base, exponent] = priceRates[fish.rarity] || priceRates.common;
-  return base * Math.max(0, Number(fish.weight) || 0) ** exponent;
-}
 export function sellFish(ids) {
   const selected = new Set(ids);
   return changeSave(state => {

@@ -1,13 +1,14 @@
 import { fishPortrait } from "./js/portraits.js";
-import { activeBuff, CAST_COST, fishAt, hitsByRarity, rarityKeys, RETRY_COST, rollFish, sceneUrl, waterById } from "./js/locations.js";
-import { autoSellEligible, changeSave, claimTimeBonus, game, pay, priceOf, recordCatch, saveReady, xpForLevel } from "./js/save.js";
+import { activeBuff, fishAt, hitsByRarity, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
+import { autoSellEligible, beginCast, changeSave, claimTimeBonus, game, priceOf, recordCatch, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch } from "./js/progression.js";
-import { card, coin, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
+import { BAIT_INTERVAL, CAST_BAIT, RETRY_BAIT, baitLimit, equipped, gearImage } from "./js/equipment.js";
+import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
 import { initUI, panel, reducedMotion, showFish, toast } from "./js/ui.js";
 import { chooseLocation, guide, showHelp, showQuests, updateTimers } from "./js/dock.js";
 
-import { poseRod } from "./js/rod.js";
+import { poseRod, setRod } from "./js/rod.js";
 
 const $ = id => document.getElementById(id);
 const scene = $("scene");
@@ -15,6 +16,8 @@ const button = $("actionButton");
 let locationId = waterById(localStorage.getItem("lastLocation")).id;
 let phase = "ready";
 let hooked = null;
+let castGear = null;
+let missingBait = 0;
 let hits = 0;
 let required = 0;
 let pos = 0, travel = 0, target = 0, width = 0;
@@ -45,7 +48,9 @@ const idle = () => ["ready","caught","escaped"].includes(phase);
 
 function setPhase(next) {
   phase = next;
+  missingBait = 0;
   scene.dataset.state = next;
+  renderOutfit();
   poseRod(next);
   $("locationButton").disabled = !idle();
   $("meter").hidden = next !== "reeling";
@@ -70,15 +75,14 @@ function setPhase(next) {
   $("phaseHint").innerHTML = hint;
   $("liveCast").textContent = next === "caught" ? `${title} ${hooked.name} ${num(hooked.weight)} กก.` : title;
   if (idle()) {
-    button.innerHTML = `${icon("water")} เหวี่ยงเบ็ด <span class="cast-price">${coin} ${CAST_COST} G</span>`;
+    button.innerHTML = `${icon("water")} เหวี่ยงเบ็ด <span class="cast-price">${CAST_BAIT} เหยื่อ</span>`;
   } else if (next === "reeling") {
     button.innerHTML = `${icon("bullseye")} เย่อปลา <kbd>Space</kbd>`;
   } else {
     button.innerHTML = `${icon("water")} ${next === "waiting" ? "รอทุ่นจม" : "กำลังตกปลา"}`;
   }
   if (next === "escaped") {
-    $("retryButton").innerHTML = `${icon("arrow-repeat")} เย่อปลาตัวเดิม · ${num(RETRY_COST)} G`;
-    $("retryButton").disabled = game.money < RETRY_COST;
+    renderRetry();
   }
 }
 function splash(big = false) {
@@ -98,6 +102,7 @@ function splash(big = false) {
 }
 function shiftZone() {
   width = Math.max(0.16, 0.27 - rarityKeys.indexOf(hooked.rarity)*0.016);
+  if (castGear.lure.id === "control") width += castGear.lure.bonus;
   const run = 0.92 - width;
   target = 0.04 + Math.random()*run;
   if (hits && pos >= target && pos <= target+width) target = 0.04 + ((target - 0.04 + 0.5*run) % run);
@@ -131,18 +136,34 @@ async function cast(retry = false) {
   if (!idle() || (retry && phase !== "escaped")) return;
   const previous = phase;
   setPhase("paying");
-  const cost = retry ? RETRY_COST : CAST_COST;
-  if (!await pay(cost)) {
+  let attempt;
+  try {
+    attempt = await beginCast(locationId, retry ? hooked : null);
+  } catch (error) {
+    console.warn("Could not save cast", error);
     setPhase(previous);
-    $("phaseHint").innerHTML = `ต้องใช้ ${num(cost)} G · <a href="#storage">ขายปลาในคลัง</a> หรือรอรับโบนัสในชั่วโมงคู่`;
-    toast(`เงินยังไม่พอสำหรับรอบนี้ ต้องใช้ ${num(cost)} G`);
+    toast("บันทึกการเหวี่ยงเบ็ดไม่สำเร็จ ลองอีกครั้ง");
     return;
   }
-  if (!retry) hooked = rollFish(locationId);
+  if (attempt.error) {
+    setPhase(previous);
+    if (attempt.error === "bait") {
+      const needed = retry ? RETRY_BAIT : CAST_BAIT;
+      missingBait = needed;
+      $("phaseHint").innerHTML = `ต้องใช้เหยื่อ ${needed} ชิ้น · <a href="#shop/bait">เติมเหยื่อที่ร้านค้า</a>`;
+      toast(`เหยื่อกินไม่พอ ต้องใช้ ${needed} ชิ้น`);
+    } else {
+      $("phaseHint").innerHTML = 'คันเบ็ดรับน้ำหนักปลารอบนี้ไม่ได้ · <a href="#shop">เปลี่ยนอุปกรณ์</a>';
+    }
+    return;
+  }
+  hooked = attempt.fish;
+  castGear = { rod: attempt.rod, lure: attempt.lure };
   setPhase("casting"); sound("cast");
   stageTimer = setTimeout(() => {
     setPhase("waiting"); splash(); sound("splash");
-    stageTimer = setTimeout(bite, 550 + Math.random()*400);
+    const wait = 550 + Math.random()*400;
+    stageTimer = setTimeout(bite, wait * (castGear.lure.id === "swift" ? 1 - castGear.lure.bonus : 1));
   }, reducedMotion() ? 120 : 580);
 }
 async function reel() {
@@ -217,6 +238,32 @@ function renderWater() {
     : '<p class="empty-text">ยังไม่มีภาพปลาประจำแหล่งน้ำนี้</p>';
   $("waterCount").textContent = num(fish.length) + " ชนิด";
 }
+function setArt(element, source) {
+  if (element.getAttribute("src") !== source) element.src = source;
+}
+function renderOutfit() {
+  const { rod, lure } = !idle() && phase !== "paying" && castGear ? castGear : equipped(game.tackle);
+  $("dockRod").textContent = rod.name;
+  $("dockLure").textContent = lure.name;
+  setArt($("dockRodArt"), gearImage("rod", rod.id));
+  setArt($("dockLureArt"), gearImage("lure", lure.id));
+  $("dockRod").parentElement.title = "คันเบ็ด" + rod.name;
+  $("dockLure").parentElement.title = "เหยื่อล่อ · " + lure.name;
+  const stock = num(game.tackle.bait);
+  $("dockBait").textContent = stock;
+  $("dockBaitLink").title = `เหยื่อกิน ${stock} ชิ้น · ฟื้นถึง ${num(baitLimit(game.currentLevel))} ชิ้น`;
+  $("dockBaitLink").setAttribute("aria-label", $("dockBaitLink").title);
+  setArt($("floatAnchor").querySelector(".bobber"), lure.id === "wood" ? "./assets/ui/bobber.png" : gearImage("lure", lure.id));
+  setRod(rod);
+}
+function renderRetry() {
+  const rod = equipped(game.tackle).rod;
+  const fits = hooked && hooked.weight >= rod.min && hooked.weight <= rod.max;
+  const button = $("retryButton");
+  button.disabled = !fits || game.tackle.bait < RETRY_BAIT;
+  button.title = !fits ? "เปลี่ยนคันเบ็ดให้รองรับน้ำหนักปลาตัวเดิม" : `ใช้เหยื่อกิน ${RETRY_BAIT} ชิ้น`;
+  button.innerHTML = fits ? `${icon("arrow-repeat")} เย่อปลาตัวเดิม · ${RETRY_BAIT} เหยื่อ` : "เปลี่ยนคันเบ็ดเพื่อเย่อตัวเดิม";
+}
 function renderBook() {
   $("levelDisplay").textContent = `เลเวล ${num(game.currentLevel)}`;
   $("xpDisplay").textContent = `${num(game.currentXP)} / ${num(xpForLevel(game.currentLevel))} XP`;
@@ -225,7 +272,9 @@ function renderBook() {
   $("statWeight").textContent = num(game.totalWeight.value) + " กก.";
   $("statRecord").textContent = game.heaviestFish.value ? num(game.heaviestFish.value.weight) + " กก." : "—";
   $("statRecord").title = game.heaviestFish.value?.name || "";
-  if (phase === "escaped") $("retryButton").disabled = game.money < RETRY_COST;
+  renderOutfit();
+  if (missingBait && game.tackle.bait >= missingBait) setPhase(phase);
+  else if (phase === "escaped") renderRetry();
 }
 function showRecent() {
   const rows = game.recentCatches.length ? game.recentCatches.map((f,i) => `<button data-recent="${i}" class="catch-row">
@@ -286,7 +335,14 @@ document.addEventListener("club-save", renderBook);
 window.addEventListener("pagehide", () => {
   if (!idle()) { clearTimeout(stageTimer); cancelAnimationFrame(frame); setPhase("ready"); }
 });
-setInterval(() => { renderBuff(); updateTimers(); }, 1000);
+function refillIfDue() {
+  const at = game.tackle.nextBaitAt;
+  const now = Date.now();
+  if (at !== null && (at <= now || at > now + BAIT_INTERVAL)) return changeSave(() => {});
+}
+setInterval(() => { renderBuff(); updateTimers(); refillIfDue(); }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refillIfDue(); });
+window.addEventListener("pageshow", refillIfDue);
 const initialGift = await claimTimeBonus();
 if (initialGift > 0) $("walletAmount").parentElement.title = `รวมโบนัสเวลา ${num(initialGift)} G`;
 setInterval(async () => { const amount = await claimTimeBonus(); if (amount) toast(`ได้รับโบนัสเวลา ${num(amount)} G`); }, 60000);

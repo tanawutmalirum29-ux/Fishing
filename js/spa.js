@@ -3,6 +3,7 @@
 // preventing duplicate IDs while preserving filters and in-progress fishing.
 import "../game.js";
 import { collection } from "./collection.js";
+import { initShop } from "./shop.js";
 import { initTournament } from "../tournament.js";
 import { initUI, closePanel, setActivePage } from "./ui.js";
 import { saveReady } from "./save.js";
@@ -12,7 +13,7 @@ await saveReady;
 
 const gameScreen = document.getElementById("gameScreen");
 const dialog = document.getElementById("clubDialog");
-const validPages = new Set(["game", "storage", "museum", "tournament"]);
+const validPages = new Set(["game", "shop", "storage", "museum", "tournament"]);
 const screens = new Map([["game", gameScreen]]);
 const initialized = new Set(["game"]);
 const controllers = new Map();
@@ -22,6 +23,7 @@ let activeScreen = gameScreen;
 
 function routeName() {
   const requested = location.hash.slice(1).toLowerCase();
+  if (["shop/rod", "shop/lure", "shop/bait"].includes(requested)) return "shop";
   return validPages.has(requested) ? requested : "game";
 }
 function openRoute() {
@@ -70,6 +72,8 @@ function openRoute() {
         initialized.delete(next);
         console.error("Failed to initialize collection view:", error);
       });
+    } else if (next === "shop") {
+      controllers.set(next, initShop(screen));
     } else if (next === "tournament") {
       controllers.set(next, initTournament(screen));
     }
