@@ -22,6 +22,25 @@ let frame = 0, lastTick = 0;
 let landedXP = 0;
 let landedAutoSale = 0;
 let stageTimer = 0;
+let sceneSelection = 0;
+// Keep the existing scene visible until the next real background is loaded
+// and decoded. Never replace a playable scene with a blank image during fetch.
+const pendingScenes = new Map();
+function preloadScene(id) {
+  const source = sceneUrl(id);
+  if (pendingScenes.has(source)) return pendingScenes.get(source);
+  const image = new Image();
+  const promise = new Promise((resolve, reject) => {
+    image.onload = () => {
+      const ready = image.decode ? image.decode().catch(() => {}) : Promise.resolve();
+      Promise.resolve(ready).then(resolve);
+    };
+    image.onerror = () => reject(new Error("Could not load the fishing location artwork"));
+    image.src = source;
+  }).finally(() => pendingScenes.delete(source));
+  pendingScenes.set(source, promise);
+  return promise;
+}
 const idle = () => ["ready","caught","escaped"].includes(phase);
 
 function setPhase(next) {
@@ -156,12 +175,32 @@ function act() {
   unlockAudio();
   if (phase === "reeling") reel(); else if (idle()) cast();
 }
-function changeLocation(id) {
+async function changeLocation(id) {
   if (!idle()) return;
-  locationId = waterById(id).id;
-  hooked = null;
-  localStorage.setItem("lastLocation", locationId);
-  setPhase("ready"); renderWater(); sound("travel");
+  const chosen = waterById(id).id;
+  if (chosen === locationId) return;
+  const sequence = ++sceneSelection;
+  $("locationButton").disabled = true;
+  $("buffButton").disabled = true;
+  try {
+    await preloadScene(chosen);
+    // A cast or a newer request won the race: preserve the active scene.
+    if (sequence !== sceneSelection || !idle()) return;
+    locationId = chosen;
+    hooked = null;
+    localStorage.setItem("lastLocation", locationId);
+    setPhase("ready");
+    renderWater();
+    sound("travel");
+  } catch (error) {
+    if (sequence === sceneSelection) toast("โหลดภาพสถานที่ไม่สำเร็จ กรุณาลองอีกครั้ง");
+    console.warn("Location scene load failed", error);
+  } finally {
+    if (sequence === sceneSelection) {
+      $("locationButton").disabled = !idle();
+      $("buffButton").disabled = !idle();
+    }
+  }
 }
 function renderWater() {
   setHabitat(locationId);
@@ -213,6 +252,17 @@ function renderBuff() {
 
 initUI();
 await saveReady;
+// If the player last visited a location other than the river, keep the river
+// splash art until the real saved scene is decoded instead of flashing blank.
+if (locationId !== "river") {
+  try {
+    await preloadScene(locationId);
+  } catch (error) {
+    locationId = "river";
+    localStorage.setItem("lastLocation", locationId);
+    console.warn("Restored scene missing; using river background", error);
+  }
+}
 renderWater(); renderBook(); renderBuff(); setPhase("ready");
 button.onclick = act;
 $("retryButton").onclick = () => cast(true);
