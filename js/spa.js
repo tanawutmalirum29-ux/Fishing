@@ -28,6 +28,7 @@ function openRoute() {
   const next = routeName();
   if (next === active && document.body.dataset.page === next) {
     setActivePage(next);
+    requestAnimationFrame(() => controllers.get(next)?.activate?.());
     return;
   }
   const previous = active;
@@ -79,4 +80,8 @@ function openRoute() {
 }
 window.addEventListener("hashchange", openRoute);
 window.addEventListener("pageshow", openRoute);
+document.addEventListener("visibilitychange", () => {
+  // iPad Safari can discard computed layout while a tab is in the background.
+  if (!document.hidden) requestAnimationFrame(() => controllers.get(active)?.activate?.());
+});
 openRoute();
