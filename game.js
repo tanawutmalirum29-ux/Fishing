@@ -1,6 +1,6 @@
 import { fishPortrait } from "./js/portraits.js";
-import { activeBuff, fishAt, hitsByRarity, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
-import { autoSellEligible, beginCast, changeSave, claimTimeBonus, game, priceOf, recordCatch, saveReady, xpForLevel } from "./js/save.js";
+import { buffSchedule, fishAt, hitsByRarity, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
+import { beginCast, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch } from "./js/progression.js";
 import { BAIT_INTERVAL, CAST_BAIT, RETRY_BAIT, baitLimit, equipped, gearImage } from "./js/equipment.js";
 import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
@@ -9,6 +9,7 @@ import { initUI, panel, reducedMotion, showFish, toast } from "./js/ui.js";
 import { chooseLocation, guide, showHelp, showQuests, updateTimers } from "./js/dock.js";
 
 import { poseRod, setRod } from "./js/rod.js";
+import { showFitting } from "./js/shop.js";
 
 const $ = id => document.getElementById(id);
 const scene = $("scene");
@@ -17,6 +18,8 @@ let locationId = waterById(localStorage.getItem("lastLocation")).id;
 let phase = "ready";
 let hooked = null;
 let castGear = null;
+let castAttempt = null;
+let changingScene = false;
 let missingBait = 0;
 let hits = 0;
 let required = 0;
@@ -52,7 +55,8 @@ function setPhase(next) {
   scene.dataset.state = next;
   renderOutfit();
   poseRod(next);
-  $("locationButton").disabled = !idle();
+  $("locationButton").disabled = !idle() || changingScene;
+  renderBuff();
   $("meter").hidden = next !== "reeling";
   $("hits").hidden = next !== "reeling";
   $("retryButton").hidden = next !== "escaped";
@@ -65,6 +69,7 @@ function setPhase(next) {
     case "waiting": title = "รอปลากินเบ็ด"; hint = "คอยดูทุ่นบนผิวน้ำ"; break;
     case "reeling": title = "ปลากินเบ็ดแล้ว!"; hint = "กดเมื่อเข็มอยู่ในแถบลายสีเขียว"; break;
     case "landing": title = "กำลังดึงปลาขึ้นฝั่ง"; hint = "เก็บปลาลงคลัง"; break;
+    case "escaping": title = "ปลากำลังหลุด"; hint = "บันทึกผลการเย่อ"; break;
     case "caught": title = "จับปลาได้แล้ว"; hint = landedAutoSale > 0
       ? `ขาย ${esc(hooked.name)} อัตโนมัติ · +${num(landedAutoSale)} G · +${num(landedXP)} XP`
       : `เก็บ ${esc(hooked.name)} เข้าคลัง · +${num(landedXP)} XP`; break;
@@ -133,8 +138,9 @@ function bite() {
   frame = requestAnimationFrame(animate);
 }
 async function cast(retry = false) {
-  if (!idle() || (retry && phase !== "escaped")) return;
+  if (!idle() || changingScene || (retry && phase !== "escaped")) return;
   const previous = phase;
+  castGear = equipped(game.tackle);
   setPhase("paying");
   let attempt;
   try {
@@ -152,12 +158,16 @@ async function cast(retry = false) {
       missingBait = needed;
       $("phaseHint").innerHTML = `ต้องใช้เหยื่อ ${needed} ชิ้น · <a href="#shop/bait">เติมเหยื่อที่ร้านค้า</a>`;
       toast(`เหยื่อกินไม่พอ ต้องใช้ ${needed} ชิ้น`);
+    } else if (attempt.error === "stale") {
+      setPhase("ready");
+      toast("รอบเย่อเดิมสิ้นสุดแล้ว กรุณาเหวี่ยงใหม่");
     } else {
       $("phaseHint").innerHTML = 'คันเบ็ดรับน้ำหนักปลารอบนี้ไม่ได้ · <a href="#shop">เปลี่ยนอุปกรณ์</a>';
     }
     return;
   }
   hooked = attempt.fish;
+  castAttempt = attempt;
   castGear = { rod: attempt.rod, lure: attempt.lure };
   setPhase("casting"); sound("cast");
   stageTimer = setTimeout(() => {
@@ -170,7 +180,13 @@ async function reel() {
   if (phase !== "reeling") return;
   if (pos < target - 0.008 || pos > target+width+0.008) {
     cancelAnimationFrame(frame);
-    setPhase("escaped"); splash(true); sound("escape");
+    setPhase("escaping");
+    try {
+      if (await escapeCast(castAttempt.id)) { setPhase("escaped"); splash(true); sound("escape"); }
+      else setPhase("ready");
+    } catch (error) {
+      setPhase("ready"); toast("บันทึกผลการเย่อไม่สำเร็จ"); console.warn(error);
+    }
     return;
   }
   hits++; updateHits(); poseRod("reeling", hits/required); sound("reel", hits); splash();
@@ -181,12 +197,18 @@ async function reel() {
   }
   cancelAnimationFrame(frame);
   setPhase("landing");
-  const completed = await changeSave(state => {
-    // Decide using the latest saved preference, including other-tab changes.
-    landedAutoSale = autoSellEligible(state.autoSell, hooked.rarity) ? priceOf(hooked) : 0;
-    landedXP = recordCatch(state, hooked);
-    return progressCatch(state, hooked);
-  });
+  let result;
+  try { result = await finishCast(castAttempt.id, progressCatch); }
+  catch (error) {
+    console.warn("Could not finish cast", error);
+    setPhase("ready");
+    toast("บันทึกปลาที่จับได้ไม่สำเร็จ กรุณาตรวจสอบพื้นที่จัดเก็บ");
+    return;
+  }
+  if (!result) { setPhase("ready"); return; }
+  landedAutoSale = result.autoSale;
+  landedXP = result.xp;
+  const completed = result.completed;
   $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${icon("check-circle")} ${landedAutoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"}</span>
     <strong>${esc(hooked.name)}</strong><span>${rarityLabel(hooked.rarity)} · ${num(hooked.weight)} กก.${hooked.status !== "ธรรมดา" ? " · " + esc(hooked.status) : ""}</span></div>`;
   setPhase("caught"); splash(true); sound("catch", rarityKeys.indexOf(hooked.rarity));
@@ -197,12 +219,14 @@ function act() {
   if (phase === "reeling") reel(); else if (idle()) cast();
 }
 async function changeLocation(id) {
-  if (!idle()) return;
+  if (!idle() || changingScene) return;
   const chosen = waterById(id).id;
   if (chosen === locationId) return;
   const sequence = ++sceneSelection;
+  changingScene = true;
   $("locationButton").disabled = true;
-  $("buffButton").disabled = true;
+  renderBuff();
+  button.disabled = true;
   try {
     await preloadScene(chosen);
     // A cast or a newer request won the race: preserve the active scene.
@@ -218,8 +242,10 @@ async function changeLocation(id) {
     console.warn("Location scene load failed", error);
   } finally {
     if (sequence === sceneSelection) {
+      changingScene = false;
       $("locationButton").disabled = !idle();
-      $("buffButton").disabled = !idle();
+      button.disabled = !idle() && phase !== "reeling";
+      renderBuff();
     }
   }
 }
@@ -237,12 +263,13 @@ function renderWater() {
     ? previews.map(f => card({ ...f, location:locationId }, "", "", true)).join("")
     : '<p class="empty-text">ยังไม่มีภาพปลาประจำแหล่งน้ำนี้</p>';
   $("waterCount").textContent = num(fish.length) + " ชนิด";
+  renderBuff();
 }
 function setArt(element, source) {
   if (element.getAttribute("src") !== source) element.src = source;
 }
 function renderOutfit() {
-  const { rod, lure } = !idle() && phase !== "paying" && castGear ? castGear : equipped(game.tackle);
+  const { rod, lure } = !idle() && castGear ? castGear : equipped(game.tackle);
   $("dockRod").textContent = rod.name;
   $("dockLure").textContent = lure.name;
   setArt($("dockRodArt"), gearImage("rod", rod.id));
@@ -286,17 +313,26 @@ function showRecent() {
     if (btn) showFish(game.recentCatches[Number(btn.dataset.recent)], showRecent);
   };
 }
+// Preserve button identity and its children through all countdown ticks.
+let buffKey = "";
 function renderBuff() {
-  const buff = activeBuff();
+  const state = buffSchedule();
   const el = $("buffButton");
-  el.hidden = !buff;
-  if (buff) {
-    const time = `${Math.floor(buff.seconds/60)}:${String(buff.seconds%60).padStart(2,"0")}`;
-    el.setAttribute("aria-label", `โบนัสปลาหายากที่${buff.water.name} เหลือ ${time}`);
-    el.title = el.getAttribute("aria-label");
-    el.innerHTML = `${icon("lightning-charge")} <span class="buff-name">โบนัสปลาหายาก · ${esc(buff.water.name)}</span><small>${time}</small>`;
-    el.disabled = !idle();
+  const time = `${String(Math.floor(state.seconds / 60)).padStart(2, "0")}:${String(state.seconds % 60).padStart(2, "0")}`;
+  const key = [state.round, state.active, state.level, state.water.id, locationId].join("/");
+  if (key !== buffKey) {
+    buffKey = key;
+    const here = state.active && state.water.id === locationId;
+    el.dataset.level = state.active ? String(state.level) : "0";
+    el.dataset.here = String(here);
+    $("buffTier").textContent = state.active ? "Lv." + state.level : "พัก";
+    $("buffName").textContent = state.active ? state.water.name : "รอบถัดไป";
+    el.title = state.active ? `บัพระดับ ${state.level} · ${state.water.name}${here ? " · กำลังได้รับบัพ" : ""}` : `รอบถัดไป · ${state.water.name}`;
+    el.setAttribute("aria-label", el.title);
   }
+  if ($("buffTime").textContent !== time) $("buffTime").textContent = time;
+  const disabled = !idle() || changingScene;
+  if (el.disabled !== disabled) el.disabled = disabled;
 }
 
 initUI();
@@ -317,7 +353,8 @@ button.onclick = act;
 $("retryButton").onclick = () => cast(true);
 $("helpButton").onclick = showHelp;
 $("locationButton").onclick = () => chooseLocation(locationId, changeLocation);
-$("buffButton").onclick = () => chooseLocation(locationId, changeLocation);
+$("buffButton").onclick = () => chooseLocation(locationId, changeLocation, true);
+$("dockOdds").onclick = () => showFitting(null, null, locationId, !idle() ? castAttempt : null);
 $("guideButton").onclick = () => guide(locationId);
 $("questButton").onclick = showQuests;
 $("recentButton").onclick = showRecent;
@@ -341,8 +378,8 @@ function refillIfDue() {
   if (at !== null && (at <= now || at > now + BAIT_INTERVAL)) return changeSave(() => {});
 }
 setInterval(() => { renderBuff(); updateTimers(); refillIfDue(); }, 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refillIfDue(); });
-window.addEventListener("pageshow", refillIfDue);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderBuff(); updateTimers(); refillIfDue(); } });
+window.addEventListener("pageshow", () => { renderBuff(); updateTimers(); refillIfDue(); });
 const initialGift = await claimTimeBonus();
 if (initialGift > 0) $("walletAmount").parentElement.title = `รวมโบนัสเวลา ${num(initialGift)} G`;
 setInterval(async () => { const amount = await claimTimeBonus(); if (amount) toast(`ได้รับโบนัสเวลา ${num(amount)} G`); }, 60000);
