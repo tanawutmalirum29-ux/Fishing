@@ -74,6 +74,16 @@ export function initUI() {
   updateWallet();
   updateAudio();
   installStyledControls();
+  // Pointer taps on Safari must not leave a persistent orange focus ring.
+  // Keyboard users still get a visible green focus indicator.
+  document.addEventListener("pointerdown", () => {
+    document.documentElement.dataset.inputMethod = "pointer";
+  }, { capture: true, passive: true });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Tab" || e.key.startsWith("Arrow")) {
+      document.documentElement.dataset.inputMethod = "keyboard";
+    }
+  }, true);
 }
 function updateWallet() {
   const amount = $("walletAmount");

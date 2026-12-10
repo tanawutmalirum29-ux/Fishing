@@ -1,4 +1,4 @@
-import { speciesByName } from "./locations.js";
+import { rarityKeys, speciesByName } from "./locations.js";
 
 export function stored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -23,7 +23,12 @@ function load() {
     currentXP: finite(raw.currentXP), currentLevel: Math.max(1, finite(raw.currentLevel, 1)),
     inventory: listOf(raw.inventory).map(fish => fish.id ? fish : { ...fish, id: makeId() }),
     recentCatches: listOf(raw.recentCatches),
-    museum: raw.museum || {}
+    museum: raw.museum || {},
+    // This opt-in preference is saved with the account; old saves start OFF.
+    autoSell: {
+      enabled: raw.autoSell?.enabled === true,
+      maxRarity: rarityKeys.includes(raw.autoSell?.maxRarity) ? raw.autoSell.maxRarity : "common"
+    }
   };
 }
 
@@ -70,10 +75,30 @@ export function pay(cost) {
   });
 }
 
+// The chosen tier is inclusive: common through the selected rarity.
+export function autoSellEligible(setting, rarity) {
+  const tier = rarityKeys.indexOf(setting?.maxRarity);
+  const candidate = rarityKeys.indexOf(rarity);
+  return setting?.enabled === true && tier >= 0 && candidate >= 0 && candidate <= tier;
+}
+export function configureAutoSell(next) {
+  if (typeof next?.enabled !== "boolean" || !rarityKeys.includes(next.maxRarity))
+    return Promise.reject(new TypeError("Invalid auto-sell setting"));
+  return changeSave(state => {
+    state.autoSell = { enabled: next.enabled, maxRarity: next.maxRarity };
+    return { ...state.autoSell };
+  });
+}
 export function recordCatch(state, fish) {
   const { barSpeed, ...specimen } = fish;
   const catchItem = { ...specimen, id: makeId() };
-  state.inventory.push(catchItem);
+  if (autoSellEligible(state.autoSell, catchItem.rarity)) {
+    // Same pricing as a manual sale, in the very same save transaction.
+    // Only this newly landed fish is sold; existing inventory is untouched.
+    state.money += priceOf(catchItem);
+  } else {
+    state.inventory.push(catchItem);
+  }
   state.recentCatches = [catchItem, ...state.recentCatches].slice(0, 3);
   state.totalCasts.value++;
   state.totalWeight.value += fish.weight;
