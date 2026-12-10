@@ -233,7 +233,26 @@ class ScreenLayouts(unittest.TestCase):
             expect(page.locator("dialog[open]")).to_have_count(0)
             self.assertEqual(page.locator("#clubHeader").bounding_box(), before)
             self.assertEqual(page.evaluate("[scrollX,scrollY]"), [0,0])
-            page.locator('[data-kind="bait"]').tap()
+            # Native touch gestures can continue as a compositor fling
+            # after touchEnd; Chromium may consume a tap to stop that fling.
+            # Wait until the rail has been stationary for 300ms, then verify
+            # a genuine touchscreen tap on the fixed toolbar.
+            page.evaluate("""() => new Promise(resolve => {
+              const rail = document.querySelector('#shopGrid');
+              let left = rail.scrollLeft, stableSince = performance.now();
+              function check(now) {
+                if (rail.scrollLeft !== left) {
+                  left = rail.scrollLeft;
+                  stableSince = now;
+                }
+                if (now - stableSince >= 300) resolve();
+                else requestAnimationFrame(check);
+              }
+              requestAnimationFrame(check);
+            })""")
+            bait_tab = page.locator('[data-kind="bait"]')
+            bait_tab.tap()
+            expect(bait_tab).to_have_attribute("aria-pressed", "true")
             expect(grid.locator("[data-product]")).to_have_count(4)
             self.assertFalse(grid.evaluate("el => el.scrollWidth > el.clientWidth + 1"))
         finally:
