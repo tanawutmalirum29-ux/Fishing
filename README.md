@@ -87,7 +87,7 @@ normal page routes, and the absence of attachment responses. A live
 Cloudflare deployment still needs to be checked after merging.
 
 The active catalog has **585 distinct fish across 13 locations**, exactly 45 per location (10 Common, 10 Rare, 10 Epic, 6 Legendary, 4 Mythical, 3 Secret, 2 Cosmic).
-All **82 unique WebP portraits** are retained, including all 26 Cosmic fish. The other **503 active fish**
+The game includes **106 unique WebP portraits**, including all 45 River fish and all 26 Cosmic fish. The other **479 active fish**
 must display without a picture until their own illustrated assets are made.
 The old name/rarity-based fallback art was removed by PR #1; do not
 reintroduce it to disguise missing artwork. The trim retires 296 unillustrated species, adds eight distinct variants using existing same-location/tier weight ranges, and preserves the previous aggregate rarity probabilities. Retired fish are excluded from casts and new quests but their old inventory, museum metadata and sales remain valid. Saved species quests that can no longer be completed are archived with their progress and replaced individually; surviving quest IDs and other saved progress remain intact. See
