@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { BAIT_INTERVAL, baitLimit, rods, lures } from "../js/equipment.js";
+import { BAIT_INTERVAL, baitLimit, rods, lures, castBaitCost } from "../js/equipment.js";
+import { priceOf } from "../js/economy.js";
 import { fishStatuses, maximumBaseWeight, maxCatchWeightByStatus } from "../js/fish-rules.js";
 import { locationList, fishingPool, drawFish, rarityKeys, fishingOdds, displayOdds, simulationBuff, activeBuff, buffSchedule, buffTierForRound, BUFF_ROUND_MS, BUFF_ACTIVE_MS } from "../js/locations.js";
 
@@ -105,9 +106,11 @@ assert.deepEqual(Object.values(maxCatchWeightByStatus), [33330, 46662, 66660, 93
 const expectedRodRanges = {
   bamboo: [0, 500], fiber: [0, 2000], carbon: [0, 5000], titanium: [0, 15000],
   dragon: [0, 33330], abyss: [0, 66660], celestial: [0, 126654], cosmic: [0, 166650],
-  hunter: [500, 5000], titan: [2000, 15000], leviathan: [5000, 33330], sovereign: [10000, 66660]
+  hunter: [100, 5000], titan: [500, 15000], leviathan: [1500, 33330], sovereign: [3000, 66660]
 };
 assert.deepEqual(Object.fromEntries(rods.map(rod => [rod.id, [rod.min, rod.max]])), expectedRodRanges);
+assert.deepEqual(rods.map(castBaitCost), [1,1,1,1,1,1,1,1,2,3,4,5]);
+assert.deepEqual(rods.map(r=>r.luck), [0,5,10,20,100,250,500,1000,10,20,30,40]);
 const cosmicRod = rods.find(rod => rod.id === "cosmic");
 // Exercise every status at the actual upper endpoint in each map, rather than
 // depending on a random draw to find the very rare rainbow state.
@@ -162,6 +165,45 @@ for (const water of locationList) {
   }
 }
 assert.equal(combinations, locationList.length * rods.length * lures.length * 4);
+// Compare equal-price rods under every water, lure and buff. The farming
+// filter must never beat a collection rod at Secret or Cosmic odds.
+const pairedRods = [["dragon","hunter"],["abyss","titan"],["celestial","leviathan"],["cosmic","sovereign"]].map(ids=>ids.map(id=>rods.find(r=>r.id===id)));
+let balanceCases=0;
+for (const {id} of locationList) for (const lure of lures) for (let level=0;level<=3;level++) {
+  const buff=simulationBuff(id,level);
+  for (const [standard,farm] of pairedRods) {
+    const a=fishingOdds(fishingPool(id,standard,lure,buff));
+    const b=fishingOdds(fishingPool(id,farm,lure,buff));
+    for (const tier of ["secret","cosmic"]) assert.ok(a[tier]>b[tier], [id,lure.id,level,standard.id,tier,a[tier],b[tier]].join("/"));
+    balanceCases++;
+  }
+}
+// Deterministic conditional midpoint quadrature, not a lucky Monte Carlo run.
+// The farming advantage is measured per purchased bait (not just per catch).
+function netPerBait(rod) {
+  let net=0;
+  for (const {id} of locationList) {
+    const pool=fishingPool(id,rod,lures[0],null);
+    let previous=0,sales=0;
+    for (const pair of pool.pairs) {
+      const mass=pair.cumulative-previous;
+      const ticket=(previous+mass/2)/pool.total;
+      previous=pair.cumulative;
+      for(let i=0;i<16;i++){
+        const draws=[ticket,(i+.5)/16];
+        sales+=mass*priceOf(drawFish(pool,()=>draws.shift()))/16;
+      }
+    }
+    net+=sales/pool.total/castBaitCost(rod)-100;
+  }
+  return net/locationList.length;
+}
+for (const [standard,farm] of pairedRods) {
+  const ratio=netPerBait(farm)/netPerBait(standard);
+  assert.ok(ratio>1 && ratio<2.5, farm.id+" net per bait ratio "+ratio);
+  console.log(standard.id,farm.id,"net per bait ratio",ratio.toFixed(2));
+}
+console.log(balanceCases,"equal-price rarity comparisons passed.");
 const empty = fishingPool("river", { min: 999999, max: 1000000, luck: 100 }, lures[0], null);
 assert.equal(drawFish(empty), null);
 // Verify the relative probability mass directly, including specialist effects.
@@ -226,4 +268,32 @@ assert.equal(await save.finishCast(attempt.id, () => ++progress),null);
 assert.equal(save.game.totalCasts.value,before+1);
 assert.equal(progress,1);
 assert.equal((await save.beginCast(water,attempt.fish)).error,attempt.fish.weight>500?"range":"stale");
+// Specialist charges are paid once, insufficient bait cannot create a cast,
+// switching back to an owned standard rod still permits a one-bait cast.
+await save.changeSave(s=>{
+  s.tackle.ownedRods.push("sovereign");
+  s.tackle.rod="sovereign";
+  s.tackle.bait=4;
+  s.tackle.nextBaitAt=null;
+});
+assert.deepEqual(await save.beginCast("river"),{error:"bait",cost:5});
+assert.equal(stock(),4);
+await save.changeSave(s=>{s.tackle.bait=10;});
+const farmAttempt=await save.beginCast("river");
+assert.equal(farmAttempt.cost,5);
+assert.equal(farmAttempt.snapshot.baitCost,5);
+assert.equal(stock(),5);
+assert.ok(farmAttempt.fish.weight>=3000 && farmAttempt.fish.weight<=66660);
+assert.equal(await save.escapeCast(farmAttempt.id),true);
+const farmRetry=await save.beginCast("river",farmAttempt.fish);
+assert.equal(farmRetry.cost,5);
+assert.deepEqual(farmRetry.snapshot,farmAttempt.snapshot);
+assert.equal(stock(),0);
+const farmFinish=await save.finishCast(farmRetry.id);
+assert.equal(farmFinish.fish.castId,farmAttempt.fish.castId);
+assert.equal(await save.finishCast(farmRetry.id),null);
+assert.equal(await save.equipItems({rod:"bamboo"}),true);
+await save.changeSave(s=>{s.tackle.bait=1;});
+assert.equal((await save.beginCast("river")).cost,1);
+assert.equal(stock(),0);
 console.log(combinations, "loadouts and deterministic buff/cast regression tests passed; distribution:", distribution);

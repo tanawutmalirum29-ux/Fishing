@@ -1,5 +1,5 @@
 import { catchXP, priceOf } from "./economy.js";
-import { catalog, equipped, readTackle, settleBait, canClaimBait, CAST_BAIT, RETRY_BAIT } from "./equipment.js";
+import { catalog, equipped, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, retiredSpeciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
 export { priceOf };
@@ -139,9 +139,9 @@ export function claimEmergencyBait() {
 export function beginCast(location, escapedFish = null) {
   return changeSave(state => {
     const { tackle } = state;
-    const cost = escapedFish ? RETRY_BAIT : CAST_BAIT;
-    if (tackle.bait < cost) return { error: "bait" };
     const { rod, lure } = equipped(tackle);
+    const cost = escapedFish ? RETRY_BAIT : castBaitCost(rod);
+    if (tackle.bait < cost) return { error: "bait", cost };
     const now = Date.now();
     const previous = state.pendingFishing[castSession];
     let fish, snapshot;
@@ -161,19 +161,19 @@ export function beginCast(location, escapedFish = null) {
       if (!drawn) return { error: "range" };
       fish = { ...drawn, castId: makeId() };
       snapshot = { location, rod: rod.id, lure: lure.id, luck: rod.luck + lure.luck,
-        rodLuck: rod.luck, lureLuck: lure.luck, buffLevel: applies ? buff.level : 0,
+        rodLuck: rod.luck, lureLuck: lure.luck, baitCost: cost, buffLevel: applies ? buff.level : 0,
         buffRound: Math.floor(now / BUFF_ROUND_MS), lureEffect: lure.effect, lureBonus: lure.bonus,
         startedAt: now };
     }
     const attempt = { id: makeId(), fish, snapshot, phase: "active", updatedAt: now,
-      gear: { rod: rod.id, lure: lure.id, lureEffect: lure.effect, lureBonus: lure.bonus } };
+      gear: { rod: rod.id, lure: lure.id, lureEffect: lure.effect, lureBonus: lure.bonus, baitCost: cost } };
     // Abandoned/reloaded documents cannot accumulate receipts indefinitely.
     for (const [key, entry] of Object.entries(state.pendingFishing)) {
       if (!entry || now - entry.updatedAt > 7 * 86400000) delete state.pendingFishing[key];
     }
     state.pendingFishing[castSession] = attempt;
     tackle.bait -= cost;
-    return { id: attempt.id, fish, rod, lure, snapshot };
+    return { id: attempt.id, fish, rod, lure, snapshot, cost };
   });
 }
 export function escapeCast(id) {

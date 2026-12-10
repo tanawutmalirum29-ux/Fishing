@@ -1,7 +1,7 @@
 // Each row uses the same 13 waters equally. One landed fish per paid cast,
 // no retries, gifts, quest rewards or temporary location buff.
 import assert from "node:assert/strict";
-import { rods, lures, baitPacks } from "../js/equipment.js";
+import { rods, lures, baitPacks, castBaitCost } from "../js/equipment.js";
 import { locationList, fishingPool, drawFish } from "../js/locations.js";
 import { priceOf, catchXP } from "../js/economy.js";
 
@@ -36,12 +36,13 @@ for (const rod of rods) {
     }
     const count = locationList.length * samples;
     rows.push({ rod: rod.id, lure: lure.id, kg: Math.round(weight/count),
-      netG: Math.round(sales/count - baitPacks[0].price/baitPacks[0].quantity),
+      netG: Math.round(sales/count - castBaitCost(rod)*baitPacks[0].price/baitPacks[0].quantity),
+      bait: castBaitCost(rod), netPerBait: Math.round(sales/count/castBaitCost(rod)-baitPacks[0].price/baitPacks[0].quantity),
       xp: Math.round(xp/count), oldXP: Math.round(oldXP/count), secretCosmicPct: +(100*distant/count).toFixed(2),
       specialPct: +(100*special/count).toFixed(1),
       castsFor50t: +(50000/(weight/count)).toFixed(1) });
   }
 }
-console.log(rows.length * locationList.length * samples, "landed fish. Net G includes 100 G per bait. 50t = daily 50,000 kg target / mean kg.");
+console.log(rows.length * locationList.length * samples, "landed fish. Net G includes 100 G per bait and each rod’s actual bait cost. 50t = daily 50,000 kg target / mean kg.");
 console.table(process.argv.includes("--all") ? rows : rows.filter(r => r.lure === "wood"
   || (r.rod === "cosmic" && ["cosmos","giant","mutant","eclipse"].includes(r.lure))));
