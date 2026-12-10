@@ -2,7 +2,7 @@ import { fishPortrait } from "./js/portraits.js";
 import { buffSchedule, fishAt, hitsByRarity, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
 import { beginCast, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch } from "./js/progression.js";
-import { BAIT_INTERVAL, CAST_BAIT, RETRY_BAIT, baitLimit, equipped, gearImage } from "./js/equipment.js";
+import { BAIT_INTERVAL, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage } from "./js/equipment.js";
 import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
 import { initUI, panel, reducedMotion, showFish, toast } from "./js/ui.js";
@@ -21,7 +21,7 @@ let castGear = null;
 let castAttempt = null;
 let castLifecycle = 0;
 let changingScene = false;
-let missingBait = 0;
+let missingBait = 0, missingBaitRod = null;
 let hits = 0;
 let required = 0;
 let pos = 0, travel = 0, target = 0, width = 0;
@@ -53,6 +53,7 @@ const idle = () => ["ready","caught","escaped"].includes(phase);
 function setPhase(next) {
   phase = next;
   missingBait = 0;
+  missingBaitRod = null;
   scene.dataset.state = next;
   renderOutfit();
   poseRod(next);
@@ -81,7 +82,7 @@ function setPhase(next) {
   $("phaseHint").innerHTML = hint;
   $("liveCast").textContent = next === "caught" ? `${title} ${hooked.name} ${num(hooked.weight)} กก.` : title;
   if (idle()) {
-    button.innerHTML = `${icon("water")} เหวี่ยงเบ็ด <span class="cast-price">${CAST_BAIT} เหยื่อ</span>`;
+    button.innerHTML = `${icon("water")} เหวี่ยงเบ็ด <span class="cast-price">${castBaitCost(equipped(game.tackle).rod)} เหยื่อ</span>`;
   } else if (next === "reeling") {
     button.innerHTML = `${icon("bullseye")} เย่อปลา <kbd>Space</kbd>`;
   } else {
@@ -158,8 +159,9 @@ async function cast(retry = false) {
   if (attempt.error) {
     setPhase(previous);
     if (attempt.error === "bait") {
-      const needed = retry ? RETRY_BAIT : CAST_BAIT;
+      const needed = attempt.cost ?? (retry ? RETRY_BAIT : castBaitCost(equipped(game.tackle).rod));
       missingBait = needed;
+      missingBaitRod = retry ? null : equipped(game.tackle).rod.id;
       $("phaseHint").innerHTML = `ต้องใช้เหยื่อ ${needed} ชิ้น · <a href="#shop/bait">เติมเหยื่อที่ร้านค้า</a>`;
       toast(`เหยื่อกินไม่พอ ต้องใช้ ${needed} ชิ้น`);
     } else if (attempt.error === "stale") {
@@ -279,6 +281,11 @@ function setArt(element, source) {
 }
 function renderOutfit() {
   const { rod, lure } = !idle() && castGear ? castGear : equipped(game.tackle);
+  const price = button.querySelector(".cast-price");
+  if (idle() && price) {
+    const label = `${castBaitCost(rod)} เหยื่อ`;
+    if (price.textContent !== label) price.textContent = label;
+  }
   $("dockRod").textContent = rod.name;
   $("dockLure").textContent = lure.name;
   setArt($("dockRodArt"), gearImage("rod", rod.id));
@@ -309,7 +316,7 @@ function renderBook() {
   $("statRecord").textContent = game.heaviestFish.value ? num(game.heaviestFish.value.weight) + " กก." : "—";
   $("statRecord").title = game.heaviestFish.value?.name || "";
   renderOutfit();
-  if (missingBait && game.tackle.bait >= missingBait) setPhase(phase);
+  if (missingBait && (game.tackle.bait >= missingBait || (missingBaitRod && missingBaitRod !== game.tackle.rod))) setPhase(phase);
   else if (phase === "escaped") renderRetry();
 }
 function showRecent() {

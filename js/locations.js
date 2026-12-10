@@ -1,5 +1,5 @@
 import { fishData, catalogLimits, legacyRarityCounts } from "./fish-data.js";
-import { rods, lures } from "./equipment.js";
+import { rods, lures, rodRarityWeight } from "./equipment.js";
 import { retiredFish } from "./retired-fish.js";
 import { fishStatuses } from "./fish-rules.js";
 
@@ -127,7 +127,8 @@ export function fishingPool(location, rod, lure, buff = activeBuff()) {
   for (const fish of fishAt(location)) {
     const tier = rarityKeys.indexOf(fish.rarity);
     let chance = speciesRollWeight(location, fish.rarity, rates)
-      * (1 + (rod.luck + lure.luck) / 100 * tier / (rarityKeys.length - 1));
+      * (1 + (rod.luck + lure.luck) / 100 * tier / (rarityKeys.length - 1))
+      * rodRarityWeight(rod, tier);
     if (lure.id === "eclipse" && tier >= rarityKeys.indexOf("secret")) chance *= lure.bonus;
     if (!chance) continue;
     const naturalMass = weightMass(fish.maxWeight) - weightMass(fish.minWeight);

@@ -196,7 +196,7 @@ class FishingFlows(unittest.TestCase):
         self.page.locator('[data-fit="rod"]').select_option("cosmic")
         self.page.locator('[data-fit="lure"]').select_option("diamond")
         expect(self.page.locator("#fitStats")).to_contain_text("166,650")
-        expect(self.page.locator("#fitStats")).to_contain_text("+140%")
+        expect(self.page.locator("#fitStats")).to_contain_text("+1,060%")
         expect(self.page.locator("#wearSet")).to_be_disabled()
         self.page.keyboard.press("Escape")
         self.assertEqual(self.saved()["money"], 120000)
@@ -237,6 +237,23 @@ class FishingFlows(unittest.TestCase):
         self.land_fish()
         expect(self.page.locator("#dockRod")).to_have_text("ไม้ไผ่")
         expect(self.page.locator("#dockBait")).to_have_text("19")
+
+    def test_specialist_bait_cost_and_rod_switch(self):
+        self.seed({"gameData": {"tackle": {"ownedRods": ["bamboo", "sovereign"],
+                                             "rod": "sovereign", "bait": 4}}})
+        self.home()
+        expect(self.page.locator("#actionButton .cast-price")).to_have_text("5 เหยื่อ")
+        self.page.locator("#actionButton").click()
+        expect(self.page.locator("#phaseHint")).to_contain_text("5 ชิ้น")
+        self.assertEqual(self.saved()["tackle"]["bait"], 4)
+        self.page.evaluate("""async () => {
+          const save = await import('/js/save.js');
+          await save.equipItems({rod: 'bamboo'});
+        }""")
+        expect(self.page.locator("#actionButton .cast-price")).to_have_text("1 เหยื่อ")
+        self.page.locator("#actionButton").click()
+        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling")
+        self.assertEqual(self.saved()["tackle"]["bait"], 3)
 
     def test_empty_bait_emergency_and_offline_refill(self):
         start = datetime(2025, 1, 8, 13, 42, tzinfo=timezone.utc)

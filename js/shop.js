@@ -1,5 +1,5 @@
 import { coin, esc, icon, num } from "./art.js";
-import { BAIT_INTERVAL, BAIT_PER_LEVEL, CAST_BAIT, baitLimit, canClaimBait, catalog, equipped, gearImage, rods } from "./equipment.js";
+import { BAIT_INTERVAL, BAIT_PER_LEVEL, castBaitCost, baitLimit, canClaimBait, catalog, equipped, gearImage, rods } from "./equipment.js";
 import { buyItem, claimEmergencyBait, equipItems, game } from "./save.js";
 import { horizontalList } from "./horizontal-list.js";
 import { closePanel, panel, toast } from "./ui.js";
@@ -21,7 +21,7 @@ function itemCard(kind, item) {
   const affordable = game.money >= item.price;
   const action = worn ? "worn" : owned ? "equip" : "buy";
   const name = isRod && !item.min ? "เบ็ด" + item.name : item.name;
-  const type = isBait ? "เหยื่อกิน" : isRod ? (item.min ? "การันตีขั้นต่ำ" : "สายทั่วไป") : (item.effect ? "สายเฉพาะทาง" : "สายโชค");
+  const type = isBait ? "เหยื่อกิน" : isRod ? (item.min ? "สายฟาร์ม" : "สายทั่วไป") : (item.effect ? "สายเฉพาะทาง" : "สายโชค");
   const facts = isBait ? `${num(item.quantity)} ชิ้น · ${num(item.price / item.quantity)} G/ชิ้น`
     : isRod ? weightRange(item) : item.effect || `โชค +${num(item.luck)}%`;
   const actionText = worn ? icon("check-circle") + " สวมอยู่" : owned ? "สวมใส่" : `${affordable ? "ซื้อ " : ""}${coin} ${num(item.price)} G`;
@@ -33,7 +33,7 @@ function itemCard(kind, item) {
     ${isBait ? `<div class="item-display">${illustration}</div>`
       : `<button type="button" class="item-display" data-preview="${item.id}" aria-label="ทดลองจัดชุด ${esc(name)}">${illustration}<span class="item-preview-icon">${icon("sliders")}</span></button>`}
     <div class="item-info"><h2>${esc(name)}</h2><p>${esc(facts)}</p>
-      ${isRod ? `<small class="item-luck">${icon("stars")} โชค +${num(item.luck)}%</small>` : ""}
+      ${isRod ? `<small class="item-luck">${icon("stars")} โชค +${num(item.luck)}%${item.min ? ` · ${castBaitCost(item)} เหยื่อ` : ""}</small>` : ""}
     </div>
     <button class="shop-action" type="button" data-action="${action}" data-item="${item.id}" ${disabled ? "disabled" : ""}
       aria-label="${label} ${esc(name)}${owned ? "" : " " + num(item.price) + " G"}" title="${esc(title)}">${actionText}</button>
@@ -90,8 +90,9 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
       ["น้ำหนักขั้นต่ำ", rod.min ? num(rod.min) + " กก." : "ตามธรรมชาติ"],
       ["น้ำหนักสูงสุด", num(rod.max) + " กก."],
       ["โชคเบ็ด / เหยื่อล่อ", "+" + num(rod.luck) + "% / +" + num(lure.luck) + "%"],
-      ["โบนัสโชครวม", "+" + num(rod.luck + lure.luck) + "%"],
-      ["ใช้เหยื่อกิน", CAST_BAIT + " ชิ้น / ครั้ง"]
+      ["น้ำหนักสุ่มโชครวม", "+" + num(rod.luck + lure.luck) + "%"],
+      ["ใช้เหยื่อกิน", castBaitCost(rod) + " ชิ้น / ครั้ง"],
+      ["สายเบ็ด", rod.min ? "ฟาร์ม · ลดปลาลึกลับ/จักรวาล" : "สะสม · ลุ้นสถิติ"]
     ];
     body.querySelector("#fitStats").innerHTML = `<dl class="fit-stats">${stats.map(([key, value]) =>
       `<div><dt>${key}</dt><dd>${value}</dd></div>`).join("")}</dl>
