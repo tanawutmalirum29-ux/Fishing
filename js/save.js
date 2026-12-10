@@ -1,6 +1,6 @@
 import { catchXP, priceOf } from "./economy.js";
 import { catalog, equipped, readTackle, settleBait, canClaimBait, CAST_BAIT, RETRY_BAIT } from "./equipment.js";
-import { rarityKeys, speciesByName, retiredSpeciesByName, rollFish } from "./locations.js";
+import { rarityKeys, speciesByName, retiredSpeciesByName, activeBuff, fishingPool, drawFish } from "./locations.js";
 
 export { priceOf };
 
@@ -12,6 +12,9 @@ export function stored(key, fallback) {
 function makeId() {
   return globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
 }
+// One live cast per document. Reload abandons the old cast, as before;
+// another tab cannot redeem or retry this document's catch.
+const castSession = makeId();
 const finite = (n, fallback = 0) => Number.isFinite(n) ? n : fallback;
 const valueOf = n => n && typeof n === "object" && "value" in n ? n.value : n;
 const listOf = list => Array.isArray(list) ? list : [];
@@ -29,6 +32,7 @@ function load() {
     inventory: listOf(raw.inventory).map(fish => fish.id ? fish : { ...fish, id: makeId() }),
     recentCatches: listOf(raw.recentCatches),
     museum: raw.museum || {},
+    pendingFishing: raw.pendingFishing && typeof raw.pendingFishing === "object" && !Array.isArray(raw.pendingFishing) ? raw.pendingFishing : {},
     // This opt-in preference is saved with the account; old saves start OFF.
     autoSell: {
       enabled: raw.autoSell?.enabled === true,
@@ -47,6 +51,32 @@ export function refreshGame() {
   document.dispatchEvent(new Event("club-save"));
 }
 
+// IndexedDB readwrite transactions serialize same-origin writes on WebViews
+// without Web Locks. No cross-device guarantee: guest saves are local.
+let lockDatabase;
+function withSaveLock(change) {
+  if (globalThis.navigator?.locks) return navigator.locks.request("fishing-game-save", change);
+  if (!globalThis.indexedDB) return Promise.resolve().then(change);
+  lockDatabase ||= new Promise((resolve, reject) => {
+    const request = indexedDB.open("fishing-save-lock", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("mutex");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Save lock database blocked"));
+  });
+  return lockDatabase.then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction("mutex", "readwrite");
+    const request = tx.objectStore("mutex").get("save");
+    let result, failure;
+    request.onsuccess = () => {
+      try { result = change(); }
+      catch (error) { failure = error; tx.abort(); }
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(failure || tx.error || new Error("Save lock aborted"));
+    tx.onerror = () => reject(tx.error);
+  }));
+}
 // Serialize wallet/inventory changes across tabs and always read the latest balance.
 export function changeSave(edit) {
   function change() {
@@ -60,7 +90,7 @@ export function changeSave(edit) {
     document.dispatchEvent(new Event("club-save"));
     return result;
   }
-  return navigator.locks ? navigator.locks.request("fishing-game-save", change) : Promise.resolve(change());
+  return withSaveLock(change);
 }
 export const saveReady = changeSave(() => {});
 window.addEventListener("storage", event => {
@@ -107,17 +137,66 @@ export function claimEmergencyBait() {
   });
 }
 export function beginCast(location, escapedFish = null) {
-  return changeSave(({ tackle }) => {
+  return changeSave(state => {
+    const { tackle } = state;
     const cost = escapedFish ? RETRY_BAIT : CAST_BAIT;
     if (tackle.bait < cost) return { error: "bait" };
     const { rod, lure } = equipped(tackle);
-    if (escapedFish && (escapedFish.weight < rod.min || escapedFish.weight > rod.max)) {
-      return { error: "range" };
+    const now = Date.now();
+    const previous = state.pendingFishing[castSession];
+    let fish, snapshot;
+    if (escapedFish) {
+      if (escapedFish.weight < rod.min || escapedFish.weight > rod.max) return { error: "range" };
+      if (previous?.phase !== "escaped" || previous.fish.castId !== escapedFish.castId
+          || previous.fish.location !== location
+          || ["name","rarity","status","weight","location","barSpeed"].some(key => previous.fish[key] !== escapedFish[key])) {
+        return { error: "stale" };
+      }
+      fish = escapedFish; // already validated against the persisted specimen
+      snapshot = previous.snapshot;
+    } else {
+      const buff = activeBuff(now);
+      const applies = buff?.water.id === location;
+      const drawn = drawFish(fishingPool(location, rod, lure, buff));
+      if (!drawn) return { error: "range" };
+      fish = { ...drawn, castId: makeId() };
+      snapshot = { location, rod: rod.id, lure: lure.id, luck: rod.luck + lure.luck,
+        rodLuck: rod.luck, lureLuck: lure.luck, buffLevel: applies ? buff.level : 0,
+        buffRound: Math.floor(now / (30 * 60 * 1000)), lureEffect: lure.effect, lureBonus: lure.bonus,
+        startedAt: now };
     }
-    const fish = escapedFish || rollFish(location, rod, lure);
-    if (!fish) return { error: "range" };
+    const attempt = { id: makeId(), fish, snapshot, phase: "active", updatedAt: now,
+      gear: { rod: rod.id, lure: lure.id, lureEffect: lure.effect, lureBonus: lure.bonus } };
+    // Abandoned/reloaded documents cannot accumulate receipts indefinitely.
+    for (const [key, entry] of Object.entries(state.pendingFishing)) {
+      if (!entry || now - entry.updatedAt > 7 * 86400000) delete state.pendingFishing[key];
+    }
+    state.pendingFishing[castSession] = attempt;
     tackle.bait -= cost;
-    return { fish, rod, lure };
+    return { id: attempt.id, fish, rod, lure, snapshot };
+  });
+}
+export function escapeCast(id) {
+  return changeSave(state => {
+    const attempt = state.pendingFishing[castSession];
+    if (!attempt || attempt.id !== id || attempt.phase !== "active") return false;
+    attempt.phase = "escaped";
+    attempt.updatedAt = Date.now();
+    return true;
+  });
+}
+// Only the currently paid, active attempt can land. The receipt is consumed
+// before applying inventory/XP/quests in the same origin save lock.
+export function finishCast(id, onCatch = () => 0) {
+  return changeSave(state => {
+    const attempt = state.pendingFishing[castSession];
+    if (!attempt || attempt.id !== id || attempt.phase !== "active") return null;
+    const fish = attempt.fish;
+    const autoSale = autoSellEligible(state.autoSell, fish.rarity) ? priceOf(fish) : 0;
+    const xp = recordCatch(state, fish);
+    const completed = onCatch(state, fish);
+    delete state.pendingFishing[castSession];
+    return { fish, xp, autoSale, completed };
   });
 }
 
@@ -136,7 +215,7 @@ export function configureAutoSell(next) {
   });
 }
 export function recordCatch(state, fish) {
-  const { barSpeed, ...specimen } = fish;
+  const { barSpeed, castId, ...specimen } = fish;
   const catchItem = { ...specimen, id: makeId() };
   if (autoSellEligible(state.autoSell, catchItem.rarity)) {
     // Same pricing as a manual sale, in the very same save transaction.
