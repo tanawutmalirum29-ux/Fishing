@@ -1,6 +1,6 @@
 import "../auth.js";
 import "./viewport.js";
-import { closeStyledSelect, installStyledControls } from "./controls.js";
+import { closeStyledSelect, installStyledControls, syncStyledSelect } from "./controls.js";
 import { paginate } from "./pagination.js";
 import { game, xpForLevel } from "./save.js";
 import { rarityKeys, speciesByName, waterById } from "./locations.js";
@@ -181,6 +181,7 @@ function profile() {
   body.querySelector("#settingVolume").oninput = e => setAudio("volume", Number(e.target.value) / 100);
   $("settingVolume").onchange = () => sound("inspect");
   $("settingMotion").value = document.documentElement.dataset.motion;
+  syncStyledSelect($("settingMotion"));
   $("settingMotion").onchange = e => {
     if (e.target.value === "system") localStorage.removeItem("graphicsMode");
     else localStorage.setItem("graphicsMode", e.target.value);

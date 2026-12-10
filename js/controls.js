@@ -24,6 +24,13 @@ function sync(state) {
   if (activeMenu?.state === state) closeStyledSelect();
 }
 
+// Programmatic updates to <select>.value do not fire "change"; screens can
+// refresh the painted label explicitly without synthesizing user actions.
+export function syncStyledSelect(select) {
+  const state = enhanced.get(select);
+  if (state) sync(state);
+}
+
 function enhance(select) {
   if (enhanced.has(select) || select.dataset.clubNative === "true") return;
   // Labels around a custom button can activate a hidden native <select>.

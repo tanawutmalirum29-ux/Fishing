@@ -22,7 +22,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 h1, h2, h3, b, strong { font-weight: 600; }
 button { border: 0; background: transparent; }
 button, a, input, select, summary { touch-action: manipulation; }
-:focus-visible { outline: 3px solid #bd652d; outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
 img { display: block; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(100%); white-space: nowrap; }
 .mono, kbd, progress + small { font-family: var(--mono); }
@@ -582,7 +582,7 @@ button, input, select, textarea { -webkit-appearance: none; appearance: none; }
 button { font-family: inherit; }
 button:active:not(:disabled) { filter: brightness(.98); }
 button:focus-visible, .club-select-trigger:focus-visible {
-  outline: 3px solid #bb6838;
+  outline: 3px solid var(--green);
   outline-offset: 2px;
 }
 dialog { -webkit-appearance: none; appearance: none; }
@@ -732,7 +732,7 @@ dialog > .club-select-menu { position: absolute; z-index: 30; }
 }
 .setting input[type="checkbox"]:checked { background: var(--green); border-color: var(--green); }
 .setting input[type="checkbox"]:checked::after { transform: translateX(17px); }
-.setting input[type="checkbox"]:focus-visible { outline: 3px solid #bb6838; outline-offset: 3px; }
+.setting input[type="checkbox"]:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
 .setting input[type="range"] {
   appearance: none;
   -webkit-appearance: none;

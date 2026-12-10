@@ -3,11 +3,22 @@ const ctx = canvas.getContext("2d");
 let state = "ready", pull = 0;
 
 function draw() {
-  const width = 600;
-  const height = Math.round(width * canvas.clientHeight / Math.max(1,canvas.clientWidth));
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width; canvas.height = height;
+  const cssWidth = canvas.clientWidth;
+  const cssHeight = canvas.clientHeight;
+  // SPA navigation can temporarily hide the whole dock. Never reset a real
+  // Retina canvas to 600x0 while its parent is detached from layout.
+  if (cssWidth < 1 || cssHeight < 1) return;
+  const width = 600; // Keep geometry coordinates identical at every density.
+  const height = Math.round(width * cssHeight / cssWidth);
+  const density = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const pixelsWide = Math.max(width, Math.min(2400, Math.round(cssWidth * density)));
+  const scale = pixelsWide / width;
+  const pixelsHigh = Math.max(1, Math.round(height * scale));
+  if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+    canvas.width = pixelsWide;
+    canvas.height = pixelsHigh;
   }
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0,0,width,height);
   const line = (points, color, weight) => {
     ctx.beginPath();
@@ -45,6 +56,7 @@ function draw() {
   ctx.fillStyle = "#b6b39a"; ctx.beginPath(); ctx.arc(.946*width,.947*height,2.1,0,2*Math.PI); ctx.fill();
 }
 new ResizeObserver(draw).observe(canvas);
+window.addEventListener("resize", draw, { passive: true });
 export function poseRod(next, tension = 0) {
   state = next;
   pull = tension;
