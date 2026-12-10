@@ -1,4 +1,5 @@
 """Regression tests for persistent Cast Club single-page navigation."""
+import json
 import os
 import threading
 import unittest
@@ -154,7 +155,7 @@ class SinglePageNavigation(unittest.TestCase):
              "location": "river", "weight": 2 + i, "status": "ธรรมดา"}
             for i in range(5)
         ]
-        self.context.add_init_script("""(saved) => {
+        self.context.add_init_script("""(() => { const saved = %s;
           if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
           if (localStorage.getItem('spa.five-seeded')) return;
           localStorage.setItem('gameData', JSON.stringify({
@@ -163,7 +164,7 @@ class SinglePageNavigation(unittest.TestCase):
             )
           }));
           localStorage.setItem('spa.five-seeded','1');
-        }""", fish)
+        })()""" % json.dumps(fish, ensure_ascii=False))
         self.page.goto(self.url + "index.html#storage")
         expect(self.page.locator("#collectionCount")).to_contain_text("5")
         expect(self.page.locator("#collectionGrid .fish-card").first).to_be_visible()
