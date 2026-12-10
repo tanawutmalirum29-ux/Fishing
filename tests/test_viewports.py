@@ -590,13 +590,16 @@ class ScreenLayouts(unittest.TestCase):
           await Promise.all([...new Set(paths)].map(name => {
             const img = new Image(); img.src = './assets/fish/'+name+'.webp'; return img.decode();
           }));
-          const closeName = {name:'ปลายักษ์ลาวา',rarity:'epic',location:'lava'};
+          // Select a real unillustrated species dynamically as artwork coverage grows.
+          const unillustrated = known.find(f => !fishPortrait(f)) ?? null;
+          const closeName = unillustrated ?? {name:'ปลาที่ไม่อยู่ในสมุด',rarity:'common',location:'lava'};
           const river = known.filter(f => f.location === 'river');
           const riverPaths = river.map(f => fishPortrait(f));
           const sea = known.filter(f => f.location === 'sea');
           const seaPaths = sea.map(f => fishPortrait(f));
           const deepseaPaths = known.filter(f => f.location === 'deepsea').map(f => fishPortrait(f));
           const skyrealmPaths = known.filter(f => f.location === 'skyrealm').map(f => fishPortrait(f));
+          const lavaPaths = known.filter(f => f.location === 'lava').map(f => fishPortrait(f));
           return { count:illustrated.length, distinct:new Set(paths).size,
             riverCount:riverPaths.length, riverVersioned:riverPaths.every(p => /^river-\d+-[0-9a-f]{12}$/.test(p)),
             seaCount:seaPaths.length, seaVersioned:seaPaths.every(p => /^sea-\d+-[0-9a-f]{12}$/.test(p)),
@@ -606,6 +609,10 @@ class ScreenLayouts(unittest.TestCase):
             skyrealmCount:skyrealmPaths.length, skyrealmVersioned:skyrealmPaths.every(p => /^skyrealm-\d+-[0-9a-f]{12}$/.test(p)),
             skyrealmLegacy:fishPortrait({name:'ปลาปีกลม'}), skyrealmExact:fishPortrait({name:'ปลาปีกลม',location:'skyrealm'}),
             skyrealmWrong:fishArt({name:'ปลาปีกลม',location:'sea'}),
+            lavaCount:lavaPaths.length, lavaVersioned:lavaPaths.every(p => /^lava-\d+-[0-9a-f]{12}$/.test(p)),
+            lavaLegacy:fishPortrait({name:'ปลาหินลาวา'}), lavaExact:fishPortrait({name:'ปลาหินลาวา',location:'lava'}),
+            lavaWrong:fishArt({name:'ปลาหินลาวา',location:'sea'}),
+            unillustrated: unillustrated && {name:unillustrated.name, rarity:unillustrated.rarity, location:unillustrated.location, weight:unillustrated.minWeight},
             unknown:fishArt(closeName), wrongWater:fishArt({name:'ปลานิล',location:'lava'}),
             old:fishPortrait({name:'ปลานิล'}), exact:fishPortrait({name:'ปลานิล',location:'river'}) };
         }""")
@@ -625,6 +632,11 @@ class ScreenLayouts(unittest.TestCase):
         self.assertTrue(result["deepseaVersioned"])
         self.assertEqual(result["skyrealmCount"], 45)
         self.assertTrue(result["skyrealmVersioned"])
+        self.assertEqual(result["lavaCount"], 45)
+        self.assertTrue(result["lavaVersioned"])
+        self.assertRegex(result["lavaExact"], r"^lava-152-[0-9a-f]{12}$")
+        self.assertEqual(result["lavaLegacy"], result["lavaExact"])
+        self.assertEqual(result["lavaWrong"], "")
         self.assertRegex(result["skyrealmExact"], r"^skyrealm-458-[0-9a-f]{12}$")
         self.assertEqual(result["skyrealmLegacy"], result["skyrealmExact"])
         self.assertEqual(result["skyrealmWrong"], "")
@@ -633,18 +645,20 @@ class ScreenLayouts(unittest.TestCase):
         self.assertEqual(result["deepseaWrong"], "")
         self.assertRegex(result["exact"], r"^river-1-[0-9a-f]{12}$")
         self.assertEqual(result["old"], result["exact"])
-        self.page.evaluate("""() => {
-          const data = JSON.parse(localStorage.gameData);
-          data.inventory.push({name:'ปลายักษ์ลาวา', rarity:'epic', location:'lava', weight:40, id:'unillustrated-test', status:'ธรรมดา'});
-          localStorage.setItem('gameData', JSON.stringify(data));
-        }""")
-        self.page.reload()
-        self.page.locator("#search").fill("ปลายักษ์ลาวา")
-        unknown = self.page.locator('[data-species="ปลายักษ์ลาวา"]')
-        expect(unknown).to_be_visible()
-        expect(unknown.locator("img")).to_have_count(0)
-        unknown.click()
-        expect(self.page.locator("#dialogBody img.fish-art")).to_have_count(0)
+        fixture = result["unillustrated"]
+        if fixture is not None:
+            self.page.evaluate("""fixture => {
+              const data = JSON.parse(localStorage.gameData);
+              data.inventory.push({...fixture, id:'unillustrated-test', status:'ธรรมดา'});
+              localStorage.setItem('gameData', JSON.stringify(data));
+            }""", fixture)
+            self.page.reload()
+            self.page.locator("#search").fill(fixture["name"])
+            unknown = self.page.locator('[data-species="' + fixture["name"] + '"]')
+            expect(unknown).to_be_visible()
+            expect(unknown.locator("img")).to_have_count(0)
+            unknown.click()
+            expect(self.page.locator("#dialogBody img.fish-art")).to_have_count(0)
 
     def test_tournament_is_a_bookmarkable_page_with_local_scores(self):
         self.page.evaluate("""() => localStorage.setItem('tournamentData', JSON.stringify({
