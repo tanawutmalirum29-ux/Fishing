@@ -69,7 +69,17 @@ const portraits = new Map([
   ["วิญญาณพิษจักรวาล", "cosmic-venom-spirit"],
   ["มหานทีน้ำแข็งนิรันดร์", "cosmic-eternal-ice-river"],
   ["จักรกลผู้ควบคุมกาลนิรันดร์", "cosmic-eternal-time-engine"],
-  ["จิตสำนึกแห่งจักรวาลฝัน", "cosmic-dream-consciousness"]
+  ["จิตสำนึกแห่งจักรวาลฝัน", "cosmic-dream-consciousness"],
+  ["เพลิงจักรวาลอมตะ", "cosmic-immortal-flame"],
+  ["ลูกกวาดอันเป็นนิรันดร์", "cosmic-eternal-candy"],
+  ["จิตหวานอันเป็นนิรันดร์", "cosmic-eternal-sweet-spirit"],
+  ["อสูรหลับแห่งหลุมดำใต้สมุทร", "cosmic-dormant-abyss-beast"],
+  ["อาร์คแห่งก้นสมุทร", "cosmic-seabed-ark"],
+  ["ราชันย์แห่งความตายชั่วนิรันดร์", "cosmic-eternal-death-king"],
+  ["เทพราชันย์แห่งความตาย", "cosmic-death-deity"],
+  ["อสูรสารพิษนิรันดร์", "cosmic-eternal-toxin-beast"],
+  ["แก่นจักรวาลจันทรา", "cosmic-lunar-core"],
+  ["จิตจักรวาลแห่งดวงจันทร์", "cosmic-lunar-spirit"]
 ]);
 
 // Older saves can lack a location. Only an unambiguous catalog name is safe to resolve.
