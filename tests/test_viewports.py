@@ -258,8 +258,11 @@ class ScreenLayouts(unittest.TestCase):
           const closeName = {name:'ปลายักษ์ลาวา',rarity:'epic',location:'lava'};
           const river = known.filter(f => f.location === 'river');
           const riverPaths = river.map(f => fishPortrait(f));
+          const sea = known.filter(f => f.location === 'sea');
+          const seaPaths = sea.map(f => fishPortrait(f));
           return { count:illustrated.length, distinct:new Set(paths).size,
             riverCount:riverPaths.length, riverVersioned:riverPaths.every(p => /^river-\d+-[0-9a-f]{12}$/.test(p)),
+            seaCount:seaPaths.length, seaVersioned:seaPaths.every(p => /^sea-\d+-[0-9a-f]{12}$/.test(p)),
             unknown:fishArt(closeName), wrongWater:fishArt({name:'ปลานิล',location:'lava'}),
             old:fishPortrait({name:'ปลานิล'}), exact:fishPortrait({name:'ปลานิล',location:'river'}) };
         }""")
@@ -273,6 +276,8 @@ class ScreenLayouts(unittest.TestCase):
         self.assertEqual(result["wrongWater"], "")
         self.assertEqual(result["riverCount"], 45)
         self.assertTrue(result["riverVersioned"])
+        self.assertEqual(result["seaCount"], 45)
+        self.assertTrue(result["seaVersioned"])
         self.assertRegex(result["exact"], r"^river-1-[0-9a-f]{12}$")
         self.assertEqual(result["old"], result["exact"])
         self.page.evaluate("""() => {
