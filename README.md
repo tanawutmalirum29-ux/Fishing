@@ -58,3 +58,20 @@ python3 -m http.server 3000 --directory dist
 For an existing Pages project, set the build command and output directory above, or use `npx wrangler pages deploy dist --project-name PROJECT_NAME` after signing in to Wrangler.
 
 Kanit, Archivo Black and Bootstrap Icons include their licenses in `assets/fonts/`.
+
+
+## Deploy PR previews with Cloudflare Workers
+
+Cloudflare **Workers Builds** uses the Preview command to deploy non-production branches, including this pull request. Use **Settings > Build** on the Worker connected to this repository:
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Root directory | Repository root |
+| Build command | Leave blank (the Wrangler custom build runs the static build) |
+| Deploy command | `npx wrangler deploy` |
+| Preview command | `npx wrangler preview` |
+
+`wrangler.jsonc` defines the Workers Static Assets directory (`./dist`), runs the four-page build and includes the required `previews` block. The `_redirects` and `_headers` files are copied into the static assets directory for both Pages and Workers. If the existing Worker has a different name in Cloudflare, change the `name` field in `wrangler.jsonc` to match that Worker before production deployment. PR preview builds do not deploy to production.
+
+Cloudflare Pages remains supported with the separate settings above; it uses `dist` as its output directory.
