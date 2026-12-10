@@ -473,8 +473,15 @@ body[data-page="storage"] .collection-grid:not([data-density="full"]) .fish-card
 }
 @media (max-width: 509px) and (max-height: 510px) {
   body { --nav-foot: 35px; }
-  .bar-inner nav a { flex-direction: row; gap: 3px; font-size: 11px; }
-  .bar-inner nav a .icon { font-size: 13px; }
+  /* Explicitly size the grid track: Firefox otherwise grows the auto row
+     to the links' intrinsic height and pushes them below the viewport. */
+  .bar-inner nav { grid-template-rows: minmax(0,1fr); align-items: stretch; }
+  .bar-inner nav a {
+    min-width: 0; min-height: 0; height: 100%; padding: 1px 2px;
+    flex-direction: column; gap: 0; font-size: 10px; line-height: 1;
+  }
+  .bar-inner nav a .icon { font-size: 13px; line-height: 1; }
+  .bar-inner nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .cup-score span { display: none; }
   .play-console .hint { font-size: 11px; }
 }

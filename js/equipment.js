@@ -43,7 +43,7 @@ export const baitPacks = [
 export const catalog = { rod: rods, lure: lures, bait: baitPacks };
 export const CAST_BAIT = 1;
 export const RETRY_BAIT = 5;
-export const STARTER_BAIT = 30;
+export const STARTER_BAIT = 10;
 export const BAIT_INTERVAL = 5 * 60 * 1000;
 export const BAIT_PER_LEVEL = 2;
 export const baitLimit = level => STARTER_BAIT + BAIT_PER_LEVEL * (Math.max(1, Math.floor(level)) - 1);

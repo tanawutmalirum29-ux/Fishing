@@ -102,7 +102,7 @@ class FishingFlows(unittest.TestCase):
         self.land_fish()
         state = self.saved()
         self.assertEqual(state["money"], 1600)
-        self.assertEqual(state["tackle"]["bait"], 29)
+        self.assertEqual(state["tackle"]["bait"], 9)
         self.assertEqual(state["totalCasts"]["value"], 1)
         fish = state["inventory"][0]
         self.assertGreater(fish["weight"], 0)
@@ -148,11 +148,11 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#retryButton")).to_be_visible()
         escaped_name = self.page.locator("#phaseHint").inner_text().split(" หลุด")[0]
         self.assertEqual(self.saved()["money"], 5000)
-        self.assertEqual(self.saved()["tackle"]["bait"], 29)
+        self.assertEqual(self.saved()["tackle"]["bait"], 9)
         self.page.locator("#retryButton").click()
         self.land_fish()
         self.assertEqual(self.saved()["money"], 5000)
-        self.assertEqual(self.saved()["tackle"]["bait"], 24)
+        self.assertEqual(self.saved()["tackle"]["bait"], 4)
         self.assertEqual(self.saved()["inventory"][0]["name"], escaped_name)
 
     def test_legacy_save_and_overlapping_sales(self):
@@ -185,7 +185,7 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#statWeight")).to_have_text("10 กก.")
         self.page.locator("#actionButton").click()
         expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling")
-        self.assertEqual(self.saved()["tackle"]["bait"], 29)
+        self.assertEqual(self.saved()["tackle"]["bait"], 9)
         self.assertEqual(self.saved()["money"], 16)
 
     def test_shop_preview_purchase_equip_and_overflow(self):
@@ -213,10 +213,10 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#clubDialog")).not_to_be_visible()
         self.page.locator('[data-kind="bait"]').click()
         self.page.locator('[data-item="pocket"]').click()
-        expect(self.page.locator("#shopBait")).to_have_text("40")
+        expect(self.page.locator("#shopBait")).to_have_text("20")
         expect(self.page.locator("#baitClock")).to_contain_text("เกินเพดาน 10")
         self.page.reload()
-        expect(self.page.locator("#shopBait")).to_have_text("40")
+        expect(self.page.locator("#shopBait")).to_have_text("20")
         self.assertEqual(self.saved()["money"], 104000)
         self.page.locator('nav a[href="#game"]').click()
         expect(self.page.locator("#dockRod")).to_have_text("ไฟเบอร์")
@@ -231,7 +231,7 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#dockRod")).to_have_text("ไฟเบอร์")
         self.land_fish()
         expect(self.page.locator("#dockRod")).to_have_text("ไม้ไผ่")
-        expect(self.page.locator("#dockBait")).to_have_text("39")
+        expect(self.page.locator("#dockBait")).to_have_text("19")
 
     def test_empty_bait_emergency_and_offline_refill(self):
         start = datetime(2025, 1, 8, 13, 42, tzinfo=timezone.utc)
@@ -251,7 +251,7 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#shopBait")).to_have_text("2")
         self.page.clock.set_fixed_time(start + timedelta(hours=18))
         self.page.reload()
-        expect(self.page.locator("#shopBait")).to_have_text("30")
+        expect(self.page.locator("#shopBait")).to_have_text("10")
         self.assertIsNone(self.saved()["tackle"]["nextBaitAt"])
 
     def test_mobile_locations_guide_and_settings(self):
