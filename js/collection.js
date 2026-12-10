@@ -3,6 +3,7 @@ import { configureAutoSell, game, museumFish, priceOf, saveReady, sellFish } fro
 import { rarities, rarityKeys, speciesByName } from "./locations.js";
 import { closePanel, initUI, panel, showFish, toast } from "./ui.js";
 import { paginate } from "./pagination.js";
+import { syncStyledSelect } from "./controls.js";
 import { sound } from "./audio.js";
 
 export async function collection(museum, root = document) {
@@ -51,7 +52,7 @@ export async function collection(museum, root = document) {
         <h2>${filtered ? "ไม่พบปลาที่ตรงกัน" : museum ? "ยังไม่มีปลาในพิพิธภัณฑ์" : "คลังปลายังว่างอยู่"}</h2>
         <p>${filtered ? "ลองเปลี่ยนชื่อปลาหรือตัวกรอง" : museum ? "เมื่อจับปลาได้ สถิติของปลาชนิดนั้นจะบันทึกไว้ที่นี่" : "เหวี่ยงเบ็ดที่ท่าตกปลา แล้วกลับมาดูปลาที่จับได้ที่นี่"}</p>
         ${filtered ? '<button id="clearFilters" class="soft-btn">ล้างตัวกรอง</button>' : `<a class="primary-btn" href="#game">ไปตกปลา ${icon("arrow-right")}</a>`}</div>`;
-      if ($("clearFilters")) $("clearFilters").onclick = () => { rarity = "all"; query = ""; $("search").value = ""; $("rarityFilter").value = "all"; render(true); };
+      if ($("clearFilters")) $("clearFilters").onclick = () => { rarity = "all"; query = ""; $("search").value = ""; $("rarityFilter").value = "all"; syncStyledSelect($("rarityFilter")); render(true); };
       return;
     }
     grid.innerHTML = visible.map(f => {

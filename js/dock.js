@@ -3,6 +3,7 @@ import { card, esc, rarityOptions, icon, num } from "./art.js";
 import { fishAt, locationList, sceneUrl, waterById } from "./locations.js";
 import { quests, reroll, rerollRemaining } from "./progression.js";
 import { closePanel, pagedPanel, panel, showFish, toast } from "./ui.js";
+import { syncStyledSelect } from "./controls.js";
 
 const $ = id => document.getElementById(id);
 export function showHelp() {
@@ -33,6 +34,7 @@ export function guide(id, rarity = "all", query = "", first = 0) {
     rows.length ? rows.map(f => card({ ...f, location:id })).join("") : '<p class="empty-text">ไม่พบปลาที่ตรงกับการค้นหา</p>', first);
   const filtered = () => fishAt(id).filter(f => (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim()));
   $("guideRarity").value = rarity;
+  syncStyledSelect($("guideRarity"));
   pages.update(filtered());
   $("guideSearch").oninput = e => { query = e.target.value; pages.update(filtered(), true); };
   $("guideRarity").onchange = e => { rarity = e.target.value; pages.update(filtered(), true); };
