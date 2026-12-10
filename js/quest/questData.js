@@ -1,4 +1,4 @@
-import { fishData } from "../fish-data.js";
+import { fishData, legacyFishCount } from "../fish-data.js";
 
 // === questData.js ===
 // สร้างเควสทั้งหมดจาก "ฟังก์ชันเจน" แทนการก็อปวาง object ซ้ำ ๆ หลายพันชุด
@@ -88,26 +88,32 @@ function getAllFish() {
   if (typeof fishData !== "undefined") {
     for (const loc in fishData) {
       for (const f of fishData[loc]) {
-        if (!map.has(f.name)) map.set(f.name, f.rarity);
+        if (!map.has(f.name)) map.set(f.name, f);
       }
     }
   }
-  return map; // Map<fishName, rarity>
+  return map; // Map<fishName, species>
 }
 
 let __nextId = 1;
 function nextId() { return __nextId++; }
+// Preserve original quest IDs; newly added species get blocks after all V1 IDs.
+function speciesQuestId(index, offset) {
+  if (index >= legacyFishCount) return legacyFishCount * 30 + 36 + (index - legacyFishCount) * 30 + offset;
+  return offset < 5 ? index * 5 + offset + 1
+    : legacyFishCount * 5 + index * 25 + (offset - 5) + 1;
+}
 
 function generateCatchFishNameQuests(fishMap) {
   const quests = [];
-  for (const [name, rarity] of fishMap) {
+  for (const [name, { rarity, questIndex }] of fishMap) {
     const targets = FISHNAME_TARGETS[rarity];
     const rewards = FISHNAME_REWARDS[rarity];
     if (!targets || !rewards) continue;
     for (const target of targets) {
       const [rewardMoney, rewardXP] = rewards[target];
       quests.push({
-        id: nextId(),
+        id: speciesQuestId(questIndex, targets.indexOf(target)),
         description: `จับ${name} ${target} ตัว`,
         type: "catchFishName",
         fishName: name,
@@ -121,15 +127,16 @@ function generateCatchFishNameQuests(fishMap) {
 
 function generateStatusMultiQuests(fishMap) {
   const quests = [];
-  for (const [name, rarity] of fishMap) {
+  for (const [name, { rarity, questIndex }] of fishMap) {
     const multiplier = RARITY_MULTIPLIER[rarity];
     if (multiplier === undefined) continue; // เผื่อกรณี rarity ไม่ตรงกับตารางที่รู้จัก
+    let offset = 5;
     for (const status in STATUS_QUEST_BASE) {
       const table = STATUS_QUEST_BASE[status];
       for (const target in table) {
         const [baseMoney, baseXP] = table[target];
         quests.push({
-          id: nextId(),
+          id: speciesQuestId(questIndex, offset++),
           description: `จับ${name}ที่มีสถานะ${status} ${target} ตัว`,
           type: "multi",
           conditions: [
@@ -180,7 +187,7 @@ function generateCatchStatusQuests() {
 
 // รวมเควสทั้งหมด - ใช้แทน allQuests เดิมที่มาจากไฟล์ questDataตกปลา0-705.js
 export function generateAllQuests() {
-  __nextId = 1;
+  __nextId = legacyFishCount * 30 + 1;
   const fishMap = getAllFish();
   return [
     ...generateCatchFishNameQuests(fishMap),
