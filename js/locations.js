@@ -1,4 +1,5 @@
-import { fishData } from "./fish-data.js";
+import { fishData, catalogLimits, legacyRarityCounts } from "./fish-data.js";
+import { retiredFish } from "./retired-fish.js";
 
 export const locationList = [
   { id: "river", name: "ลำธาร", habitat: "น้ำจืด", icon: "tree" },
@@ -27,6 +28,7 @@ for (const [location, fish] of Object.entries(fishData)) {
     if (!speciesByName.has(species.name)) speciesByName.set(species.name, { ...species, location });
   }
 }
+export const retiredSpeciesByName = new Map(retiredFish.map(fish => [fish.name, fish]));
 export function waterById(id) {
   return locationList.find(water => water.id === id) || locationList[0];
 }
@@ -76,13 +78,17 @@ function weightedPick(items, weight) {
   return items[items.length - 1];
 }
 
+// Rescale within each tier to preserve its original aggregate weight for every buff.
+export function speciesRollWeight(location, rarity, rates = baseRates) {
+  const id = Object.hasOwn(fishData, location) ? location : "river";
+  const rate = rates === baseRates && id === "clocktower" && rarity === "epic"
+    ? 13.9 : rates[rarityKeys.indexOf(rarity)];
+  return rate * legacyRarityCounts[id][rarity] / catalogLimits[rarity];
+}
 export function rollFish(location) {
   const buff = activeBuff();
   const rates = buff?.water.id === location ? buff.rates : baseRates;
-  const fish = weightedPick(fishAt(location), item => {
-    if (rates === baseRates && location === "clocktower" && item.rarity === "epic") return 13.9;
-    return rates[rarityKeys.indexOf(item.rarity)];
-  });
+  const fish = weightedPick(fishAt(location), item => speciesRollWeight(location, item.rarity, rates));
   const [status, multiplier] = weightedPick(statuses, item => item[2]);
   let baseWeight;
   do {
