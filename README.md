@@ -87,7 +87,7 @@ normal page routes, and the absence of attachment responses. A live
 Cloudflare deployment still needs to be checked after merging.
 
 The catalog currently has **873 distinct fish across 13 locations**.
-Only **50 original WebP portraits** are present. The other **823 fish**
+There are now **57 unique WebP portraits** (including seven new river pixel-art sprites). The other **816 fish**
 must display without a picture until their own illustrated assets are made.
 The old name/rarity-based fallback art was removed by PR #1; do not
 reintroduce it to disguise missing artwork. See

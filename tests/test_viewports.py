@@ -1,3 +1,4 @@
+import csv
 import os
 import threading
 import unittest
@@ -260,7 +261,11 @@ class ScreenLayouts(unittest.TestCase):
             old:fishPortrait({name:'ปลานิล'}), exact:fishPortrait({name:'ปลานิล',location:'river'}) };
         }""")
         self.assertEqual(result["count"], result["distinct"])
-        self.assertEqual(result["count"], 50)
+        with (ROOT / "docs/fish-art-coverage.csv").open(encoding="utf-8", newline="") as file:
+            expected_illustrated = sum(
+                row["art_status"] == "illustrated" for row in csv.DictReader(file)
+            )
+        self.assertEqual(result["count"], expected_illustrated)
         self.assertEqual(result["unknown"], "")
         self.assertEqual(result["wrongWater"], "")
         self.assertEqual(result["exact"], "tilapia")

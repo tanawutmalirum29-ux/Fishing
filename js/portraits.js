@@ -52,7 +52,14 @@ const portraits = new Map([
   ["ปลาฝันใส", "clear-dream"],
   ["ปลาสะท้อนใจ", "mirror-heart"],
   ["ปลาปักเป้าธารา", "stream-puffer"],
-  ["ปลาเทพธิดา", "goddess-fish"]
+  ["ปลาเทพธิดา", "goddess-fish"],
+  ["ปลาตะเพียน", "river-barb"],
+  ["ปลาหางไหม้", "ember-tail"],
+  ["ปลาคริสตัลวารี", "water-crystal"],
+  ["ปลาฉลามน้ำจืด", "freshwater-shark"],
+  ["ปลาสายรุ้งอมตะ", "immortal-rainbow"],
+  ["ปลาแห่งสัจธรรม", "truth-fish"],
+  ["จิตวิญญาณแห่งสายน้ำนิรันดร์", "eternal-river-spirit"]
 ]);
 
 // Older saves can lack a location. Only an unambiguous catalog name is safe to resolve.
