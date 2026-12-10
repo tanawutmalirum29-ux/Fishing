@@ -20,7 +20,7 @@
   <main class="wrap dock-screen" id="gameScreen">
     <div class="page-title">
       <h1>ท่าตกปลา <i class="title-waves" aria-hidden="true"></i></h1>
-      <div class="title-actions"><button id="buffButton" class="buff-link" hidden></button><button class="soft-btn" id="helpButton"><i class="icon i-question-circle" aria-hidden="true"></i> วิธีเล่น</button></div>
+      <div class="title-actions"><button id="buffButton" class="buff-link" type="button" aria-label="โบนัสประจำด่าน"><i class="icon i-lightning-charge" aria-hidden="true"></i><b id="buffTier"></b><span id="buffName" class="buff-name"></span><small id="buffTime">00:00</small></button><button class="soft-btn" id="helpButton"><i class="icon i-question-circle" aria-hidden="true"></i> วิธีเล่น</button></div>
     </div>
     <div class="station-board">
       <section class="play-card" aria-label="ตกปลา">
@@ -39,7 +39,7 @@
           <span class="dock-gear"><img id="dockRodArt" alt=""><b id="dockRod"></b></span>
           <span class="dock-gear"><img id="dockLureArt" alt=""><b id="dockLure"></b></span>
           <a class="dock-bait" href="#shop/bait" id="dockBaitLink"><img src="./assets/tackle/bait-pocket.webp" alt=""><span>เหยื่อ <b id="dockBait"></b></span></a>
-          <a href="#shop" class="outfit-link" aria-label="เปลี่ยนอุปกรณ์"><i class="icon i-sliders" aria-hidden="true"></i><span>เปลี่ยนชุด</span></a>
+          <button type="button" id="dockOdds" class="outfit-link" aria-label="ดูโอกาสตกปลาและจัดชุด"><i class="icon i-sliders" aria-hidden="true"></i><span>ดูชุด</span></button>
         </div>
         <div class="play-console">
           <div class="session-line">
@@ -94,7 +94,7 @@
           <div class="stock-top"><img src="./assets/tackle/bait-pocket.webp" alt="">
             <div><span>เหยื่อกินในกระเป๋า</span><strong><span id="shopBait">10</span> <small>ชิ้น</small></strong></div>
           </div>
-          <div class="stock-refill"><div id="shopLimit"></div><progress id="baitMeter" aria-label="เหยื่อที่ฟื้นได้ตามเลเวล"></progress><p id="baitClock"></p></div>
+          <div class="stock-refill"><progress id="baitMeter" aria-label="เหยื่อที่ฟื้นได้ตามเลเวล"></progress><p id="baitClock"></p></div>
           <button id="emergencyBait" type="button" hidden>รับเหยื่อฉุกเฉิน 1 ชิ้น</button>
         </section>
       </header>
