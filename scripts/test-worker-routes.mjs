@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+
+// Exercise actual local Wrangler asset routing, not the Python web server.
+// This catches a root request becoming a file download on Safari.
+const base = process.env.WORKER_TEST_URL || "http://127.0.0.1:8787";
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function waitForWorker() {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try {
+      await fetch(base + "/", { redirect: "manual", signal: AbortSignal.timeout(1500) });
+      return;
+    } catch {
+      await sleep(1000);
+    }
+  }
+  throw new Error("Wrangler server did not start at " + base);
+}
+
+async function html(path, options = {}) {
+  const response = await fetch(base + path, {
+    redirect: "follow",
+    headers: { "Cache-Control": "no-cache", ...(options.headers || {}) },
+    ...options
+  });
+  assert.equal(response.status, 200, path + " must render (not download)");
+  const type = response.headers.get("content-type") || "";
+  assert.match(type, /^text\/html(?:;|$)/i, path + " content-type");
+  const disposition = response.headers.get("content-disposition") || "";
+  assert.doesNotMatch(disposition, /attachment/i, path + " content-disposition");
+  if (options.method !== "HEAD") {
+    const markup = await response.text();
+    assert.match(markup, /<!doctype html>/i, path + " must be an HTML document");
+    assert.match(markup, /<script[^>]+type="module"/i, path + " must load the game module");
+  }
+  console.log("OK", path, response.status, type);
+}
+
+await waitForWorker();
+for (const path of ["/", "/", "/index.html", "/storage", "/storage.html",
+                    "/museum", "/museum.html", "/tournament", "/tournament.html"]) {
+  await html(path);
+}
+await html("/", { method: "HEAD" });
+const fish = await fetch(base + "/assets/fish/lionfish.webp");
+assert.equal(fish.status, 200);
+assert.match(fish.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
+assert.doesNotMatch(fish.headers.get("content-disposition") || "", /attachment/i);
+assert.ok((await fish.arrayBuffer()).byteLength > 100);
+const unknown = await fetch(base + "/there-is-no-such-page-or-file");
+assert.equal(unknown.status, 404, "Unknown paths must not download or become the home page");
+console.log("Worker HTML / reload / MIME / missing path checks passed.");

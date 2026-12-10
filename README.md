@@ -75,3 +75,26 @@ Cloudflare **Workers Builds** uses the Preview command to deploy non-production 
 `wrangler.jsonc` defines the Workers Static Assets directory (`./dist`), runs the four-page build and includes the required `previews` block. The `_redirects` and `_headers` files are copied into the static assets directory for both Pages and Workers. If the existing Worker has a different name in Cloudflare, change the `name` field in `wrangler.jsonc` to match that Worker before production deployment. PR preview builds do not deploy to production.
 
 Cloudflare Pages remains supported with the separate settings above; it uses `dist` as its output directory.
+
+
+## Worker refresh and fish portrait integrity
+
+Cloudflare Workers Static Assets uses \`html_handling: "auto-trailing-slash"\`.
+This is important for Safari: refreshing \`/\` must serve \`index.html\` as
+\`text/html\`, not a download. The GitHub Actions **workers-routes** job runs
+a local Wrangler Worker and verifies GET and HEAD requests, content types,
+normal page routes, and the absence of attachment responses. A live
+Cloudflare deployment still needs to be checked after merging.
+
+The catalog currently has **873 distinct fish across 13 locations**.
+Only **50 original WebP portraits** are present. The other **823 fish**
+must display without a picture until their own illustrated assets are made.
+The old name/rarity-based fallback art was removed by PR #1; do not
+reintroduce it to disguise missing artwork. See
+\`docs/fish-art-coverage.csv\` for all species and their exact art status.
+
+Run \`node scripts/audit-fish-art.mjs --check-report\` to verify that
+each asset belongs to exactly one fish, no binary art files are duplicated,
+and all 13 location catalogs are covered. After adding legitimate new
+art, register it in \`js/portraits.js\` and regenerate the report with
+\`node scripts/audit-fish-art.mjs --write-report\`.

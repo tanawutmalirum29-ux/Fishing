@@ -3,7 +3,7 @@
   "compatibility_date": "2026-12-10",
   "assets": {
     "directory": "./dist",
-    "html_handling": "none"
+    "html_handling": "auto-trailing-slash"
   },
   "build": {
     "command": "node scripts/build-pages.mjs"
