@@ -1,6 +1,6 @@
 import { catchXP, priceOf } from "./economy.js";
 import { catalog, equipped, readTackle, settleBait, canClaimBait, CAST_BAIT, RETRY_BAIT } from "./equipment.js";
-import { rarityKeys, speciesByName, retiredSpeciesByName, activeBuff, fishingPool, drawFish } from "./locations.js";
+import { rarityKeys, speciesByName, retiredSpeciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
 export { priceOf };
 
@@ -147,7 +147,7 @@ export function beginCast(location, escapedFish = null) {
     let fish, snapshot;
     if (escapedFish) {
       if (escapedFish.weight < rod.min || escapedFish.weight > rod.max) return { error: "range" };
-      if (previous?.phase !== "escaped" || previous.fish.castId !== escapedFish.castId
+      if (previous?.phase !== "escaped" || previous.fish?.castId !== escapedFish.castId
           || previous.fish.location !== location
           || ["name","rarity","status","weight","location","barSpeed"].some(key => previous.fish[key] !== escapedFish[key])) {
         return { error: "stale" };
@@ -162,7 +162,7 @@ export function beginCast(location, escapedFish = null) {
       fish = { ...drawn, castId: makeId() };
       snapshot = { location, rod: rod.id, lure: lure.id, luck: rod.luck + lure.luck,
         rodLuck: rod.luck, lureLuck: lure.luck, buffLevel: applies ? buff.level : 0,
-        buffRound: Math.floor(now / (30 * 60 * 1000)), lureEffect: lure.effect, lureBonus: lure.bonus,
+        buffRound: Math.floor(now / BUFF_ROUND_MS), lureEffect: lure.effect, lureBonus: lure.bonus,
         startedAt: now };
     }
     const attempt = { id: makeId(), fish, snapshot, phase: "active", updatedAt: now,
@@ -193,7 +193,7 @@ export function finishCast(id, onCatch = () => 0) {
     if (!attempt || attempt.id !== id || attempt.phase !== "active") return null;
     const fish = attempt.fish;
     const autoSale = autoSellEligible(state.autoSell, fish.rarity) ? priceOf(fish) : 0;
-    const xp = recordCatch(state, fish);
+    const xp = recordCatch(state, { ...fish, fishingSnapshot: { ...attempt.snapshot, finalGear: attempt.gear } });
     const completed = onCatch(state, fish);
     delete state.pendingFishing[castSession];
     return { fish, xp, autoSale, completed };
