@@ -177,6 +177,9 @@ class CanvasAndAutoSale(unittest.TestCase):
         self.page.locator("#autoSellButton").click()
         self.page.locator("#autoSellEnabled").uncheck()
         self.page.locator("#autoSellSave").click()
+        # The save is serialized asynchronously with navigator.locks; wait
+        # for the modal to close after the transaction actually commits.
+        expect(self.page.locator("#clubDialog")).not_to_be_visible()
         self.assertFalse(self.saved()["autoSell"]["enabled"])
 
     def test_tap_focus_has_no_orange_outline_and_keyboard_remains_visible(self):
