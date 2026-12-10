@@ -9,6 +9,8 @@ real locations, species artwork and account saves.
 - SPA navigation keeps one header, one audio instance and cached game screens.
 - Responsive grids, safe areas, custom pagination and no-document-scroll rules.
 - The shared modal/dialog, real fish data, manual sales and quests.
+- Guest save data persists in this browser via localStorage. Online account
+  save syncing is not yet implemented (the auth integration has placeholders).
 - Unique authentic fish portraits: missing art is deliberately left unassigned,
   never substituted with another species' illustration.
 - Existing reduced-motion and keyboard input support.
