@@ -1,6 +1,6 @@
 import { sound } from "./audio.js";
 import { card, esc, rarityOptions, icon, num } from "./art.js";
-import { fishAt, locationList, sceneUrl, waterById } from "./locations.js";
+import { buffSchedule, fishAt, locationList, sceneUrl, waterById } from "./locations.js";
 import { quests, reroll, rerollRemaining } from "./progression.js";
 import { closePanel, pagedPanel, panel, showFish, toast } from "./ui.js";
 import { syncStyledSelect } from "./controls.js";
@@ -16,17 +16,47 @@ export function showHelp() {
   </ol><button class="primary-btn wide-btn" id="gotIt">พร้อมแล้ว</button>`);
   $("gotIt").onclick = closePanel;
 }
-export function chooseLocation(current, choose) {
-  const {body, pages} = pagedPanel("เลือกจุดตกปลา", "", "water-grid", rows => rows.map(w =>
+export function chooseLocation(current, choose, focusBuff = false) {
+  const state = buffSchedule();
+  const {body, pages} = pagedPanel("เลือกจุดตกปลา", '<div id="buffMapSummary" class="buff-map-summary"><b data-buff-map-label></b><small data-buff-map-time></small><button class="soft-btn" type="button" data-buff-jump>ไปยังด่าน</button></div>', "water-grid", rows => rows.map(w =>
     `<button class="water-choice${w.id === current ? " chosen" : ""}" data-water="${w.id}" aria-label="${esc(w.name)}" aria-pressed="${w.id === current}">
       <span class="water-thumb"><img loading="lazy" src="${sceneUrl(w.id)}" alt=""></span>
       <span class="water-name">${esc(w.name)}</span>
-      ${w.id === current ? icon("check-circle") : ""}</button>`).join(""), locationList.findIndex(w => w.id === current));
+      <span class="water-buff" hidden><b></b><small></small></span>
+      ${w.id === current ? icon("check-circle") : ""}</button>`).join(""), locationList.findIndex(w => w.id === (focusBuff ? state.water.id : current)));
   pages.update(locationList);
+  const grid = body.querySelector("#bookGrid");
+  // Pagination replaces cards only on a user/layout change, never on a timer.
+  const observer = new MutationObserver(() => renderLocationBuffs());
+  observer.observe(grid, { childList: true });
+  document.addEventListener("club-panel-close", () => observer.disconnect(), { once: true });
+  renderLocationBuffs();
   body.onclick = e => {
     const btn = e.target.closest("[data-water]");
     if (btn) { choose(btn.dataset.water); closePanel(); }
+    else if (e.target.closest("[data-buff-jump]")) { choose(buffSchedule().water.id); closePanel(); }
   };
+}
+function writeText(node, value) {
+  if (node && node.textContent !== value) node.textContent = value;
+}
+function renderLocationBuffs() {
+  const summary = $("buffMapSummary");
+  if (!summary) return;
+  const state = buffSchedule();
+  const time = countdown(state.seconds * 1000);
+  writeText(summary.querySelector("[data-buff-map-label]"), state.active
+    ? `บัพ Lv.${state.level} · ${state.water.name}` : `รอบถัดไป · ${state.water.name}`);
+  writeText(summary.querySelector("[data-buff-map-time]"), time);
+  for (const card of document.querySelectorAll("#bookGrid [data-water]")) {
+    const badge = card.querySelector(".water-buff");
+    const visible = state.active && card.dataset.water === state.water.id;
+    if (badge.hidden === visible) badge.hidden = !visible;
+    if (!visible) continue;
+    if (badge.dataset.level !== String(state.level)) badge.dataset.level = state.level;
+    writeText(badge.querySelector("b"), "Lv." + state.level);
+    writeText(badge.querySelector("small"), time);
+  }
 }
 export function guide(id, rarity = "all", query = "", first = 0) {
   const tools = `<label class="search-field">${icon("search")}<input type="search" id="guideSearch" aria-label="ค้นหาปลาในแหล่งน้ำ" placeholder="ค้นหาชื่อปลา" value="${esc(query)}"></label>
@@ -68,6 +98,7 @@ function countdown(ms) {
   return (h ? `${h}:` : "") + `${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 export function updateTimers() {
+  renderLocationBuffs();
   const rerollButton = $("rerollBtn");
   if (rerollButton) {
     const ms = rerollRemaining();
