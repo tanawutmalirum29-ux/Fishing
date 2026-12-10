@@ -121,6 +121,53 @@ class ScreenLayouts(unittest.TestCase):
                 self.resize(width,height)
                 self.assert_fits(COMMON + ("#actionButton", "#meter", "#phaseTitle", "#guideButton"))
 
+    def test_ipad_safari_scroll_is_locked_during_game_and_location_dialog(self):
+        # Safari's collapsing address/tab bars may make 100dvh differ from the
+        # visible viewport. A fixed root and visualViewport sizing must prevent
+        # scroll/bounce without hiding the game or its paginated location modal.
+        for width, height in [(1474, 850), (1180, 690), (1024, 650), (820, 680), (390, 720)]:
+            with self.subTest(viewport=(width, height)):
+                self.resize(width, height)
+                self.page.goto(self.url + "index.html")
+                expect(self.page.locator("#actionButton")).to_be_enabled()
+                self.assert_fits(COMMON + ("#actionButton", "#locationButton", "#guideButton"))
+                self.page.locator("#locationButton").click()
+                expect(self.page.locator("#clubDialog")).to_be_visible()
+                expect(self.page.locator("#bookPager [data-page]")).to_be_visible()
+                # The main document must never scroll, even if the user swipes
+                # or an open modal gets wheel input.
+                self.page.mouse.move(width / 2, height / 2)
+                self.page.mouse.wheel(0, 900)
+                self.page.evaluate("window.scrollTo(0, 10000)")
+                self.page.wait_for_timeout(50)
+                metrics = self.page.evaluate("""() => {
+                  const body = document.body.getBoundingClientRect();
+                  const main = document.querySelector('main').getBoundingClientRect();
+                  const dialog = document.querySelector('#clubDialog').getBoundingClientRect();
+                  const view = window.visualViewport?.scale === 1
+                    ? window.visualViewport.height : window.innerHeight;
+                  const bodyStyle = getComputedStyle(document.body);
+                  return {
+                    x: window.scrollX, y: window.scrollY,
+                    bodyTop: body.top, bodyHeight: body.height, mainBottom: main.bottom,
+                    dialogTop: dialog.top, dialogBottom: dialog.bottom,
+                    height: view, position: bodyStyle.position,
+                    rootOverflow: getComputedStyle(document.documentElement).overflowY
+                  };
+                }""")
+                self.assertEqual(metrics["position"], "fixed")
+                self.assertEqual(metrics["rootOverflow"], "hidden")
+                self.assertEqual((metrics["x"], metrics["y"]), (0, 0))
+                self.assertAlmostEqual(metrics["bodyTop"], 0, delta=2)
+                self.assertLessEqual(metrics["bodyHeight"], metrics["height"] + 2)
+                self.assertLessEqual(metrics["mainBottom"], metrics["height"] + 2)
+                self.assertGreaterEqual(metrics["dialogTop"], -1)
+                self.assertLessEqual(metrics["dialogBottom"], metrics["height"] + 2)
+                self.page.locator("#dialogClose").click()
+                expect(self.page.locator("#clubDialog")).not_to_be_visible()
+                self.page.evaluate("window.scrollTo(0, 10000)")
+                self.assertEqual(self.page.evaluate("window.scrollY"), 0)
+
     def test_pages_cover_every_item_and_survive_resize(self):
         self.resize(320,568)
         self.page.goto(self.url + "storage.html")

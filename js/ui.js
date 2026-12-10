@@ -1,4 +1,5 @@
 import "../auth.js";
+import "./viewport.js";
 import { paginate } from "./pagination.js";
 import { game, xpForLevel } from "./save.js";
 import { rarityKeys, speciesByName, waterById } from "./locations.js";
