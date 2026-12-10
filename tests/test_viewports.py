@@ -255,8 +255,11 @@ class ScreenLayouts(unittest.TestCase):
           await Promise.all([...new Set(paths)].map(name => {
             const img = new Image(); img.src = './assets/fish/'+name+'.webp'; return img.decode();
           }));
-          const closeName = {name:'ปลานิลสวรรค์',rarity:'legendary',location:'river'};
+          const closeName = {name:'ปลายักษ์ลาวา',rarity:'epic',location:'lava'};
+          const river = known.filter(f => f.location === 'river');
+          const riverPaths = river.map(f => fishPortrait(f));
           return { count:illustrated.length, distinct:new Set(paths).size,
+            riverCount:riverPaths.length, riverVersioned:riverPaths.every(p => /^river-\d+-[0-9a-f]{12}$/.test(p)),
             unknown:fishArt(closeName), wrongWater:fishArt({name:'ปลานิล',location:'lava'}),
             old:fishPortrait({name:'ปลานิล'}), exact:fishPortrait({name:'ปลานิล',location:'river'}) };
         }""")
@@ -268,11 +271,18 @@ class ScreenLayouts(unittest.TestCase):
         self.assertEqual(result["count"], expected_illustrated)
         self.assertEqual(result["unknown"], "")
         self.assertEqual(result["wrongWater"], "")
-        self.assertEqual(result["exact"], "tilapia")
+        self.assertEqual(result["riverCount"], 45)
+        self.assertTrue(result["riverVersioned"])
+        self.assertRegex(result["exact"], r"^river-1-[0-9a-f]{12}$")
         self.assertEqual(result["old"], result["exact"])
+        self.page.evaluate("""() => {
+          const data = JSON.parse(localStorage.gameData);
+          data.inventory.push({name:'ปลายักษ์ลาวา', rarity:'epic', location:'lava', weight:40, id:'unillustrated-test', status:'ธรรมดา'});
+          localStorage.setItem('gameData', JSON.stringify(data));
+        }""")
         self.page.reload()
-        self.page.locator("#search").fill("ปลานิลสวรรค์")
-        unknown = self.page.locator('[data-species="ปลานิลสวรรค์"]')
+        self.page.locator("#search").fill("ปลายักษ์ลาวา")
+        unknown = self.page.locator('[data-species="ปลายักษ์ลาวา"]')
         expect(unknown).to_be_visible()
         expect(unknown.locator("img")).to_have_count(0)
         unknown.click()

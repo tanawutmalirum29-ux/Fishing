@@ -37,6 +37,10 @@ for (const location of locationList) {
     const item = { ...fish, location: location.id };
     const slug = fishPortrait(item);
     const renderedArt = fishArt(item);
+    if (location.id === "river") {
+      assert.match(slug ?? "", new RegExp("^river-" + fish.questIndex + "-[0-9a-f]{12}$"),
+        fish.name + " must use its versioned River artwork");
+    }
     if (slug) {
       assert.match(slug, /^[a-z0-9-]+$/, fish.name + " has an invalid art filename");
       assert.equal(renderedArt.includes('src="./assets/fish/' + slug + '.webp"'), true,
@@ -67,6 +71,11 @@ for (const slug of usedArtwork.keys()) {
   assert.ok(data.byteLength > 100, slug + " is unexpectedly empty");
   assert.equal(data.toString("ascii", 0, 4), "RIFF", slug + " is not RIFF");
   assert.equal(data.toString("ascii", 8, 12), "WEBP", slug + " is not WebP");
+  const version = slug.match(/^river-\d+-([0-9a-f]{12})$/);
+  if (version) {
+    const gitBlob = createHash("sha1").update("blob " + data.length + "\0").update(data).digest("hex");
+    assert.equal(gitBlob.slice(0, 12), version[1], slug + " must get a new URL whenever its bytes change");
+  }
   const fingerprint = createHash("sha256").update(data).digest("hex");
   assert.ok(!seenDigests.has(fingerprint),
     "Duplicate image contents: " + seenDigests.get(fingerprint) + " and " + slug);
