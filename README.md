@@ -98,3 +98,19 @@ each asset belongs to exactly one fish, no binary art files are duplicated,
 and all 13 location catalogs are covered. After adding legitimate new
 art, register it in `js/portraits.js` and regenerate the report with
 `node scripts/audit-fish-art.mjs --write-report`.
+
+## Single-page navigation (no reload between screens)
+
+All four Cast Club screens are embedded in `index.html` and routed in the browser with
+`#game`, `#storage`, `#museum`, and `#tournament`. The shared top bar,
+account, audio graph, saved game state and fishing scene remain mounted across
+navigation. The browser's Back and Forward buttons follow the screen history;
+refreshing a route such as `/index.html#museum` restores that screen.
+
+Former bookmarks `storage.html`, `museum.html`, and `tournament.html` now
+redirect once to the relevant hash route in the one-page app. The Thai legacy
+URLs still route to those compatibility entrypoints. No new backend is needed.
+
+When modifying navigation, use hash links (`href="#storage"` etc.) inside the
+SPA to avoid causing a full document reload. `js/spa.js` is the only browser
+entrypoint; the other views are templates and their controllers initialize once.

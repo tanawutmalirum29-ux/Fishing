@@ -566,3 +566,11 @@ dialog.paged-dialog {
     max-height: calc(var(--app-viewport-height, 100dvh) - 12px);
   }
 }
+/* Keep the fishing title, active bonus and Help visible at the narrowest width. */
+@media (max-width: 310px) {
+  .page-title { gap: 4px; }
+  .page-title h1 { font-size: 26px; gap: 5px; }
+  .title-waves { font-size: 18px; }
+  .title-actions { gap: 3px; }
+  .buff-link { padding: 2px 4px; }
+}

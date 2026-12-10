@@ -88,7 +88,7 @@ function updateHits() {
 }
 function animate(t) {
   if (phase !== "reeling") return;
-  if (!$("clubDialog").open && !document.hidden) {
+  if (document.body.dataset.page === "game" && !$("clubDialog").open && !document.hidden) {
     const dt = Math.min((t-lastTick)/1000, 0.05);
     travel = (travel + dt * hooked.barSpeed / 560) % 2;
     pos = travel <= 1 ? travel : 2-travel;
@@ -112,7 +112,7 @@ async function cast(retry = false) {
   const cost = retry ? RETRY_COST : CAST_COST;
   if (!await pay(cost)) {
     setPhase(previous);
-    $("phaseHint").innerHTML = `ต้องใช้ ${num(cost)} G · <a href="./storage.html">ขายปลาในคลัง</a> หรือรอรับโบนัสในชั่วโมงคู่`;
+    $("phaseHint").innerHTML = `ต้องใช้ ${num(cost)} G · <a href="#storage">ขายปลาในคลัง</a> หรือรอรับโบนัสในชั่วโมงคู่`;
     toast(`เงินยังไม่พอสำหรับรอบนี้ ต้องใช้ ${num(cost)} G`);
     return;
   }
@@ -222,7 +222,7 @@ $("teasers").onclick = e => {
   if (btn) showFish({ ...fishAt(locationId).find(f => f.name === btn.dataset.species), location:locationId });
 };
 document.addEventListener("keydown", e => {
-  if (e.code !== "Space" || e.altKey || e.ctrlKey || e.metaKey || $("clubDialog").open) return;
+  if (document.body.dataset.page !== "game" || e.code !== "Space" || e.altKey || e.ctrlKey || e.metaKey || $("clubDialog").open) return;
   if (e.target.closest("a,input,select,textarea,[contenteditable],button") && e.target !== button) return;
   e.preventDefault();
   if (!e.repeat) act();

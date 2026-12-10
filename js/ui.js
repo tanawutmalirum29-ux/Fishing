@@ -11,11 +11,19 @@ const narrowBar = matchMedia("(max-width: 960px)");
 const compactMoney = new Intl.NumberFormat("th-TH", { notation: "compact", maximumFractionDigits: 1 });
 let backAction, toastTimer, panelPages;
 const nav = [
-  ["game","index.html","water","ท่าตกปลา"],
-  ["storage","storage.html","backpack2","คลังปลา"],
-  ["museum","museum.html","journal-bookmark","พิพิธภัณฑ์"],
-  ["tournament","tournament.html","trophy","แข่งขัน"]
+  ["game","#game","water","ท่าตกปลา"],
+  ["storage","#storage","backpack2","คลังปลา"],
+  ["museum","#museum","journal-bookmark","พิพิธภัณฑ์"],
+  ["tournament","#tournament","trophy","แข่งขัน"]
 ];
+export function setActivePage(page) {
+  for (const link of document.querySelectorAll("#clubHeader nav a")) {
+    if (link.getAttribute("href") === "#" + page) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  const titles = { game:"ท่าตกปลา", storage:"คลังปลา", museum:"พิพิธภัณฑ์ปลา", tournament:"ทัวร์นาเมนต์" };
+  document.title = (titles[page] || titles.game) + " · Cast Club";
+}
 function setMotion() {
   const stored = localStorage.getItem("graphicsMode");
   document.documentElement.dataset.motion = stored || "system";
@@ -24,11 +32,12 @@ export function reducedMotion() {
   return document.documentElement.dataset.motion === "low" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 export function initUI() {
+  if (document.getElementById("clubDialog")) return;
   setMotion();
   const page = document.body.dataset.page;
   $("clubHeader").innerHTML = `<div class="bar-inner">
-    <a href="./index.html" class="brand" aria-label="Cast Club ท่าตกปลา"><span class="brand-icon"><img src="./assets/ui/bobber.png" alt=""></span><span>CAST CLUB</span></a>
-    <nav aria-label="เมนูหลัก">${nav.map(([id, href, glyph, name]) => `<a href="./${href}" aria-label="${id === "tournament" ? "ทัวร์นาเมนต์" : name}"${id === "tournament" ? ' id="tourButton"' : ""}${page === id ? ' aria-current="page"' : ""}>${icon(glyph)}<span>${name}</span></a>`).join("")}</nav>
+    <a href="#game" class="brand" aria-label="Cast Club ท่าตกปลา"><span class="brand-icon"><img src="./assets/ui/bobber.png" alt=""></span><span>CAST CLUB</span></a>
+    <nav aria-label="เมนูหลัก">${nav.map(([id, href, glyph, name]) => `<a href="${href}" aria-label="${id === "tournament" ? "ทัวร์นาเมนต์" : name}"${id === "tournament" ? ' id="tourButton"' : ""}${page === id ? ' aria-current="page"' : ""}>${icon(glyph)}<span>${name}</span></a>`).join("")}</nav>
     <div class="account-tools"><span class="wallet">${coin}<span id="walletAmount">0</span><small>G</small></span>
       <button id="audioButton" class="icon-btn round-tool"></button>
       <button id="profileButton" class="avatar" aria-label="โปรไฟล์และการตั้งค่า"><img src="./assets/ui/angler.png" alt=""></button>

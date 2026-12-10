@@ -83,7 +83,8 @@ class ScreenLayouts(unittest.TestCase):
           if (root.scrollWidth > innerWidth + 1 || root.scrollHeight > innerHeight + 1)
             issues.push('document '+root.scrollWidth+'x'+root.scrollHeight);
           for (const sel of selectors) {
-            const elements = [...document.querySelectorAll(sel)];
+            // Inactive SPA screens are retained but hidden to preserve live game state.
+            const elements = [...document.querySelectorAll(sel)].filter(el => !el.closest("main[hidden]"));
             if (!elements.length) issues.push('missing '+sel);
             for (const el of elements) {
               const r = el.getBoundingClientRect();

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = join(root, 'dist');
 const pages = ['index.html', 'storage.html', 'museum.html', 'tournament.html'];
-const files = [...pages, 'game.js', 'auth.js', 'storage.js', 'museum.js', 'tournament.js', '_headers', '_redirects'];
+const files = [...pages, 'game.js', 'auth.js', 'tournament.js', '_headers', '_redirects'];
 const directories = ['assets', 'css', 'js'];
 
 await rm(output, { recursive: true, force: true });
@@ -41,4 +41,4 @@ for (const line of redirects.trim().split(/\r?\n/)) {
   if (!pages.includes(target.slice(1))) throw new Error(`Unknown redirect destination: ${target}`);
 }
 
-console.log(`Cloudflare Pages site is ready in dist/ (${pages.length} HTML pages).`);
+console.log(`Cast Club single-page app is ready in dist/ (${pages.length} HTML pages).`);

@@ -1,24 +1,13 @@
 <!doctype html>
 <html lang="th">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f7f6ee"><title>พิพิธภัณฑ์ · Cast Club</title>
-  <link rel="icon" href="./assets/ui/bobber.png"><link rel="stylesheet" href="./css/club.css">
-  <script type="module" src="./museum.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="0;url=./index.html#museum">
+  <title>พิพิธภัณฑ์ปลา · Cast Club</title>
+  <script type="module">
+    location.replace(new URL("./index.html#museum", location.href));
+  </script>
 </head>
-<body data-page="museum">
-  <header id="clubHeader" class="site-bar"></header>
-  <main class="wrap collection-screen">
-    <header class="collection-mast moss">
-      <span class="summary-icon"><i class="icon i-journal-bookmark" aria-hidden="true"></i></span>
-      <div><h1>พิพิธภัณฑ์ปลา</h1><p id="collectionCount"></p></div><strong id="collectionValue"></strong>
-    </header>
-    <div class="collection-tools">
-      <label class="search-field"><i class="icon i-search" aria-hidden="true"></i><input id="search" type="search" aria-label="ค้นหาชื่อปลา" placeholder="ค้นหาชื่อปลา"></label>
-      <label class="picker"><select id="rarityFilter" aria-label="กรองตามความหายาก"></select></label>
-      <label class="picker"><i class="icon i-sliders" aria-hidden="true"></i><select id="sort" aria-label="เรียงตาม"><option value="rarity">ความหายาก</option><option value="weight">น้ำหนัก</option><option value="name">ชื่อปลา</option></select></label>
-    </div>
-    <section id="collectionGrid" class="paged-grid collection-grid" aria-label="พิพิธภัณฑ์ปลา"></section>
-    <nav id="collectionPager" class="pager" aria-label="เปลี่ยนหน้ารายการปลา"></nav>
-  </main>
-</body></html>
+<body><p><a href="./index.html#museum">เปิดพิพิธภัณฑ์ปลาใน Cast Club</a></p></body>
+</html>

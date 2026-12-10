@@ -162,3 +162,5 @@ document.addEventListener("visibilitychange", () => {
   updateWater();
 });
 window.addEventListener("pagehide", () => { stopWater(); ctx?.suspend().catch(() => {}); });
+// Switching screens no longer reloads modules, so sync the active habitat loop.
+document.addEventListener("club-route", updateWater);
