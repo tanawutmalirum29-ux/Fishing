@@ -55,6 +55,8 @@ class FishingFlows(unittest.TestCase):
         # Fixtures run once per origin so navigating or opening a second tab exercises real saves.
         self.context.add_init_script(
             """(() => {
+              // An empty new tab starts at about:blank, which has no storage access.
+              if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
               if (localStorage.getItem('test.seed')) return;
               for (const [key, value] of Object.entries(%s)) {
                 localStorage.setItem(key, JSON.stringify(value));
