@@ -87,7 +87,7 @@ normal page routes, and the absence of attachment responses. A live
 Cloudflare deployment still needs to be checked after merging.
 
 The catalog currently has **873 distinct fish across 13 locations**.
-There are now **77 unique WebP portraits**, including 21 of 26 Cosmic fish. The other **796 fish**
+There are now **82 unique WebP portraits**, including all 26 of 26 Cosmic fish. The other **791 fish**
 must display without a picture until their own illustrated assets are made.
 The old name/rarity-based fallback art was removed by PR #1; do not
 reintroduce it to disguise missing artwork. See
