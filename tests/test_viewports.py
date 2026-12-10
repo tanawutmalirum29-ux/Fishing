@@ -169,6 +169,50 @@ class ScreenLayouts(unittest.TestCase):
                 self.page.evaluate("window.scrollTo(0, 10000)")
                 self.assertEqual(self.page.evaluate("window.scrollY"), 0)
 
+    def test_location_picker_uses_only_separate_image_and_name(self):
+        # Names belong on an opaque strip BELOW the artwork: no habitat,
+        # fish count or text drawn over the destination image.
+        for width, height in [(1474, 850), (820, 680), (390, 720), (320, 568)]:
+            with self.subTest(viewport=(width, height)):
+                self.resize(width, height)
+                self.page.goto(self.url + "index.html")
+                expect(self.page.locator("#locationButton")).to_be_enabled()
+                self.page.locator("#locationButton").click()
+                expect(self.page.locator("#clubDialog")).to_be_visible()
+                discovered = []
+                while True:
+                    cards = self.page.locator("#bookGrid .water-choice")
+                    expect(cards.first).to_be_visible()
+                    issues = cards.evaluate_all("""cards => cards.flatMap(card => {
+                      const name = card.querySelector('.water-name');
+                      const thumb = card.querySelector('.water-thumb');
+                      const image = thumb?.querySelector('img');
+                      if (!name || !thumb || !image) return ['missing image/name'];
+                      const im = thumb.getBoundingClientRect();
+                      const nr = name.getBoundingClientRect();
+                      const cr = card.getBoundingClientRect();
+                      const problems = [];
+                      if (nr.top < im.bottom - 1) problems.push('name overlays image ' + card.dataset.water);
+                      if (nr.bottom > cr.bottom + 1) problems.push('label clipped ' + card.dataset.water);
+                      if (card.querySelector('small') || card.querySelector('strong'))
+                        problems.push('unexpected explanatory text ' + card.dataset.water);
+                      if (card.textContent.trim() !== name.textContent.trim())
+                        problems.push('extra text ' + card.dataset.water);
+                      if (name.textContent.trim().length === 0) problems.push('empty name');
+                      if (getComputedStyle(name).backgroundColor === 'rgba(0, 0, 0, 0)')
+                        problems.push('name background transparent');
+                      return problems;
+                    })""")
+                    self.assertEqual(issues, [])
+                    discovered.extend(cards.evaluate_all("cards => cards.map(c => c.dataset.water)"))
+                    button = self.page.locator("#bookPager [data-next]")
+                    if button.is_disabled():
+                        break
+                    button.click()
+                self.assertEqual(len(discovered), 13)
+                self.assertEqual(len(set(discovered)), 13)
+                self.page.locator("#dialogClose").click()
+
     def test_pages_cover_every_item_and_survive_resize(self):
         self.resize(320,568)
         self.page.goto(self.url + "storage.html")

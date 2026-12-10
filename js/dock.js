@@ -16,8 +16,9 @@ export function showHelp() {
 }
 export function chooseLocation(current, choose) {
   const {body, pages} = pagedPanel("เลือกจุดตกปลา", "", "water-grid", rows => rows.map(w =>
-    `<button class="water-choice${w.id === current ? " chosen" : ""}" data-water="${w.id}" aria-pressed="${w.id === current}">
-      <img loading="lazy" src="${sceneUrl(w.id)}" alt=""><span><strong>${esc(w.name)}</strong><small>${esc(w.habitat)} · ${num(fishAt(w.id).length)} ชนิด</small></span>
+    `<button class="water-choice${w.id === current ? " chosen" : ""}" data-water="${w.id}" aria-label="${esc(w.name)}" aria-pressed="${w.id === current}">
+      <span class="water-thumb"><img loading="lazy" src="${sceneUrl(w.id)}" alt=""></span>
+      <span class="water-name">${esc(w.name)}</span>
       ${w.id === current ? icon("check-circle") : ""}</button>`).join(""), locationList.findIndex(w => w.id === current));
   pages.update(locationList);
   body.onclick = e => {
