@@ -274,7 +274,7 @@ function renderOutfit() {
   $("dockLure").textContent = lure.name;
   setArt($("dockRodArt"), gearImage("rod", rod.id));
   setArt($("dockLureArt"), gearImage("lure", lure.id));
-  $("dockRod").parentElement.title = "คันเบ็ด" + rod.name;
+  $("dockRod").parentElement.title = "คันเบ็ด" + rod.name + " · ดูโอกาสตกปลา";
   $("dockLure").parentElement.title = "เหยื่อล่อ · " + lure.name;
   const stock = num(game.tackle.bait);
   $("dockBait").textContent = stock;
@@ -329,6 +329,7 @@ function renderBuff() {
     $("buffName").textContent = state.active ? state.water.name : "รอบถัดไป";
     el.title = state.active ? `บัพระดับ ${state.level} · ${state.water.name}${here ? " · กำลังได้รับบัพ" : ""}` : `รอบถัดไป · ${state.water.name}`;
     el.setAttribute("aria-label", el.title);
+    document.dispatchEvent(new Event("club-buff-change"));
   }
   if ($("buffTime").textContent !== time) $("buffTime").textContent = time;
   const disabled = !idle() || changingScene;
