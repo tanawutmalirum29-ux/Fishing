@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { fishPortrait } from "../js/portraits.js";
 
 // Exercise actual local Wrangler asset routing, not the Python web server.
 // This catches a root request becoming a file download on Safari.
@@ -68,14 +69,22 @@ for (const [name, mime] of [
     name + " must be an icon, not HTML");
   assert.doesNotMatch(r.headers.get("content-disposition") || "", /attachment/i);
 }
-const fishCache = await fetch(base + "/assets/fish/lionfish.webp");
+const portrait = fishPortrait({ name: "ปลาสิงโตทะเล", location: "sea" });
+assert.match(portrait, /^sea-96-[0-9a-f]{12}$/);
+const fishPath = "/assets/fish/" + portrait + ".webp";
+const fishCache = await fetch(base + fishPath);
 assert.match(fishCache.headers.get("cache-control") || "", /max-age=3600/,
   "Unchanged artwork should be cached on return visits");
-const fish = await fetch(base + "/assets/fish/lionfish.webp");
+const fish = await fetch(base + fishPath);
 assert.equal(fish.status, 200);
 assert.match(fish.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
 assert.doesNotMatch(fish.headers.get("content-disposition") || "", /attachment/i);
 assert.ok((await fish.arrayBuffer()).byteLength > 100);
+// Superseded artwork must not survive as a reachable static asset.
+for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp"]) {
+  const old = await fetch(base + oldPath);
+  assert.equal(old.status, 404, oldPath + " must be retired");
+}
 const unknown = await fetch(base + "/there-is-no-such-page-or-file");
 assert.equal(unknown.status, 404, "Unknown paths must not download or become the home page");
 console.log("Worker HTML / reload / MIME / missing path checks passed.");
