@@ -179,6 +179,10 @@ class ScreenLayouts(unittest.TestCase):
                 expect(self.page.locator("#locationButton")).to_be_enabled()
                 self.page.locator("#locationButton").click()
                 expect(self.page.locator("#clubDialog")).to_be_visible()
+                # The picker intentionally opens on the saved location's page.
+                # This fixture starts at mooncrater, so scan from page one.
+                while not self.page.locator("#bookPager [data-prev]").is_disabled():
+                    self.page.locator("#bookPager [data-prev]").click()
                 discovered = []
                 while True:
                     cards = self.page.locator("#bookGrid .water-choice")
