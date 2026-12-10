@@ -600,6 +600,7 @@ class ScreenLayouts(unittest.TestCase):
           const deepseaPaths = known.filter(f => f.location === 'deepsea').map(f => fishPortrait(f));
           const skyrealmPaths = known.filter(f => f.location === 'skyrealm').map(f => fishPortrait(f));
           const lavaPaths = known.filter(f => f.location === 'lava').map(f => fishPortrait(f));
+          const candylandPaths = known.filter(f => f.location === 'candyland').map(f => fishPortrait(f));
           return { count:illustrated.length, distinct:new Set(paths).size,
             riverCount:riverPaths.length, riverVersioned:riverPaths.every(p => /^river-\d+-[0-9a-f]{12}$/.test(p)),
             seaCount:seaPaths.length, seaVersioned:seaPaths.every(p => /^sea-\d+-[0-9a-f]{12}$/.test(p)),
@@ -613,6 +614,9 @@ class ScreenLayouts(unittest.TestCase):
             lavaLegacy:fishPortrait({name:'ปลาหินลาวา'}), lavaExact:fishPortrait({name:'ปลาหินลาวา',location:'lava'}),
             lavaWrong:fishArt({name:'ปลาหินลาวา',location:'sea'}),
             unillustrated: unillustrated && {name:unillustrated.name, rarity:unillustrated.rarity, location:unillustrated.location, weight:unillustrated.minWeight},
+            candylandCount:candylandPaths.length, candylandVersioned:candylandPaths.every(p => /^candyland-\d+-[0-9a-f]{12}$/.test(p)),
+            candylandLegacy:fishPortrait({name:'ปลาเยลลี่'}), candylandExact:fishPortrait({name:'ปลาเยลลี่',location:'candyland'}),
+            candylandWrong:fishArt({name:'ปลาเยลลี่',location:'sea'}),
             unknown:fishArt(closeName), wrongWater:fishArt({name:'ปลานิล',location:'lava'}),
             old:fishPortrait({name:'ปลานิล'}), exact:fishPortrait({name:'ปลานิล',location:'river'}) };
         }""")
@@ -634,6 +638,11 @@ class ScreenLayouts(unittest.TestCase):
         self.assertTrue(result["skyrealmVersioned"])
         self.assertEqual(result["lavaCount"], 45)
         self.assertTrue(result["lavaVersioned"])
+        self.assertEqual(result["candylandCount"], 45)
+        self.assertTrue(result["candylandVersioned"])
+        self.assertRegex(result["candylandExact"], r"^candyland-227-[0-9a-f]{12}$")
+        self.assertEqual(result["candylandLegacy"], result["candylandExact"])
+        self.assertEqual(result["candylandWrong"], "")
         self.assertRegex(result["lavaExact"], r"^lava-152-[0-9a-f]{12}$")
         self.assertEqual(result["lavaLegacy"], result["lavaExact"])
         self.assertEqual(result["lavaWrong"], "")
