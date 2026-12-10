@@ -42,9 +42,14 @@ assert.equal(stock(), 9);
 assert.equal(next(), now + BAIT_INTERVAL);
 assert.equal(save.game.money, 89000);
 const fish = (await save.beginCast("sea")).fish;
+assert.equal(stock(), 8);
+// Check weight validation while enough bait remains to pay for a retry.
+assert.equal((await save.beginCast("sea", { ...fish, weight: 2001 })).error, "range");
+assert.equal(stock(), 8);
 assert.equal((await save.beginCast("sea", fish)).fish, fish);
 assert.equal(stock(), 3);
-assert.equal((await save.beginCast("sea", { ...fish, weight: 2001 })).error, "range");
+// The smaller starter capacity also makes the insufficient-retry path reachable.
+assert.equal((await save.beginCast("sea", fish)).error, "bait");
 assert.equal(stock(), 3);
 now += BAIT_INTERVAL - 1;
 await sync();
