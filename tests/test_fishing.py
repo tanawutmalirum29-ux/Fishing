@@ -195,7 +195,7 @@ class FishingFlows(unittest.TestCase):
         self.page.locator("#tryLoadout").click()
         self.page.locator('[data-fit="rod"]').select_option("cosmic")
         self.page.locator('[data-fit="lure"]').select_option("diamond")
-        expect(self.page.locator("#fitStats")).to_contain_text("333,300")
+        expect(self.page.locator("#fitStats")).to_contain_text("166,650")
         expect(self.page.locator("#fitStats")).to_contain_text("+140%")
         expect(self.page.locator("#wearSet")).to_be_disabled()
         self.page.keyboard.press("Escape")

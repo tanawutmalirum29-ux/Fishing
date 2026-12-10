@@ -1,6 +1,7 @@
 import { fishData, catalogLimits, legacyRarityCounts } from "./fish-data.js";
 import { rods, lures } from "./equipment.js";
 import { retiredFish } from "./retired-fish.js";
+import { fishStatuses } from "./fish-rules.js";
 
 export const locationList = [
   { id: "river", name: "ลำธาร", habitat: "น้ำจืด", icon: "tree" },
@@ -48,10 +49,6 @@ export const buffRates = Object.freeze([
   Object.freeze([34, 33, 18.91, 8, 6, 0.95, 0.095]),
   Object.freeze([0, 33, 24.91, 13, 10, 2.5, 0.5])
 ]);
-const statuses = [
-  ["ธรรมดา", 5, 80], ["ทอง", 10, 6], ["มรกต", 15, 5],
-  ["เพชร", 20, 3.999], ["คริสตัล", 25, 1], ["สายรุ้ง", 50, 0.001]
-];
 export const hitsByRarity = { common: 2, rare: 3, epic: 4, legendary: 5, mythical: 6, secret: 8, cosmic: 9 };
 
 // All clients use the same UTC half-hour slots, irrespective of time zone.
@@ -134,7 +131,7 @@ export function fishingPool(location, rod, lure, buff = activeBuff()) {
     if (lure.id === "eclipse" && tier >= rarityKeys.indexOf("secret")) chance *= lure.bonus;
     if (!chance) continue;
     const naturalMass = weightMass(fish.maxWeight) - weightMass(fish.minWeight);
-    for (const [status, multiplier, rate] of statuses) {
+    for (const [status, multiplier, rate] of fishStatuses) {
       const low = Math.max(fish.minWeight, rod.min / multiplier);
       const high = Math.min(fish.maxWeight, rod.max / multiplier);
       if (high < low || (high === low && naturalMass > 0)) continue;
