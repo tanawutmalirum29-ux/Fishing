@@ -173,14 +173,13 @@ class CanvasAndAutoSale(unittest.TestCase):
         self.page.locator("#guideButton").click()
         expect(self.page.locator("#clubDialog")).to_be_visible()
         for locator in [
-            self.page.locator("#dialogClose"),
-            self.page.locator("#guideRarity + .club-select-trigger")
+            self.page.locator("#guideRarity + .club-select-trigger"),
+            self.page.locator("#dialogClose")
         ]:
             locator.click()
             outline = locator.evaluate("(el) => getComputedStyle(el).outlineColor")
             self.assertNotIn("187, 104, 56", outline)
             self.assertNotIn("189, 101, 45", outline)
-        self.page.locator("#dialogClose").click()
         expect(self.page.locator("#clubDialog")).not_to_be_visible()
         self.page.locator("#teasers [data-species]").first.click()
         expect(self.page.locator("#clubDialog")).to_be_visible()
