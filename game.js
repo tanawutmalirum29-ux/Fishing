@@ -19,6 +19,7 @@ let phase = "ready";
 let hooked = null;
 let castGear = null;
 let castAttempt = null;
+let castLifecycle = 0;
 let changingScene = false;
 let missingBait = 0;
 let hits = 0;
@@ -140,6 +141,7 @@ function bite() {
 async function cast(retry = false) {
   if (!idle() || changingScene || (retry && phase !== "escaped")) return;
   const previous = phase;
+  const lifecycle = ++castLifecycle;
   castGear = equipped(game.tackle);
   setPhase("paying");
   let attempt;
@@ -147,10 +149,12 @@ async function cast(retry = false) {
     attempt = await beginCast(locationId, retry ? hooked : null);
   } catch (error) {
     console.warn("Could not save cast", error);
+    if (lifecycle !== castLifecycle) return;
     setPhase(previous);
     toast("บันทึกการเหวี่ยงเบ็ดไม่สำเร็จ ลองอีกครั้ง");
     return;
   }
+  if (lifecycle !== castLifecycle) return;
   if (attempt.error) {
     setPhase(previous);
     if (attempt.error === "bait") {
@@ -178,14 +182,17 @@ async function cast(retry = false) {
 }
 async function reel() {
   if (phase !== "reeling") return;
+  const lifecycle = castLifecycle;
   if (pos < target - 0.008 || pos > target+width+0.008) {
     cancelAnimationFrame(frame);
     setPhase("escaping");
     try {
-      if (await escapeCast(castAttempt.id)) { setPhase("escaped"); splash(true); sound("escape"); }
+      const escaped = await escapeCast(castAttempt.id);
+      if (lifecycle !== castLifecycle) return;
+      if (escaped) { setPhase("escaped"); splash(true); sound("escape"); }
       else setPhase("ready");
     } catch (error) {
-      setPhase("ready"); toast("บันทึกผลการเย่อไม่สำเร็จ"); console.warn(error);
+      if (lifecycle === castLifecycle) { setPhase("ready"); toast("บันทึกผลการเย่อไม่สำเร็จ"); } console.warn(error);
     }
     return;
   }
@@ -201,10 +208,12 @@ async function reel() {
   try { result = await finishCast(castAttempt.id, progressCatch); }
   catch (error) {
     console.warn("Could not finish cast", error);
+    if (lifecycle !== castLifecycle) return;
     setPhase("ready");
     toast("บันทึกปลาที่จับได้ไม่สำเร็จ กรุณาตรวจสอบพื้นที่จัดเก็บ");
     return;
   }
+  if (lifecycle !== castLifecycle) return;
   if (!result) { setPhase("ready"); return; }
   landedAutoSale = result.autoSale;
   landedXP = result.xp;
@@ -371,7 +380,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("club-save", renderBook);
 window.addEventListener("pagehide", () => {
-  if (!idle()) { clearTimeout(stageTimer); cancelAnimationFrame(frame); setPhase("ready"); }
+  if (!idle()) { castLifecycle++; clearTimeout(stageTimer); cancelAnimationFrame(frame); setPhase("ready"); }
 });
 function refillIfDue() {
   const at = game.tackle.nextBaitAt;
