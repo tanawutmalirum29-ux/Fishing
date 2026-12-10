@@ -574,3 +574,5 @@ dialog.paged-dialog {
   .title-actions { gap: 3px; }
   .buff-link { padding: 2px 4px; }
 }
+/* A retained SPA main must not occupy layout space when another tab is active. */
+main[hidden] { display: none !important; }
