@@ -280,20 +280,14 @@ class FishingFlows(unittest.TestCase):
         self.page.set_viewport_size({"width": 360, "height": 780})
         self.home()
         self.page.locator("#locationButton").click()
-        waters = []
-        while True:
-            choices = self.page.locator(".water-choice")
-            waters += choices.evaluate_all("(els) => els.map(e => e.dataset.water)")
-            self.assertTrue(choices.locator("img").evaluate_all(
-                "(els) => Promise.all(els.map(i => i.decode())).then(() => els.every(i => i.naturalWidth > 0))"
-            ))
-            next_page = self.page.locator("#bookPager [data-next]")
-            if next_page.is_disabled():
-                break
-            next_page.click()
+        choices = self.page.locator(".water-choice")
+        expect(choices).to_have_count(13)
+        waters = choices.evaluate_all("(els) => els.map(e => e.dataset.water)")
         self.assertEqual(len(set(waters)), 13)
-        while not self.page.locator('[data-water="frostlake"]').count():
-            self.page.locator("#bookPager [data-prev]").click()
+        for choice in choices.all():
+            choice.scroll_into_view_if_needed()
+            self.assertTrue(choice.locator("img").evaluate("img => img.decode().then(() => img.naturalWidth > 0)"))
+        expect(self.page.locator("#bookPager")).to_have_count(0)
         self.page.locator('[data-water="frostlake"]').click()
         expect(self.page.locator("#waterName")).to_have_text("ทะเลสาบน้ำแข็ง")
         self.page.locator("#guideButton").click()
@@ -333,17 +327,19 @@ class FishingFlows(unittest.TestCase):
         self.page.locator("#tourButton").click()
         expect(self.page.locator("#tourClock")).to_be_visible()
 
-    def test_fish_detail_x_returns_to_filtered_guide_same_page(self):
+    def test_fish_detail_x_returns_to_filtered_guide_same_scroll(self):
+        self.page.set_viewport_size({"width": 320, "height": 480})
         self.home()
         self.page.locator("#guideButton").click()
         self.page.locator("#guideRarity").select_option("common")
         self.page.locator("#guideSearch").fill("ปลา")
-        pager = self.page.locator("#bookPager [data-next]")
-        if not pager.is_disabled():
-            pager.click()
-        expected_page = self.page.locator("#bookPager [data-page]").inner_text()
-        expected_first = self.page.locator("#bookGrid [data-species]").first.get_attribute("data-species")
-        self.page.locator("#bookGrid [data-species]").first.click()
+        grid = self.page.locator("#bookGrid")
+        specimen = grid.locator("[data-species]").last
+        specimen.scroll_into_view_if_needed()
+        expected_first = specimen.get_attribute("data-species")
+        specimen.click()
+        # The click may align the card before opening, but the old rail's
+        # position must be restored on return. The last card must stay visible.
         expect(self.page.locator("#dialogTitle")).to_have_text(expected_first)
         expect(self.page.locator("#dialogBack")).to_be_hidden()
         self.page.locator("#dialogClose").click()
@@ -351,8 +347,10 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#dialogTitle")).to_contain_text("คู่มือปลา")
         expect(self.page.locator("#guideRarity")).to_have_value("common")
         expect(self.page.locator("#guideSearch")).to_have_value("ปลา")
-        expect(self.page.locator("#bookPager [data-page]")).to_have_text(expected_page)
-        expect(self.page.locator("#bookGrid [data-species]").first).to_have_attribute("data-species", expected_first)
+        expect(self.page.locator("#bookPager")).to_have_count(0)
+        expect(grid.locator("[data-species]").last).to_have_attribute("data-species", expected_first)
+        expect(grid.locator("[data-species]").last).to_be_in_viewport()
+        self.assertGreater(grid.evaluate("el => el.scrollLeft"), 0)
         # The guide's X still exits normally.
         self.page.locator("#dialogClose").click()
         expect(self.page.locator("#clubDialog")).not_to_be_visible()

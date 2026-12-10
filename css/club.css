@@ -967,3 +967,14 @@ body[data-page="storage"] .collection-tools { min-width: 0; }
 .horizontal-grid[data-dragging="true"] { cursor: grabbing; user-select: none; }
 .horizontal-grid[data-single-page="true"] { overflow: hidden; touch-action: none; }
 .horizontal-grid .collection-empty { grid-column: 1 / -1; grid-row: 1 / -1; }
+
+/* The map and guide use the same invisible horizontal rail as the main lists.
+   Keep the modal header, search, filter and live buff summary stationary. */
+dialog.horizontal-dialog { overflow: hidden; }
+.horizontal-dialog #dialogBody { grid-template-rows: minmax(0,1fr); }
+.horizontal-dialog #dialogBody:has(.book-toolbar) { grid-template-rows: auto minmax(0,1fr); }
+.horizontal-dialog .book-toolbar { min-width: 0; }
+.horizontal-dialog .book-toolbar .search-field { min-width: 0; }
+.horizontal-dialog .guide-grid .specimen { min-height: 0; min-width: 0; }
+.horizontal-dialog .guide-grid .caption { min-width: 0; }
+.horizontal-dialog .guide-grid .empty-text { grid-row: 1 / -1; align-self: center; }
