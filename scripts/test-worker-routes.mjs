@@ -98,8 +98,17 @@ for (const [name, id] of [["ปลาปีกลม", 458], ["ปลาพา�
   assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
   assert.ok((await response.arrayBuffer()).byteLength > 100, name + " must load a real asset");
 }
+// Check Lava portraits and their content-versioned URLs.
+for (const [name, id] of [["ปลาหินลาวา", 152], ["ปลาดาวไฟ", 154], ["ปลานกเพลิงบรรพกาล", 205], ["เพลิงจักรวาลอมตะ", 226]]) {
+  const slug = fishPortrait({ name, location: "lava" });
+  assert.match(slug, new RegExp("^lava-" + id + "-[0-9a-f]{12}$"));
+  const response = await fetch(base + "/assets/fish/" + slug + ".webp");
+  assert.equal(response.status, 200, name);
+  assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
+  assert.ok((await response.arrayBuffer()).byteLength > 100, name + " must load a real asset");
+}
 // Superseded artwork must not survive as a reachable static asset.
-for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp", "/assets/fish/wind-wing.webp", "/assets/fish/feather-fish.webp", "/assets/fish/cosmic-celestial-sky-deity.webp", "/assets/fish/cosmic-celestial-sky-bird.webp"]) {
+for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp", "/assets/fish/wind-wing.webp", "/assets/fish/feather-fish.webp", "/assets/fish/cosmic-celestial-sky-deity.webp", "/assets/fish/cosmic-celestial-sky-bird.webp", "/assets/fish/magma.webp", "/assets/fish/fire-star.webp", "/assets/fish/lava-needletail.webp", "/assets/fish/cosmic-eternal-fire-king.webp", "/assets/fish/cosmic-immortal-flame.webp"]) {
   const old = await fetch(base + oldPath);
   assert.equal(old.status, 404, oldPath + " must be retired");
 }
