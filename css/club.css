@@ -783,3 +783,139 @@ dialog > .club-select-menu { position: absolute; z-index: 30; }
   .club-select-trigger { font-size: 12px; }
   .setting .club-select { max-width: 58%; }
 }
+
+
+/* Permanent minigame channel: ready/casting/reeling/caught/escaped never
+   add or remove a CSS grid row, so the scene and rod canvas stay pixel-stable. */
+.play-console {
+  display: grid;
+  grid-template-rows: clamp(24px,3.8vh,34px) clamp(28px,5vh,46px) clamp(40px,7.2vh,58px);
+  min-height: 0;
+  align-content: center;
+}
+.play-console .session-line { min-width: 0; min-height: 0; }
+.play-console .session-state { min-width: 0; }
+.play-console .session-state strong {
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.play-console .meter-slot {
+  display: grid;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  align-items: center;
+  min-height: 0;
+  width: 100%;
+}
+.play-console .meter-slot > .meter,
+.play-console .meter-slot > .retry { grid-area: 1 / 1; }
+.play-console .meter-slot .meter {
+  align-self: center;
+  min-height: 0;
+  margin: 0 2px;
+  width: calc(100% - 4px);
+}
+.play-console .meter-slot .retry {
+  justify-self: start;
+  align-self: center;
+  margin: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.play-console .action-line {
+  min-height: 0;
+  height: 100%;
+}
+.play-console .hint {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.play-console .cast-btn { min-height: 0; }
+@media (max-height: 510px) {
+  .play-console { grid-template-rows: 23px 24px 36px; }
+  .play-console .meter-slot .meter { height: 17px; }
+  .play-console .meter-slot .retry { font-size: 12px; }
+}
+
+/* Touch/mouse taps never leave the orange native focus outline; only genuine
+   keyboard navigation gets a subtle green focus cue for accessibility. */
+html:not([data-input-method="keyboard"]) :is(button,a,input,select,textarea,[role="combobox"]):focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+html[data-input-method="keyboard"] :is(button,a,input,select,textarea,[role="combobox"]):focus-visible {
+  outline: 2px solid #33745b !important;
+  outline-offset: 2px !important;
+}
+
+/* Storage toolbar and the opt-in automatic-sale button. */
+body[data-page="storage"] .collection-tools { min-width: 0; }
+.auto-sell-control {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border-color: #9cbaa1;
+  background: #eaf2e4;
+  color: var(--green);
+}
+.auto-sell-control[data-enabled="true"] {
+  border-color: #367553;
+  background: #d5eada;
+}
+.auto-sell-control:hover { background: #deebd8; }
+.auto-sell-hint { margin-bottom: 14px; color: var(--muted); line-height: 1.5; }
+.auto-sell-tiers {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 7px;
+  margin-top: 8px;
+}
+.auto-sell-tier {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffef8;
+  text-align: left;
+}
+.auto-sell-tier[aria-pressed="true"] {
+  color: #fffef5;
+  background: var(--green);
+  border-color: var(--green);
+}
+.auto-sell-tier[aria-pressed="true"]::after { content: "✓"; font-weight: 700; }
+.auto-sell-tier:not([aria-pressed="true"]):hover { background: #e8f0e3; }
+.auto-sell-toggle { padding: 8px 0 13px; border-bottom: 1px solid var(--line); }
+.auto-sell-note { font-size: 13px; margin-top: 13px; color: var(--muted); }
+@media (max-width: 1100px) {
+  body[data-page="storage"] .collection-tools {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto auto;
+    align-items: stretch;
+  }
+  body[data-page="storage"] .collection-tools .search-field { grid-column: 1 / 2; }
+  body[data-page="storage"] .collection-tools .picker { grid-column: 2; }
+  body[data-page="storage"] .collection-tools .sell-batch { grid-column: 3; }
+  body[data-page="storage"] .collection-tools .auto-sell-control { grid-column: 1 / -1; justify-self: stretch; }
+}
+@media (max-width: 390px) {
+  body[data-page="storage"] .collection-tools {
+    grid-template-columns: minmax(0,1fr) auto;
+  }
+  body[data-page="storage"] .collection-tools .search-field { grid-column: 1; }
+  body[data-page="storage"] .collection-tools .picker { grid-column: 2; }
+  body[data-page="storage"] .collection-tools .sell-batch { grid-column: 1; }
+  body[data-page="storage"] .collection-tools .auto-sell-control { grid-column: 2; }
+  .auto-sell-control { font-size: 12px; padding-inline: 6px; }
+}

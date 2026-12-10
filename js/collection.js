@@ -1,6 +1,6 @@
 import { card, coin, esc, icon, num, rarityOptions } from "./art.js";
-import { game, museumFish, priceOf, saveReady, sellFish } from "./save.js";
-import { rarityKeys, speciesByName } from "./locations.js";
+import { configureAutoSell, game, museumFish, priceOf, saveReady, sellFish } from "./save.js";
+import { rarities, rarityKeys, speciesByName } from "./locations.js";
 import { closePanel, initUI, panel, showFish, toast } from "./ui.js";
 import { paginate } from "./pagination.js";
 import { sound } from "./audio.js";
@@ -30,6 +30,17 @@ export async function collection(museum, root = document) {
       shown.sort((a,b) => priceOf(b)-priceOf(a));
       $("sellBatch").disabled = shown.length === 0;
       $("sellBatch").textContent = rarity === "all" && !query.trim() ? "ขายทั้งหมด" : "ขายตามตัวกรอง";
+      const autoButton = $("autoSellButton");
+      if (autoButton) {
+        const preference = game.autoSell;
+        autoButton.dataset.enabled = String(preference.enabled);
+        autoButton.textContent = preference.enabled
+          ? `ขายอัตโนมัติ · ถึง${rarities[preference.maxRarity]}`
+          : "ขายอัตโนมัติ · ปิด";
+        autoButton.setAttribute("aria-label", preference.enabled
+          ? `ตั้งค่าขายปลาอัตโนมัติ สูงสุดระดับ${rarities[preference.maxRarity]}`
+          : "ตั้งค่าขายปลาอัตโนมัติ ปิดอยู่");
+      }
     }
     pager.update(shown, reset);
   }
@@ -65,10 +76,58 @@ export async function collection(museum, root = document) {
       toast(count ? `ขายปลา ${num(count)} ตัว ได้ ${num(earnings)} G` : "ปลาชุดนี้ขายไปแล้ว");
     };
   }
+  function configureAutomaticSale() {
+    // Copy the current preference: cancelling the dialog must never save.
+    const selected = { ...game.autoSell };
+    const body = panel("ขายปลาอัตโนมัติ", `
+      <p class="auto-sell-hint">ขายปลาที่จับได้ใหม่โดยอัตโนมัติ ตั้งแต่ระดับธรรมดาจนถึงระดับที่เลือก (รวมระดับนั้นด้วย)</p>
+      <label class="setting auto-sell-toggle">เปิดขายอัตโนมัติ
+        <input type="checkbox" id="autoSellEnabled" ${selected.enabled ? "checked" : ""} aria-label="เปิดหรือปิดขายปลาอัตโนมัติ">
+      </label>
+      <h3 class="subhead">ขายถึงระดับความหายาก</h3>
+      <div class="auto-sell-tiers" role="group" aria-label="เลือกระดับสูงสุดที่จะขายอัตโนมัติ">
+        ${rarityKeys.map(key => `<button type="button" class="auto-sell-tier" data-auto-sell-tier="${key}"
+          aria-pressed="${selected.maxRarity === key}">${rarities[key]}</button>`).join("")}
+      </div>
+      <p class="auto-sell-note">ปลาที่อยู่ในคลังเดิมจะไม่ถูกขายย้อนหลัง · สถิติการจับและพิพิธภัณฑ์ยังบันทึกตามปกติ</p>
+      <div class="dialog-actions"><button id="autoSellCancel" class="soft-btn">ยกเลิก</button>
+        <button id="autoSellSave" class="primary-btn">บันทึกการตั้งค่า</button></div>`);
+    const updateOptions = () => {
+      for (const btn of body.querySelectorAll("[data-auto-sell-tier]")) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.autoSellTier === selected.maxRarity));
+      }
+    };
+    body.querySelector("#autoSellEnabled").onchange = e => { selected.enabled = e.currentTarget.checked; };
+    body.querySelector(".auto-sell-tiers").onclick = e => {
+      const btn = e.target.closest("[data-auto-sell-tier]");
+      if (!btn) return;
+      selected.maxRarity = btn.dataset.autoSellTier;
+      updateOptions();
+    };
+    body.querySelector("#autoSellCancel").onclick = closePanel;
+    body.querySelector("#autoSellSave").onclick = async e => {
+      e.currentTarget.disabled = true;
+      try {
+        await configureAutoSell(selected);
+        closePanel();
+        sound("page");
+        toast(selected.enabled
+          ? `ขายปลาใหม่อัตโนมัติถึงระดับ${rarities[selected.maxRarity]}`
+          : "ปิดการขายปลาอัตโนมัติแล้ว");
+      } catch (error) {
+        e.currentTarget.disabled = false;
+        toast("บันทึกไม่สำเร็จ กรุณาลองใหม่");
+        console.error("auto-sell setting:", error);
+      }
+    };
+  }
   $("search").oninput = e => { query = e.target.value; render(true); };
   $("rarityFilter").onchange = e => { rarity = e.target.value; sound("page"); render(true); };
   if (museum) $("sort").onchange = e => { sort = e.target.value; render(true); };
-  else $("sellBatch").onclick = () => { if (shown.length) confirmSale(shown); };
+  else {
+    $("sellBatch").onclick = () => { if (shown.length) confirmSale(shown); };
+    $("autoSellButton").onclick = configureAutomaticSale;
+  }
   grid.onclick = e => {
     const sell = e.target.closest("[data-sell]");
     if (sell) {

@@ -1,6 +1,6 @@
 import { fishPortrait } from "./js/portraits.js";
 import { activeBuff, CAST_COST, fishAt, hitsByRarity, rarityKeys, RETRY_COST, rollFish, sceneUrl, waterById } from "./js/locations.js";
-import { changeSave, claimTimeBonus, game, pay, recordCatch, saveReady, xpForLevel } from "./js/save.js";
+import { autoSellEligible, changeSave, claimTimeBonus, game, pay, priceOf, recordCatch, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch } from "./js/progression.js";
 import { card, coin, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
@@ -20,6 +20,7 @@ let required = 0;
 let pos = 0, travel = 0, target = 0, width = 0;
 let frame = 0, lastTick = 0;
 let landedXP = 0;
+let landedAutoSale = 0;
 let stageTimer = 0;
 const idle = () => ["ready","caught","escaped"].includes(phase);
 
@@ -40,7 +41,9 @@ function setPhase(next) {
     case "waiting": title = "รอปลากินเบ็ด"; hint = "คอยดูทุ่นบนผิวน้ำ"; break;
     case "reeling": title = "ปลากินเบ็ดแล้ว!"; hint = "กดเมื่อเข็มอยู่ในแถบลายสีเขียว"; break;
     case "landing": title = "กำลังดึงปลาขึ้นฝั่ง"; hint = "เก็บปลาลงคลัง"; break;
-    case "caught": title = "จับปลาได้แล้ว"; hint = `เก็บ ${esc(hooked.name)} เข้าคลัง · +${num(landedXP)} XP`; break;
+    case "caught": title = "จับปลาได้แล้ว"; hint = landedAutoSale > 0
+      ? `ขาย ${esc(hooked.name)} อัตโนมัติ · +${num(landedAutoSale)} G · +${num(landedXP)} XP`
+      : `เก็บ ${esc(hooked.name)} เข้าคลัง · +${num(landedXP)} XP`; break;
     case "escaped": title = "ปลาหลุดไปแล้ว"; hint = `${esc(hooked.name)} หลุดจากเบ็ด ลองเหวี่ยงอีกครั้งได้เลย`; break;
     default: title = "พร้อมเหวี่ยงเบ็ด"; hint = 'กด <kbd>Space</kbd> หรือแตะปุ่มเพื่อเหวี่ยงเบ็ด';
   }
@@ -139,10 +142,12 @@ async function reel() {
   cancelAnimationFrame(frame);
   setPhase("landing");
   const completed = await changeSave(state => {
+    // Decide using the latest saved preference, including other-tab changes.
+    landedAutoSale = autoSellEligible(state.autoSell, hooked.rarity) ? priceOf(hooked) : 0;
     landedXP = recordCatch(state, hooked);
     return progressCatch(state, hooked);
   });
-  $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${icon("check-circle")} จับได้แล้ว</span>
+  $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${icon("check-circle")} ${landedAutoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"}</span>
     <strong>${esc(hooked.name)}</strong><span>${rarityLabel(hooked.rarity)} · ${num(hooked.weight)} กก.${hooked.status !== "ธรรมดา" ? " · " + esc(hooked.status) : ""}</span></div>`;
   setPhase("caught"); splash(true); sound("catch", rarityKeys.indexOf(hooked.rarity));
   if (completed) { sound("reward"); toast(`ทำภารกิจสำเร็จ ${num(completed)} รายการ รับรางวัลแล้ว`); }

@@ -130,3 +130,19 @@ scripts still revalidate so future deploys become available promptly.
 
 The tab icon is the Cast Club bobber in standard ICO/32-pixel PNG formats with
 an Apple touch icon; all are included in the Workers/Pages `dist/` build.
+
+## Stable fishing view and automatic sale
+
+The reel meter and retry button occupy the same permanent slot in the fishing
+console. The scene image and rod canvas do not resize when moving between
+ready, casting, waiting, reeling, caught and escaped phases, including iPad
+Safari and small landscape viewports. Touch taps do not retain an orange
+outline; hardware keyboard navigation keeps an accessible green focus ring.
+
+Storage includes **ขายอัตโนมัติ** (automatic sale). It is disabled by default
+for all existing and new saves. Turn it on and choose the **maximum rarity**
+to sell: any *new* catch from Common through the selected level (inclusive)
+is sold immediately at the same price as manual sale. Higher rarities remain
+in storage. The setting is saved with `gameData` and follows the account;
+changing it never liquidates existing inventory. Auto-sold catches still count
+for the fishing history, XP, recent catches, species museum and quests.

@@ -37,14 +37,16 @@
             <div class="session-state"><span class="state-dot"></span><strong id="phaseTitle">พร้อมเหวี่ยงเบ็ด</strong></div>
             <span id="hits" class="hits" aria-label="จังหวะที่สำเร็จ" hidden></span>
           </div>
-          <div id="meter" class="meter" hidden aria-label="แถบจังหวะเย่อปลา">
-            <span id="zone" class="target-zone"></span><span id="needle" class="needle"></span>
+          <div class="meter-slot" aria-label="พื้นที่มินิเกมตกปลา">
+            <div id="meter" class="meter" hidden aria-label="แถบจังหวะเย่อปลา">
+              <span id="zone" class="target-zone"></span><span id="needle" class="needle"></span>
+            </div>
+            <button id="retryButton" class="text-btn retry" hidden></button>
           </div>
           <div class="action-line">
             <p class="hint" id="phaseHint">กด <kbd>Space</kbd> หรือแตะปุ่มเพื่อเหวี่ยงเบ็ด</p>
             <button id="actionButton" class="cast-btn" disabled><i class="icon i-water" aria-hidden="true"></i> เหวี่ยงเบ็ด <span class="cast-price">300 G</span></button>
           </div>
-          <button id="retryButton" class="text-btn retry" hidden></button>
         </div>
         <span id="liveCast" class="sr-only" role="status"></span>
       </section>
@@ -82,6 +84,7 @@
       <label class="search-field"><i class="icon i-search" aria-hidden="true"></i><input id="search" type="search" aria-label="ค้นหาชื่อปลา" placeholder="ค้นหาชื่อปลา"></label>
       <label class="picker"><select id="rarityFilter" aria-label="กรองตามความหายาก"></select></label>
       <button class="soft-btn sell-batch" id="sellBatch">ขายทั้งหมด</button>
+      <button class="soft-btn auto-sell-control" id="autoSellButton" type="button" aria-haspopup="dialog">ขายอัตโนมัติ · ปิด</button>
     </div>
     <section id="collectionGrid" class="paged-grid collection-grid" aria-label="คลังปลา"></section>
     <nav id="collectionPager" class="pager" aria-label="เปลี่ยนหน้ารายการปลา"></nav>
