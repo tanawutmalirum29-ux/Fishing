@@ -41,31 +41,50 @@ export function sceneUrl(id) {
 }
 
 const baseRates = [40.9, 35.19, 15.9, 5, 2.9, 0.1, 0.01];
-const buffRates = [
-  [35.8, 34.59, 18.91, 7, 5, 0.5, 0.01],
-  [34.9, 33.19, 16.9, 8, 5.9, 1.9, 0.1],
-  [0, 33, 24.91, 13, 8, 5, 1]
-];
+// Relative weights, NOT percentages. Each successive tier has a
+// nondecreasing likelihood ratio by rarity (also for clocktower).
+export const buffRates = Object.freeze([
+  Object.freeze([35.8, 34.59, 18.91, 7, 5, 0.4, 0.04]),
+  Object.freeze([34, 33, 18.91, 8, 6, 0.95, 0.095]),
+  Object.freeze([0, 33, 24.91, 13, 10, 2.5, 0.5])
+]);
 const statuses = [
   ["ธรรมดา", 5, 80], ["ทอง", 10, 6], ["มรกต", 15, 5],
   ["เพชร", 20, 3.999], ["คริสตัล", 25, 1], ["สายรุ้ง", 50, 0.001]
 ];
 export const hitsByRarity = { common: 2, rare: 3, epic: 4, legendary: 5, mythical: 6, secret: 8, cosmic: 9 };
 
-let buffCycle = "";
-let buffTier = 0;
-export function activeBuff(now = new Date()) {
-  const minute = now.getMinutes() + now.getHours() * 60;
-  if (minute % 30 >= 15) return null;
-  const cycle = Math.floor(minute / 30);
-  const key = now.toDateString() + "/" + cycle;
-  if (key !== buffCycle) {
-    const roll = Math.random() * 100;
-    buffTier = roll < 90 ? 0 : roll < 99.9 ? 1 : 2;
-    buffCycle = key;
-  }
-  return { water: locationList[cycle % locationList.length], rates: buffRates[buffTier],
-    seconds: (15 - minute % 30) * 60 - now.getSeconds() };
+// All clients use the same UTC half-hour slots, irrespective of time zone.
+// Client time can be manipulated and future buffs predicted: not anti-cheat.
+export const BUFF_ROUND_MS = 30 * 60 * 1000;
+export const BUFF_ACTIVE_MS = BUFF_ROUND_MS / 2;
+export function buffTierForRound(round) {
+  // Avalanche the two 32-bit halves of the integer slot into a uniform ticket.
+  let hash = (round >>> 0) ^ Math.imul(Math.floor(round / 4294967296), 0x9e3779b1) ^ 0x85ebca6b;
+  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b);
+  const roll = ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+  return roll < 0.9 ? 1 : roll < 0.999 ? 2 : 3;
+}
+export function simulationBuff(location, level) {
+  return level >= 1 && level <= buffRates.length
+    ? { water: waterById(location), level, rates: buffRates[level - 1] } : null;
+}
+export function buffSchedule(now = Date.now()) {
+  const timestamp = Number(now);
+  const round = Math.floor(timestamp / BUFF_ROUND_MS);
+  const start = round * BUFF_ROUND_MS;
+  const active = timestamp < start + BUFF_ACTIVE_MS;
+  const slot = active ? round : round + 1;
+  const water = locationList[((slot % locationList.length) + locationList.length) % locationList.length];
+  const level = buffTierForRound(slot);
+  const endsAt = start + (active ? BUFF_ACTIVE_MS : BUFF_ROUND_MS);
+  return { water, level, rates: buffRates[level - 1], round: slot, active,
+    endsAt, seconds: Math.max(0, Math.ceil((endsAt - timestamp) / 1000)) };
+}
+export function activeBuff(now = Date.now()) {
+  const state = buffSchedule(now);
+  return state.active ? state : null;
 }
 
 // Rescale within each tier to preserve its original aggregate weight for every buff.
@@ -92,8 +111,20 @@ function weightAtMass(mass) {
 
 // Weight each species/status pair by the part of its natural range the rod can
 // actually land. Fixed-weight species carry their full probability if eligible.
+const poolCache = new Map();
+const MAX_CACHED_POOLS = 64;
 export function fishingPool(location, rod, lure, buff = activeBuff()) {
   const rates = buff?.water.id === location ? buff.rates : baseRates;
+  const level = rates === baseRates ? 0 : buffRates.indexOf(rates) + 1;
+  // Cache canonical equipment only; callers can still supply custom test gear/rates.
+  const key = (rates === baseRates || level > 0) && rods.includes(rod) && lures.includes(lure)
+    ? [location, rod.id, lure.id, level].join("/") : null;
+  if (key && poolCache.has(key)) {
+    const cached = poolCache.get(key);
+    poolCache.delete(key);
+    poolCache.set(key, cached);
+    return cached;
+  }
   const pairs = [];
   let total = 0;
   for (const fish of fishAt(location)) {
@@ -114,12 +145,49 @@ export function fishingPool(location, rod, lure, buff = activeBuff()) {
       pairs.push({ fish, status, multiplier, startMass, mass, cumulative: total });
     }
   }
-  return { location, pairs, total, draws: lure.id === "giant" ? lure.bonus : 1 };
+  const pool = { location, pairs, total, draws: lure.id === "giant" ? lure.bonus : 1 };
+  if (key) {
+    poolCache.set(key, pool);
+    if (poolCache.size > MAX_CACHED_POOLS) poolCache.delete(poolCache.keys().next().value);
+  }
+  return pool;
+}
+// Use precisely the same eligible species/status mass as drawFish().
+export function fishingOdds(pool) {
+  const masses = Object.fromEntries(rarityKeys.map(key => [key, 0]));
+  let previous = 0;
+  for (const pair of pool.pairs) {
+    masses[pair.fish.rarity] += pair.cumulative - previous;
+    previous = pair.cumulative;
+  }
+  return Object.fromEntries(rarityKeys.map(key => [key, pool.total ? masses[key] / pool.total : 0]));
+}
+// Largest-remainder display: nonempty pools sum to exactly 100.0000%.
+export function displayOdds(pool, digits = 4) {
+  const odds = fishingOdds(pool);
+  const units = 100 * 10 ** digits;
+  const rows = rarityKeys.map((key, index) => {
+    const raw = odds[key] * units;
+    return { key, index, possible: odds[key] > 0, value: Math.floor(raw), remainder: raw - Math.floor(raw) };
+  });
+  if (pool.total) {
+    const remaining = units - rows.reduce((sum, row) => sum + row.value, 0);
+    const ordered = [...rows].sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+    for (let n = 0; n < remaining; n++) ordered[n % ordered.length].value++;
+  }
+  return rows.map(({key, possible, value}) => ({ key, possible, percent: (value / 10 ** digits).toFixed(digits) }));
 }
 export function drawFish(pool, random = Math.random) {
-  if (!pool.pairs.length) return null;
+  if (!pool.pairs.length || !(pool.total > 0)) return null;
   const ticket = random() * pool.total;
-  const pair = pool.pairs.find(pair => ticket < pair.cumulative) || pool.pairs.at(-1);
+  // Binary search the cumulative probability mass.
+  let lo = 0, hi = pool.pairs.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (ticket < pool.pairs[mid].cumulative) hi = mid;
+    else lo = mid + 1;
+  }
+  const pair = pool.pairs[lo];
   const { fish, status, multiplier, startMass, mass } = pair;
   let quantile = random();
   if (pool.draws === 2) quantile = Math.max(quantile, random());
