@@ -58,6 +58,9 @@ jobs:
       - name: Run viewport and collection checks
         if: matrix.browser != 'chromium'
         run: python -m unittest discover -s tests -p test_viewports.py -v
+      - name: Run SPA navigation checks
+        if: matrix.browser != 'chromium'
+        run: python -m unittest discover -s tests -p test_spa.py -v
 
 
   workers-routes:

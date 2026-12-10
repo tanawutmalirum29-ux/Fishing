@@ -5,10 +5,10 @@ import { closePanel, initUI, panel, showFish, toast } from "./ui.js";
 import { paginate } from "./pagination.js";
 import { sound } from "./audio.js";
 
-export async function collection(museum) {
+export async function collection(museum, root = document) {
   initUI();
   await saveReady;
-  const $ = id => document.getElementById(id);
+  const $ = id => root.querySelector("#" + id);
   const grid = $("collectionGrid");
   let rarity = "all", query = "", sort = "rarity", shown = [];
   const pager = paginate(grid, $("collectionPager"), paint);
@@ -38,7 +38,7 @@ export async function collection(museum) {
       grid.innerHTML = `<div class="collection-empty">
         <h2>${filtered ? "ไม่พบปลาที่ตรงกัน" : museum ? "ยังไม่มีปลาในพิพิธภัณฑ์" : "คลังปลายังว่างอยู่"}</h2>
         <p>${filtered ? "ลองเปลี่ยนชื่อปลาหรือตัวกรอง" : museum ? "เมื่อจับปลาได้ สถิติของปลาชนิดนั้นจะบันทึกไว้ที่นี่" : "เหวี่ยงเบ็ดที่ท่าตกปลา แล้วกลับมาดูปลาที่จับได้ที่นี่"}</p>
-        ${filtered ? '<button id="clearFilters" class="soft-btn">ล้างตัวกรอง</button>' : `<a class="primary-btn" href="./index.html">ไปตกปลา ${icon("arrow-right")}</a>`}</div>`;
+        ${filtered ? '<button id="clearFilters" class="soft-btn">ล้างตัวกรอง</button>' : `<a class="primary-btn" href="#game">ไปตกปลา ${icon("arrow-right")}</a>`}</div>`;
       if ($("clearFilters")) $("clearFilters").onclick = () => { rarity = "all"; query = ""; $("search").value = ""; $("rarityFilter").value = "all"; render(true); };
       return;
     }
