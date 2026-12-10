@@ -15,7 +15,7 @@
 .outfit-link:hover, .dock-bait:hover { text-decoration: underline; }
 .float-anchor .bobber { max-height: 42px; object-fit: contain; }
 
-.shop-screen { grid-template-rows: auto auto minmax(0,1fr) auto; }
+.shop-screen { grid-template-rows: auto auto minmax(0,1fr); }
 .shop-mast {
   display: grid; grid-template-columns: minmax(0,1fr) minmax(210px,23%); gap: clamp(6px,1vw,15px);
   min-width: 0; height: clamp(122px,20vh,208px);
@@ -189,3 +189,21 @@ button.item-display:hover .gear-art { transform: scale(1.04); }
   #emergencyBait { position: static; flex: none; font-size: 10px; padding: 1px 3px; line-height: 1.1; }
 }
 @media (prefers-reduced-motion: reduce) { .gear-art { transition: none; } }
+
+/* Consumable bait is a fixed four-pack overview, never a second page. */
+.shop-grid[data-single-page="true"] .shop-card {
+  grid-template: minmax(0,1fr) auto auto / minmax(0,1fr);
+  gap: 0; overflow: hidden;
+}
+.shop-grid[data-single-page="true"] .item-display { grid-row: auto; }
+.shop-grid[data-single-page="true"] .item-info { min-width: 0; }
+.shop-grid[data-single-page="true"] .shop-action { white-space: nowrap; gap: 3px; }
+@media (max-width: 760px), (max-height: 510px) {
+  .shop-grid[data-single-page="true"] .shop-card { padding: 3px; }
+  .shop-grid[data-single-page="true"] .item-display { padding: 3px; }
+  .shop-grid[data-single-page="true"] .item-info { padding: 3px 2px; }
+  .shop-grid[data-single-page="true"] .item-info h2 { font-size: 12px; line-height: 1.2; }
+  .shop-grid[data-single-page="true"] .item-info p { font-size: 10px; line-height: 1.2; margin-top: 2px; }
+  .shop-grid[data-single-page="true"] .shop-action { font-size: 11px; padding: 2px; min-height: 24px; }
+  .shop-grid[data-single-page="true"] .shop-action .coin { width: 12px; height: 12px; flex: none; }
+}

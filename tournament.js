@@ -1,7 +1,7 @@
 import { esc, icon, num } from "./js/art.js";
 import { sound } from "./js/audio.js";
 import { locationList } from "./js/locations.js";
-import { paginate } from "./js/pagination.js";
+import { horizontalList } from "./js/horizontal-list.js";
 import { tournament } from "./js/progression.js";
 import { initUI, panel } from "./js/ui.js";
 
@@ -27,9 +27,9 @@ export function initTournament(root = document) {
     return [player, ...(data.leaderboard || []).filter(p => p.userId !== data.playerUserId)
       .map(p => ({name:p.username || p.name || "นักตกปลา", points:Number(p.points) || 0}))].sort((a,b) => b.points - a.points);
   }
-  const pager = paginate(grid, $("tourPager"), (items, first) => {
+  const pager = horizontalList(grid, items => {
     grid.innerHTML = tab === "challenges" ? items.map(challengeCard).join("") : items.map((p,i) =>
-      `<article class="standing${p.self ? " self" : ""}"><span class="rank">${num(first+i+1)}</span><strong>${esc(p.name)}</strong>
+      `<article class="standing${p.self ? " self" : ""}"><span class="rank">${num(i+1)}</span><strong>${esc(p.name)}</strong>
        <span>${num(p.points)} แต้ม</span></article>`).join("");
   });
   function refresh(resetPage = false) {

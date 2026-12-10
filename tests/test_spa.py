@@ -169,8 +169,7 @@ class SinglePageNavigation(unittest.TestCase):
         self.page.goto(self.url + "index.html#storage")
         expect(self.page.locator("#collectionCount")).to_contain_text("5")
         expect(self.page.locator("#collectionGrid .fish-card").first).to_be_visible()
-        total = self.page.locator("#collectionPager [data-range]")
-        expect(total).to_contain_text("จาก 5")
+        expect(self.page.locator("#collectionGrid .fish-card")).to_have_count(5)
         icon_href = self.page.locator('link[rel="icon"][type="image/png"]').get_attribute("href")
         self.assertTrue(icon_href.startswith("./favicon-32.png"))
 
@@ -183,9 +182,10 @@ class SinglePageNavigation(unittest.TestCase):
                 self.page.locator(f'#clubHeader nav a[href="#{route}"]').click()
                 expect(self.page.locator("body")).to_have_attribute("data-page", route)
                 expect(self.page.locator(f"{grid} {card_selector}").first).to_be_visible(timeout=5000)
-                pager_id = "#tourPager" if route == "tournament" else "#collectionPager"
-                expect(self.page.locator(f"{pager_id} [data-page]")).not_to_contain_text("0 /")
-                expect(self.page.locator(f"{pager_id} [data-range]")).not_to_contain_text("0–0")
+                expect(self.page.locator(grid)).to_have_class(__import__("re").compile("horizontal-grid"))
+                expect(self.page.locator("#tourPager, #collectionPager")).to_have_count(0)
+                if route != "tournament":
+                    expect(self.page.locator(f"{grid} {card_selector}")).to_have_count(5)
                 self.assertEqual(self.page.evaluate("document.querySelectorAll('#clubHeader').length"), 1)
         self.assertEqual(self.page.evaluate("performance.getEntriesByType('navigation').length"), 1)
 
