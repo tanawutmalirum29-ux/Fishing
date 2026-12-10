@@ -1,0 +1,994 @@
+@import url('theme.css');
+
+/* ============================================================
+   🎣 หน้าเกมหลัก — Layout & Components
+   ============================================================ */
+
+.page { max-width: 720px; }
+
+.hero {
+  text-align: center;
+  margin-bottom: 4px;
+}
+.hero h1 {
+  font-size: 1.6em;
+  margin: 0 0 4px;
+  letter-spacing: 0.3px;
+}
+.hero p {
+  color: var(--text-dim);
+  margin: 0;
+  font-size: 0.9em;
+}
+
+/* --- การ์ดเลือกสถานที่ / เริ่มตกปลา --- */
+.location-card { text-align: center; }
+.location-card select { width: 100%; max-width: 340px; }
+.location-card #buffStatus,
+.location-card #buffTimer {
+  margin: 8px 0 0;
+  font-size: 0.88em;
+  color: var(--text-dim);
+}
+#startFishingBtn {
+  display: block;
+  margin: 16px auto 0;
+  min-width: 200px;
+}
+
+/* --- มินิเกมจับปลา --- */
+#minigame { text-align: center; }
+#minigame h3 { justify-content: center; font-size: 1em; color: var(--text-dim); }
+
+#barContainer {
+  width: 100%;
+  max-width: 320px;
+  height: 40px;
+  background: var(--surface-tint-2);
+  border: 1px solid var(--border-soft);
+  margin: 14px auto;
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+#targetZone {
+  position: absolute;
+  height: 100%;
+  width: 50px;
+  background-color: #22c55e;
+  background-image: linear-gradient(180deg, #6ee7b0, #22c55e);
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.6) inset;
+  border-radius: var(--radius-md);
+}
+#movingBar {
+  position: absolute;
+  height: 100%;
+  width: 28px;
+  background-color: var(--danger);
+  background-image: linear-gradient(180deg, #ff9a9a, var(--danger));
+  border-radius: var(--radius-md);
+  transition: left 0.05s linear;
+  box-shadow: 0 0 10px rgba(255,107,107,0.7);
+}
+#hitCounter {
+  font-size: 1.15em;
+  font-weight: 700;
+  margin: 10px 0;
+}
+#minigame button { min-width: 160px; }
+
+/* --- กริดล่าง: คลังปลาล่าสุด + สถิติ --- */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 560px) {
+  .grid { grid-template-columns: 1fr; }
+}
+
+#inventory ul { list-style: none; padding: 0; margin: 0; }
+#inventory li {
+  font-size: 0.92em;
+  padding: 7px 4px;
+  border-bottom: 1px dashed var(--border-soft);
+}
+#inventory li:last-child { border-bottom: none; }
+
+#stats p { font-size: 0.92em; margin: 8px 0; color: var(--text-dim); }
+#stats p span, #stats p b { color: var(--text-main); }
+
+#rerollBtn { width: 100%; }
+#rerollTimer { text-align: center; margin-top: 8px; font-size: 0.82em; color: var(--accent); }
+
+/* --- แถวปุ่มลิงก์ท้ายหน้า --- */
+.nav-links {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+.nav-links a { flex: 1; text-decoration: none; }
+.nav-links button { width: 100%; }
+
+/* ============================================================
+   Floating toolbar (โปรไฟล์ / เควส / ข้อมูลปลา)
+   ============================================================ */
+#profileBox, #questBox, #fishInfoBtn {
+  position: static; /* ตำแหน่งควบคุมด้วย .fab-stack แทน */
+}
+
+/* --- โปรไฟล์ผู้เล่น --- */
+.modal-content.profile-card { max-width: 380px; margin: 8% auto; }
+.profile-row { margin: 10px 0; font-size: 0.95em; display: flex; justify-content: space-between; gap: 10px; }
+.profile-row strong { color: var(--text-dim); font-weight: 500; }
+
+.xp-container { margin-top: 16px; }
+.xp-container span { font-size: 0.85em; color: var(--text-dim); }
+.xp-bar {
+  background: var(--surface-tint-2);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  height: 12px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.xp-progress {
+  background-color: var(--accent-2);
+  background-image: linear-gradient(90deg, var(--accent-2), var(--accent));
+  height: 100%;
+  width: 0%;
+  transition: width 0.5s ease-in-out;
+}
+
+/* --- เควส --- */
+.modal-content.quest-card {
+  max-width: 380px;
+  margin: 12% auto;
+  padding: 20px;
+}
+#questList { list-style: none; padding: 0; margin: 8px 0 0; text-align: left; }
+#questList li {
+  padding: 9px 10px;
+  margin: 6px 0;
+  background: var(--surface-tint);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  font-size: 0.9em;
+}
+
+/* --- ข้อมูลปลาลอย --- */
+.fish-info-popup {
+  display: none;
+  position: fixed;
+  top: calc(var(--header-h) + 8px);
+  right: 14px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  padding: 14px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-deep);
+  min-width: 260px;
+  max-width: 320px;
+  z-index: 1300;
+  max-height: 60vh;
+  overflow-y: auto;
+  color: var(--text-main);
+}
+.fish-info-popup h3 {
+  margin-top: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 1.05em;
+  text-transform: capitalize;
+  color: var(--accent);
+}
+.rarity-block { margin-bottom: 12px; }
+.rarity-title { font-weight: 600; margin-bottom: 5px; font-size: 0.85em; color: var(--text-dim); }
+.rarity-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.rarity-list span {
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.75em;
+  background: var(--surface-tint-2);
+  border: 1px solid var(--border-soft);
+  color: var(--text-main);
+}
+.rarity-block.common .rarity-list span { border-color: rgba(160,160,160,0.5); }
+.rarity-block.rare .rarity-list span { border-color: rgba(43,143,213,0.5); }
+.rarity-block.epic .rarity-list span { border-color: rgba(160,32,240,0.5); }
+.rarity-block.legendary .rarity-list span { border-color: rgba(249,166,2,0.5); }
+.rarity-block.mythical .rarity-list span { border-color: rgba(255,68,68,0.5); }
+.rarity-block.secret .rarity-list span { border-color: rgba(255,0,255,0.5); }
+.rarity-block.cosmic .rarity-list span { border-color: rgba(0,255,255,0.5); }
+
+/* --- เสกปลา (dev popup) --- */
+#spawnPopup select { width: 100%; }
+
+/* --- Tournament --- */
+#tournamentQuests div {
+  background: var(--surface-tint);
+  border: 1px solid var(--border-soft);
+  margin: 6px 0;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-size: 0.88em;
+  transition: background 0.2s;
+}
+#tournamentQuests div:hover { background: var(--surface-tint-2); }
+
+#tournamentTimers {
+  margin: 12px 0;
+  padding: 12px;
+  background: rgba(255,179,71,0.08);
+  border: 1px solid rgba(255,179,71,0.35);
+  border-radius: var(--radius-md);
+  text-align: left;
+  font-size: 0.88em;
+}
+#tournamentTimers div { margin: 6px 0; display: flex; justify-content: space-between; font-weight: 500; }
+#tournamentTimers span { font-family: "Consolas", monospace; font-size: 0.95em; color: var(--accent); font-weight: 700; }
+
+#leaderboard {
+  text-align: left;
+  padding-left: 0;
+  list-style: none;
+  margin: 10px 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+#leaderboard li {
+  margin: 4px 0;
+  font-size: 0.88em;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-tint);
+}
+#leaderboard li.player {
+  background: rgba(255,179,71,0.18);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.popup button { margin-top: 14px; }
+
+/* ============================================================
+   🌟 Rarity & Status Glow Effects (คงเอฟเฟกต์เดิมทั้งหมดไว้)
+   ============================================================ */
+.star {
+  font-size: 20px;
+  margin-right: 2px;
+}
+
+.star.common {
+  background: linear-gradient(135deg, #ccc, #999);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow:
+    0 0 3px #bbb,
+    0 0 6px #ccc;
+  animation: glowCommon 3s ease-in-out infinite;
+}
+@keyframes glowCommon {
+  0%, 100% { text-shadow: 0 0 3px #bbb, 0 0 6px #ccc; }
+  50% { text-shadow: 0 0 5px #ccc, 0 0 10px #ddd; }
+}
+
+.star.rare {
+  background: linear-gradient(135deg, #b3e0ff, #2b8fd5);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow:
+    0 0 4px rgba(43,143,213,0.9),
+    0 0 10px rgba(43,143,213,0.6),
+    0 0 18px rgba(43,143,213,0.4);
+  animation: glowRare 2.2s ease-in-out infinite;
+}
+@keyframes glowRare {
+  0%, 100% {
+    text-shadow:
+      0 0 4px rgba(43,143,213,0.9),
+      0 0 10px rgba(43,143,213,0.6),
+      0 0 18px rgba(43,143,213,0.4);
+  }
+  50% {
+    text-shadow:
+      0 0 8px rgba(43,143,213,1),
+      0 0 18px rgba(43,143,213,0.8),
+      0 0 28px rgba(43,143,213,0.6);
+  }
+}
+
+.star.epic {
+  background: linear-gradient(135deg, #dda0ff, #a020f0, #8000c0);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow:
+    0 0 6px rgba(160, 32, 240, 0.9),
+    0 0 14px rgba(160, 32, 240, 0.7),
+    0 0 24px rgba(160, 32, 240, 0.5);
+  animation: glowEpic 2.2s ease-in-out infinite;
+  position: relative;
+}
+@keyframes glowEpic {
+  0%, 100% {
+    text-shadow:
+      0 0 6px rgba(160, 32, 240, 0.9),
+      0 0 14px rgba(160, 32, 240, 0.7),
+      0 0 24px rgba(160, 32, 240, 0.5);
+  }
+  50% {
+    text-shadow:
+      0 0 10px rgba(160, 32, 240, 1),
+      0 0 20px rgba(160, 32, 240, 0.8),
+      0 0 32px rgba(160, 32, 240, 0.6);
+  }
+}
+
+/* แถบประกายวิ่ง */
+.star.epic::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -50%;
+  width: 50%;
+  height: 140%;
+  background: linear-gradient(120deg, rgba(255,255,255,0.8) 0%, transparent 80%);
+  transform: skewX(-25deg);
+  animation: epicSparkle 3s ease-in-out infinite;
+}
+@keyframes epicSparkle {
+  0% { left: -50%; opacity: 0; }
+  20% { opacity: 1; }
+  60% { left: 120%; opacity: 0; }
+  100% { opacity: 0; }
+}
+
+.star.legendary {
+  background: linear-gradient(135deg, #fff4cc, #f9a602, #ffcc33, #f9a602);
+  background-size: 300%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow:
+    0 0 8px rgba(249, 166, 2, 0.95),
+    0 0 18px rgba(249, 166, 2, 0.8),
+    0 0 35px rgba(249, 166, 2, 0.6);
+  animation: glowLegendary 2s ease-in-out infinite, legendaryShimmer 4s linear infinite;
+  position: relative;
+}
+
+@keyframes glowLegendary {
+  0%, 100% {
+    text-shadow:
+      0 0 8px rgba(249, 166, 2, 0.95),
+      0 0 18px rgba(249, 166, 2, 0.8),
+      0 0 35px rgba(249, 166, 2, 0.6);
+  }
+  50% {
+    text-shadow:
+      0 0 15px rgba(249, 166, 2, 1),
+      0 0 30px rgba(249, 166, 2, 0.9),
+      0 0 50px rgba(249, 166, 2, 0.7);
+  }
+}
+
+@keyframes legendaryShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+/* แถบประกายวิ่ง */
+.star.legendary::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -50%;
+  width: 50%;
+  height: 140%;
+  background: linear-gradient(120deg, rgba(255,255,255,0.85) 0%, transparent 80%);
+  transform: skewX(-25deg);
+  animation: legendarySparkle 3s ease-in-out infinite;
+}
+
+@keyframes legendarySparkle {
+  0% { left: -50%; opacity: 0; }
+  20% { opacity: 1; }
+  60% { left: 120%; opacity: 0; }
+  100% { opacity: 0; }
+}
+
+/* จุดประกายสุ่ม */
+.star.legendary::before {
+  content: '';
+  position: absolute;
+  top: 30%;
+  left: 40%;
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle, #fff 0%, rgba(255,255,255,0) 70%);
+  border-radius: 50%;
+  animation: legendaryTwinkle 1.8s infinite ease-in-out;
+}
+
+@keyframes legendaryTwinkle {
+  0%, 100% { transform: scale(0.5); opacity: 0.6; }
+  50% { transform: scale(1.5); opacity: 1; }
+}
+
+.star.mythical {
+  color: #ff4444;
+  text-shadow: 0 0 5px rgba(255,68,68,0.6);
+  animation: glowMythical 2s ease-in-out infinite;
+}
+@keyframes glowMythical {
+  0%,100% { text-shadow: 0 0 5px rgba(255,68,68,0.6), 0 0 10px rgba(255,68,68,0.4); }
+  50% { text-shadow: 0 0 12px rgba(255,68,68,0.8), 0 0 20px rgba(255,68,68,0.5); }
+}
+
+/* SECRET - เอฟเฟกต์ประกายหมุนรอบตัวอักษร */
+.star.secret {
+  position: relative;
+  color: #ff00ff;
+  text-shadow: 0 0 6px rgba(255,0,255,0.7);
+  animation: glowSecret 2s ease-in-out infinite;
+}
+
+.star.secret::after {
+  content: '';
+  position: absolute;
+  top: -40%;
+  left: -40%;
+  width: 180%;
+  height: 180%;
+  background: radial-gradient(circle, rgba(255,0,255,0.4) 0%, transparent 70%);
+  border-radius: 50%;
+  animation: secretAura 6s linear infinite;
+  z-index: -1;
+}
+
+@keyframes glowSecret {
+  0%,100% { text-shadow: 0 0 6px rgba(255,0,255,0.7), 0 0 12px rgba(255,0,255,0.5); }
+  50% { text-shadow: 0 0 14px rgba(255,0,255,1), 0 0 28px rgba(255,0,255,0.8); }
+}
+@keyframes secretAura {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.1); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* COSMIC - เอฟเฟกต์ประกายกาแล็กซี่ไหล */
+.star.cosmic {
+  position: relative;
+  font-weight: bold;
+  background: linear-gradient(
+    90deg,
+    #00ffff, #66ffff, #ffffff, #66ffff, #00ffff
+  );
+  background-size: 300%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: cosmicFlow 5s linear infinite;
+}
+
+.star.cosmic::before {
+  content: '';
+  position: absolute;
+  top: -30%;
+  left: -30%;
+  width: 160%;
+  height: 160%;
+  background: radial-gradient(circle, rgba(0,255,255,0.3) 0%, transparent 70%);
+  border-radius: 50%;
+  animation: cosmicPulse 4s ease-in-out infinite;
+  z-index: -1;
+} 
+
+@keyframes cosmicFlow {
+  0% { background-position: 0% 50%; text-shadow: 0 0 8px rgba(0,255,255,0.6); }
+  100% { background-position: 200% 50%; text-shadow: 0 0 16px rgba(0,255,255,0.8); }
+}
+@keyframes cosmicPulse {
+  0%,100% { transform: scale(1); opacity: 0.6; }
+  50% { transform: scale(1.2); opacity: 0.9; }
+}
+
+.status.ธรรมดา {
+  color: #999;
+  text-shadow: 0 0 2px #ccc, 0 0 4px #eee;
+  animation: fadeGray 2s ease-in-out infinite;
+}@keyframes fadeGray {
+  0%,100% { color: #888; text-shadow: 0 0 2px #ccc, 0 0 4px #eee;
+}50% {
+  color: #bbb; text-shadow: 0 0 5px #ddd, 0 0 10px #fff;
+}}
+
+.status.ทอง {
+  position: relative;
+  font-weight: bold;
+  background: linear-gradient(
+    90deg,
+    #fff7cc, #ffd700, #ffcc00, #ffd700, #fff7cc
+  );
+  background-size: 300%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmerGold 2s linear infinite;
+  text-shadow:
+    0 0 5px rgba(255, 215, 0, 0.9),
+    0 0 15px rgba(255, 215, 0, 0.8),
+    0 0 30px rgba(255, 165, 0, 0.7);
+}
+
+.status.ทอง::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -50%;
+  width: 50%;
+  height: 140%;
+  background: linear-gradient(120deg, rgba(255,255,255,0.8) 0%, transparent 80%);
+  transform: skewX(-25deg);
+  animation: goldSparkle 3s ease-in-out infinite;
+}
+
+@keyframes shimmerGold {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+@keyframes goldSparkle {
+  0% { left: -50%; opacity: 0; }
+  30% { opacity: 1; }
+  60% { left: 120%; opacity: 0; }
+  100% { opacity: 0; }
+}
+
+.status.มรกต {
+  position: relative;
+  font-weight: bold;
+  background: linear-gradient(
+    135deg,
+    #e0ffe0 0%,
+    #00ff7f 20%,
+    #32cd32 40%,
+    #00cc66 60%,
+    #00ff7f 80%,
+    #e0ffe0 100%
+  );
+  background-size: 300%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: emeraldShimmer 3s linear infinite;
+  text-shadow:
+    0 0 8px rgba(0, 255, 127, 0.9),
+    0 0 18px rgba(50, 205, 50, 0.8),
+    0 0 35px rgba(0, 255, 127, 0.6);
+}
+
+.status.มรกต::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: -60%;
+  width: 50%;
+  height: 150%;
+  background: linear-gradient(
+    120deg,
+    rgba(255,255,255,0.9) 0%,
+    rgba(255,255,255,0) 80%
+  );
+  transform: skewX(-25deg);
+  animation: emeraldSparkle 3.5s ease-in-out infinite;
+}
+
+.status.มรกต::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255,255,255,0) 70%);
+  border-radius: 50%;
+  animation: emeraldTwinkle 2s infinite ease-in-out;
+}
+
+@keyframes emeraldShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+@keyframes emeraldSparkle {
+  0% { left: -60%; opacity: 0; }
+  20% { opacity: 1; }
+  60% { left: 120%; opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes emeraldTwinkle {
+  0%, 100% { transform: scale(0.5); opacity: 0.6; }
+  50% { transform: scale(1.5); opacity: 1; }
+}
+
+.status.เพชร {
+  position: relative;
+  font-weight: bold;
+  background: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #ccf5ff 20%,
+    #99e6ff 40%,
+    #66d9ff 60%,
+    #b3ecff 80%,
+    #ffffff 100%
+  );
+  background-size: 400%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: diamondShimmer 2.5s linear infinite;
+  text-shadow:
+    0 0 6px rgba(255,255,255,0.9),
+    0 0 15px rgba(173, 216, 230, 0.9),
+    0 0 35px rgba(0, 191, 255, 0.7);
+}
+
+.status.เพชร::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  left: -50%;
+  width: 50%;
+  height: 140%;
+  background: linear-gradient(
+    120deg,
+    rgba(255,255,255,0.95) 0%,
+    rgba(255,255,255,0) 80%
+  );
+  transform: skewX(-25deg);
+  animation: diamondSparkle 3s ease-in-out infinite;
+}
+
+.status.เพชร::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255,255,255,0) 70%);
+  border-radius: 50%;
+  animation: diamondTwinkle 1.8s infinite ease-in-out;
+}
+
+@keyframes diamondShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 400% 50%; }
+}
+
+@keyframes diamondSparkle {
+  0% { left: -50%; opacity: 0; }
+  20% { opacity: 1; }
+  60% { left: 120%; opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes diamondTwinkle {
+  0%, 100% { transform: scale(0.4); opacity: 0.5; }
+  50% { transform: scale(1.6); opacity: 1; }
+}
+
+.status.คริสตัล {
+  position: relative;
+  font-weight: bold;
+  background: linear-gradient(
+    135deg,
+    #e0ffff 0%,
+    #b3ffff 20%,
+    #80ffff 40%,
+    #ccf5ff 60%,
+    #ffffff 80%,
+    #b3ffff 100%
+  );
+  background-size: 400%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: crystalShimmer 3s linear infinite;
+  text-shadow:
+    0 0 8px rgba(255,255,255,0.95),
+    0 0 20px rgba(0, 255, 255, 0.9),
+    0 0 40px rgba(0, 255, 255, 0.8),
+    0 0 80px rgba(0, 255, 255, 0.6);
+}
+
+.status.คริสตัล::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: -60%;
+  width: 50%;
+  height: 150%;
+  background: linear-gradient(
+    120deg,
+    rgba(255,255,255,0.95) 0%,
+    rgba(255,255,255,0) 80%
+  );
+  transform: skewX(-25deg);
+  animation: crystalSparkle 3.5s ease-in-out infinite;
+}
+
+.status.คริสตัล::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle, #ffffff 0%, rgba(255,255,255,0) 70%);
+  border-radius: 50%;
+  animation: crystalTwinkle 1.5s infinite ease-in-out;
+}
+
+@keyframes crystalShimmer {
+  0% { background-position: 0% 50%; filter: hue-rotate(0deg); }
+  100% { background-position: 400% 50%; filter: hue-rotate(360deg); }
+}
+
+@keyframes crystalSparkle {
+  0% { left: -60%; opacity: 0; }
+  20% { opacity: 1; }
+  60% { left: 120%; opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes crystalTwinkle {
+  0%, 100% { transform: scale(0.4); opacity: 0.6; }
+  50% { transform: scale(1.8); opacity: 1; }
+}
+
+.status.สายรุ้ง {
+  position: relative;
+  font-weight: bold;
+  font-size: 1.2em;
+  background: linear-gradient(
+    90deg,
+    #ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #4b0082, #8b00ff,
+    #ff0000, #ff7f00, #ffff00, #00ff00, #00ffff, #0000ff, #4b0082, #8b00ff
+  );
+  background-size: 800%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: rainbowFlow 5s linear infinite, rainbowPulse 2.5s ease-in-out infinite;
+  text-shadow:
+    0 0 8px white,
+    0 0 18px rgba(255,255,255,0.9),
+    0 0 35px rgba(255,255,255,0.8);
+}
+
+/* ปิดเอฟเฟกต์เกือบทั้งหมดใน Low Graphics */
+.low-graphics * {
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    background-image: none !important;
+}
+
+/* คืนค่าการทำงานของสายรุ้ง */
+.low-graphics .status.สายรุ้ง,
+.low-graphics .status.สายรุ้ง::before {
+    animation: rainbowFlow 8s linear infinite !important;
+    background: linear-gradient(
+      90deg,
+      red, orange, yellow, green, blue, indigo, violet,
+      red, orange, yellow, green, blue, indigo, violet, red
+    ) !important;
+    background-size: 800% !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    filter: blur(0) !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+}
+/* Low graphics mode overrides */
+.low-graphics *:not(.status.สายรุ้ง):not(.status.สายรุ้ง::before) {
+    animation: none !important;
+    transition: none !important;
+    filter: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    background-image: none !important;
+}
+.low-graphics .star.cosmic {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: #00ffff !important; /* สีพื้น */
+  color: #00ffff !important; /* เผื่อ browser ไม่รองรับ text-fill */
+  animation: none !important;
+}
+
+.low-graphics .star.cosmic::before {
+  display: none !important; /* ปิดวงกลมเรืองแสง */
+}
+/* สีพื้นตาม rarity */
+.rarity-block.common .rarity-list span { background: #d9d9d9; }
+.rarity-block.rare .rarity-list span { background: #b3e0ff; }
+.rarity-block.epic .rarity-list span { background: #d9b3ff; }
+.rarity-block.legendary .rarity-list span { background: #ffe680; }
+.rarity-block.mythical .rarity-list span { background: #ffb3b3; }
+.rarity-block.secret .rarity-list span { background: #ffb3ff; }
+.rarity-block.cosmic .rarity-list span { background: #b3ffff; }
+
+.medium-graphics.star.common {
+  color: #888;
+}
+
+.medium-graphics.star.rare {
+  color: #2b8fd5;
+  text-shadow: 0 0 4px rgba(43,143,213,0.5);
+}
+
+.medium-graphics.star.epic {
+  color: #a020f0;
+  text-shadow: 0 0 4px rgba(160,32,240,0.5);
+}
+
+.medium-graphics.star.legendary {
+  color: #f9a602;
+  text-shadow: 0 0 4px rgba(249,166,2,0.5);
+}
+
+.medium-graphics.star.mythical {
+  color: #ff4444;
+  text-shadow: 0 0 4px rgba(255,68,68,0.5);
+}
+
+.medium-graphics.star.secret {
+  color: #ff00ff;
+  text-shadow: 0 0 5px rgba(255,0,255,0.6);
+}
+
+.medium-graphics.star.cosmic {
+  font-weight: bold;
+  background: linear-gradient(90deg, #00ffff, #ffffff, #00ffff);
+  background-size: 200%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.medium-graphics * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+} 
+.low-graphics .status.มรกต {
+  color: #00cc66 !important; /* สีมรกตหลัก */
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  text-shadow: none !important;
+  animation: none !important;
+}
+
+.low-graphics .status.มรกต::before,
+.low-graphics .status.มรกต::after {
+  content: none !important;
+  animation: none !important;
+}
+
+.low-graphics .status.คริสตัล {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  color: cyan !important;
+}
+
+.low-graphics .status.เพชร {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  color: deepskyblue !important;
+}
+.low-graphics .star.common {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  color: #999 !important;
+}
+
+.low-graphics .star.secret {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  color: #ff00ff !important;
+}
+
+.low-graphics .status.ทอง {
+  color: #ffd700 !important; /* สีทองหลัก */
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  text-shadow: none !important;
+  animation: none !important;
+}
+
+.low-graphics .status.ทอง::before,
+.low-graphics .status.ทอง::after {
+  content: none !important;
+  animation: none !important;
+}
+.low-graphics .star.rare {
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  color: #2b8fd5 !important; /* น้ำเงิน Rare */
+}
+
+.low-graphics .star.epic {
+  color: #a020f0 !important; /* สีหลักของ Epic */
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  text-shadow: none !important;
+  animation: none !important;
+}
+
+.low-graphics .star.epic::before,
+.low-graphics .star.epic::after {
+  content: none !important;
+  animation: none !important;
+}
+.low-graphics .star.legendary {
+  color: #f9a602 !important; /* Legendary main color */
+  background: none !important;
+  -webkit-background-clip: initial !important;
+  -webkit-text-fill-color: initial !important;
+  text-shadow: none !important;
+  animation: none !important;
+}
+
+.low-graphics .star.legendary::before,
+.low-graphics .star.legendary::after {
+  content: none !important;
+  animation: none !important;
+}
+.medium-graphics .status.ทอง {
+  color: gold;
+  text-shadow: 0 0 3px orange, 0 0 6px gold;
+  animation: shimmerGold 2s linear infinite;
+}@keyframes shimmerGold {
+  0% { text-shadow: 0 0 3px orange, 0 0 6px gold;
+}50% {
+  text-shadow: 0 0 6px gold, 0 0 12px orange;
+}100% {
+  text-shadow: 0 0 3px orange, 0 0 6px gold;
+}}
+
+.medium-graphics .status.มรกต {
+  color: limegreen;
+  text-shadow: 0 0 3px greenyellow, 0 0 6px lime;
+  animation: pulseGreen 2.5s ease-in-out infinite;
+}@keyframes pulseGreen {
+  0%,100% { text-shadow: 0 0 3px greenyellow, 0 0 6px lime;
+}50% {
+  text-shadow: 0 0 6px lime, 0 0 12px greenyellow;
+}}
+
+.medium-graphics .status.เพชร {
+  color: deepskyblue;
+  text-shadow: 0 0 3px white, 0 0 6px deepskyblue;
+  animation: sparkleBlue 2s ease-in-out infinite;
+}@keyframes sparkleBlue {
+  0%,100% { text-shadow: 0 0 3px white, 0 0 6px deepskyblue;
+}50% {
+  text-shadow: 0 0 6px white, 0 0 12px deepskyblue;
+}}
+
+.medium-graphics .status.คริสตัล {
+  color: cyan;
+  text-shadow: 0 0 3px white, 0 0 8px cyan;
+  animation: glowCrystal 3s ease-in-out infinite;
+}@keyframes glowCrystal {
+  0%,100% { text-shadow: 0 0 3px white, 0 0 8px cyan;
+}50% {
+  text-shadow: 0 0 8px white, 0 0 16px cyan;
+}}
+

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>เกมตกปลา 1.5.0</title>
+  <link rel="stylesheet" href="./css/styleตกปลา.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <p id="authStatus" class="auth-status auth-status--toast" hidden></p>
+  <div id="gameShell">
+
+  <!-- ============ Header bar ============ -->
+  <header class="app-header">
+    <div class="app-header__title"><span class="emoji">🎣</span> เกมตกปลา</div>
+    <div class="app-header__right">
+      <button id="googleLoginBtn" class="btn-ghost btn-sm" type="button">เข้าสู่ระบบด้วย Google</button>
+      <span id="playerNameBadge" class="player-name-badge"></span>
+      <div class="money-pill">💰 <span id="moneyAmount">0</span> G</div>
+      <button id="logoutBtn" class="btn-ghost btn-sm" type="button" hidden>ออกจากระบบ</button>
+    </div>
+  </header>
+
+  <!-- ============ Floating toolbar ============ -->
+  <div class="fab-stack">
+    <div id="profileBox" class="fab" onclick="openProfile()">👤 โปรไฟล์</div>
+    <div id="questBox" class="fab" onclick="openQuest()">📜 เควส</div>
+    <button id="fishInfoBtn" class="fab">🐟 ข้อมูลปลา</button>
+  </div>
+  <div id="fishInfoPopup" class="fish-info-popup"></div>
+
+  <main class="page">
+
+    <div class="hero">
+      <h1>🎣 เกมตกปลา</h1>
+      <p>เลือกสถานที่ แล้วออกไปตกปลากันเลย!</p>
+    </div>
+
+    <!-- ============ เลือกสถานที่ / เริ่มตกปลา ============ -->
+    <section class="card location-card">
+      <h3>📍 สถานที่ตกปลา</h3>
+      <label for="location">เลือกสถานที่ตกปลา:</label>
+      <select id="location" onchange="changeLocation(this)">
+        <option value="river">ลำธาร</option>
+        <option value="candyland">แดนขนมหวาน</option>
+        <option value="sea">ทะเล</option>
+        <option value="deepsea">ทะเลลึก</option>
+        <option value="mooncrater">หลุมอุกกาบาตบนดวงจันทร์</option>
+        <option value="lava">ลาวา</option>
+        <option value="bonerealm">แดนกระดูก</option>
+        <option value="skyrealm">ดินแดนเหนือเมฆ</option>
+        <option value="dreamgrove">ป่าความฝัน</option>
+        <option value="toxicmarsh">บึงพิษ</option>
+        <option value="ancientsea">ทะเลโบราณ</option>
+        <option value="clocktower">หอนาฬิกาโบราณ</option>
+        <option value="frostlake">ทะเลสาบน้ำแข็ง</option>
+      </select>
+      <p id="buffStatus"></p>
+      <p id="buffTimer"></p>
+      <button id="startFishingBtn" onclick="startFishing()">เริ่มตกปลา</button>
+    </section>
+
+    <!-- ============ มินิเกมจับปลา ============ -->
+    <section id="minigame" class="card" style="display: none;">
+      <h3>🕹️ กดตอนแถบอยู่ในสีเขียว!</h3>
+      <div id="barContainer">
+        <div id="targetZone"></div>
+        <div id="movingBar"></div>
+      </div>
+      <p id="hitCounter">ความสำเร็จ: </p>
+      <button onclick="tryCatchFish()">✅ จับเลย!</button>
+    </section>
+
+    <!-- ============ คลังปลาล่าสุด + สถิติ ============ -->
+    <section class="grid">
+      <div id="inventory" class="card">
+        <h3>🎒 ปลาที่ตกได้ล่าสุด</h3>
+        <ul id="inventoryList"></ul>
+      </div>
+
+      <div id="stats" class="card">
+        <h3>📊 สถิติ</h3>
+        <p id="totalWeight">🎯 น้ำหนักรวม: 0 กก.</p>
+        <p id="heaviestFish">🏆 ตัวหนักสุด: -</p>
+        <p id="totalCasts">🎣 จำนวนปลาที่ตกได้: 0</p>
+        <hr>
+        <button id="rerollBtn" class="btn-ghost btn-block" onclick="rerollQuests()">🔄 รีสุ่มเควส</button>
+        <div id="rerollTimer"></div>
+      </div>
+    </section>
+
+    <!-- ============ ลิงก์ไปหน้าอื่น ============ -->
+    <section class="card">
+      <h3>🧭 เมนูอื่นๆ</h3>
+      <button class="btn-gold btn-block" onclick="openTournament()">🏆 Tournament</button>
+      <div class="nav-links" style="margin-top:12px;">
+        <a href="museumตกปลา.html" class="btn-ghost">🏛️ พิพิธภัณฑ์ปลา</a>
+        <a href="storageตกปลา.html" class="btn-ghost">📦 คลังปลา</a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ============================================================
+       Modals & Popups
+       ============================================================ -->
+
+  <!-- หน้าต่างลอยเควส -->
+  <div id="questModal" class="modal">
+    <div class="modal-content quest-card">
+      <span class="close" onclick="closeQuest()">&times;</span>
+      <h2>📜 เควส</h2>
+      <ul id="questList"></ul>
+    </div>
+  </div>
+
+  <!-- Popup โปรไฟล์ -->
+  <div id="profileModal" class="modal">
+    <div class="modal-content profile-card">
+      <span class="close" onclick="closeProfile()">&times;</span>
+      <h2>🎣 โปรไฟล์ผู้เล่น</h2>
+
+      <div class="profile-row"><strong>🪪 ชื่อ:</strong> <span id="profileName">Player</span></div>
+      <div class="profile-row"><strong>🆔 ไอดี:</strong> <span id="profileId">Player</span></div>
+      <div class="profile-row"><strong>💰 เงิน:</strong> <span id="profileMoney">0</span> G</div>
+      <div class="profile-row"><strong>🎯 น้ำหนักรวม:</strong> <span id="profileTotalWeight">0</span> กก.</div>
+      <div class="profile-row"><strong>🏆 ตัวหนักสุด:</strong> <span id="profileBiggestFish">-</span></div>
+      <div class="profile-row"><strong>🐟 จำนวนชนิดที่จับได้:</strong> <span id="profileFishTypes">0</span>/</div>
+
+      <div class="xp-container">
+        <span>XP: <span id="profileXP">0</span> / <span id="profileMaxXP">0</span></span>
+        <div class="xp-bar"><div id="xpProgress" class="xp-progress"></div></div>
+      </div>
+
+      <div class="profile-row"><strong>📈 เลเวล:</strong> <span id="profileLevel">1</span></div>
+    </div>
+  </div>
+
+  <!-- Tournament -->
+  <div id="tournamentPopup" class="popup hidden">
+    <h2>🏆 Tournament</h2>
+    <div id="tournamentQuests"></div>
+
+    <h3>⏳ เวลารีใหม่</h3>
+    <div id="tournamentTimers">
+      <div>📌 รีเควสใหม่ใน: <span id="questTimer">--:--:--</span></div>
+      <div>🏆 รอบแข่งขันใน: <span id="seasonTimer">--:--:--</span></div>
+    </div>
+
+    <h3>Leaderboard</h3>
+    <ol id="leaderboard"></ol>
+
+    <button onclick="closeTournament()">ปิด</button>
+  </div>
+
+  <!-- เสกปลา (เครื่องมือสำหรับดีบัก) -->
+  <div id="spawnPopup" class="popup hidden">
+    <h2>🐟 เสกปลา</h2>
+    <label>เลือกแมพ/สถานที่:</label><br>
+    <select id="spawnLocation">
+      <option value="river">ลำธาร</option>
+      <option value="candyland">แดนขนมหวาน</option>
+      <option value="sea">ทะเล</option>
+      <option value="deepsea">ทะเลลึก</option>
+      <option value="mooncrater">หลุมอุกกาบาตบนดวงจันทร์</option>
+      <option value="lava">ลาวา</option>
+      <option value="bonerealm">แดนกระดูก</option>
+      <option value="skyrealm">ดินแดนเหนือเมฆ</option>
+      <option value="dreamgrove">ป่าความฝัน</option>
+      <option value="toxicmarsh">บึงพิษ</option>
+      <option value="ancientsea">ทะเลโบราณ</option>
+      <option value="clocktower">หอนาฬิกาโบราณ</option>
+      <option value="frostlake">ทะเลสาบน้ำแข็ง</option>
+    </select><br><br>
+  </div>
+  </div>
+
+  <script>
+    function openSpawnPopup() {
+      document.getElementById("spawnPopup").classList.remove("hidden");
+    }
+    function closeSpawnPopup() {
+      document.getElementById("spawnPopup").classList.add("hidden");
+    }
+    function doSpawnFish() {
+      const loc = document.getElementById("spawnLocation").value;
+      const fish = window.spawnFishDirect ? window.spawnFishDirect(loc) : null;
+      console.log("เสกได้:", fish);
+    }
+  </script>
+
+  <script src="auth.js"></script>
+  <script src="js/fishDataตกปลา.js"></script>
+  <script src="js/locationตกปลา.js"></script>
+</body>
+</html>

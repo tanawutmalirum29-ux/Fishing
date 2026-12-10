@@ -1,0 +1,473 @@
+@import url('theme.css');
+
+/* ============================================================
+   🏛️ พิพิธภัณฑ์ปลา — Layout & Components
+   ============================================================ */
+
+.page { max-width: 780px; text-align: center; }
+
+.hero h1 { font-size: 1.5em; margin: 0 0 4px; }
+.hero p { color: var(--text-dim); margin: 0 0 16px; font-size: 0.9em; }
+
+/* --- ปุ่มกรองแรริตี้ --- */
+.filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.filter-buttons button {
+  padding: 8px 16px;
+  font-size: 0.85em;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-tint-2);
+  background-image: none;
+  border: 1px solid var(--border-strong);
+  color: var(--text-main);
+  box-shadow: none;
+}
+.filter-buttons button:hover { background-color: var(--surface-tint); }
+.filter-buttons button.active,
+.filter-buttons button:active { transform: scale(0.97); }
+
+.filter-buttons button[data-rarity="all"].active       { background-color: #1fb6c9; background-image: linear-gradient(135deg,#48d6d2,#1fb6c9); border-color: transparent; color:#04141f; }
+.filter-buttons button[data-rarity="common"].active     { background-color: #8f98a0; background-image: linear-gradient(135deg,#cfd4d8,#8f98a0); border-color: transparent; color:#0b1013; }
+.filter-buttons button[data-rarity="rare"].active       { background-color: #2b8fd5; background-image: linear-gradient(135deg,#7fd0ff,#2b8fd5); border-color: transparent; color:#04141f; }
+.filter-buttons button[data-rarity="epic"].active       { background-color: #a020f0; background-image: linear-gradient(135deg,#dda0ff,#a020f0); border-color: transparent; color:#1c0733; }
+.filter-buttons button[data-rarity="legendary"].active  { background-color: #f9a602; background-image: linear-gradient(135deg,#ffd980,#f9a602); border-color: transparent; color:#2c1a00; }
+.filter-buttons button[data-rarity="mythical"].active   { background-color: #ff4444; background-image: linear-gradient(135deg,#ff9a9a,#ff4444); border-color: transparent; color:#2c0000; }
+.filter-buttons button[data-rarity="secret"].active     { background-color: #ff00ff; background-image: linear-gradient(135deg,#ff9aff,#ff00ff); border-color: transparent; color:#2c002c; }
+.filter-buttons button[data-rarity="cosmic"].active     { background-color: #00ffff; background-image: linear-gradient(135deg,#9affff,#00ffff); border-color: transparent; color:#00292c; }
+
+/* --- ตารางปลา --- */
+#museumTable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+}
+#museumTable th, #museumTable td {
+  padding: 12px 14px;
+  text-align: center;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 0.9em;
+}
+#museumTable th {
+  background-color: var(--surface-tint-2);
+  color: var(--text-dim);
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75em;
+  letter-spacing: 0.8px;
+}
+#museumTable tbody tr:hover { background-color: var(--surface-tint); }
+#museumTable tbody tr:last-child td { border-bottom: none; }
+
+@media (max-width: 520px) {
+  #museumTable th, #museumTable td { padding: 9px 6px; font-size: 0.82em; }
+}
+
+.common {
+  position: relative;
+  background: linear-gradient(135deg, #888, #ccc, #aaa);
+  background-size: 200% 200%;
+  animation: commonBG 6s linear infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(255,255,255,0.2), inset 0 0 8px rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  text-shadow: 0 0 3px rgba(0,0,0,0.4);
+  overflow: hidden;
+}@keyframes commonBG {
+  0% { background-position: 0% 50%;
+}100% {
+  background-position: 200% 50%;
+}}
+
+/* RARE – 25% */
+.rare {
+  position: relative;
+  background: linear-gradient(135deg, #2b8fd5, #6bbef5, #2b8fd5);
+  background-size: 200% 200%;
+  animation: rareBG 8s linear infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow: 0 0 6px rgba(43,143,213,0.4);
+  text-shadow: 0 0 2px #fff;
+  overflow: hidden;
+}@keyframes rareBG {
+  0% { background-position: 0% 50%;
+}100% {
+  background-position: 200% 50%;
+}}
+
+/* EPIC – 16% */
+.epic {
+  position: relative;
+  background: linear-gradient(135deg, #a020f0, #d080ff, #a020f0);
+  background-size: 200% 200%;
+  animation: epicBG 6s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow: 0 0 8px rgba(160,32,240,0.5), 0 0 15px rgba(208,128,255,0.3);
+  text-shadow: 0 0 3px #fff, 0 0 6px #d080ff;
+  overflow: hidden;
+}@keyframes epicBG {
+  0% { background-position: 0% 50%;
+}50% {
+  background-position: 100% 50%;
+}100% {
+  background-position: 0% 50%;
+}}
+
+/* LEGENDARY – สีเดิม แต่ใช้ animation ของ mythical */
+.legendary {
+  position: relative;
+  background: linear-gradient(135deg, #ffcc33, #f9a602, #ffd45c);
+  background-size: 250% 250%;
+  animation: mythicalBG 4s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow:
+    0 0 12px rgba(255, 204, 51, 0.65),
+    0 0 22px rgba(255, 212, 92, 0.45),
+    inset 0 0 10px rgba(255,255,255,0.25);
+  text-shadow:
+    0 0 5px #fff,
+    0 0 10px rgba(255, 255, 180, 0.8);
+  overflow: hidden;
+}
+
+@keyframes mythicalBG {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* MYTHICAL – สีเดิม แต่ใช้ animation + shine ของ legendary */
+.mythical {
+  position: relative;
+  background: linear-gradient(135deg, #ff4444, #ff8888, #ffffff);
+  background-size: 250% 250%;
+  animation: legendaryBG 5s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow: 0 0 12px rgba(255,68,68,0.6), 0 0 25px rgba(255,136,136,0.4);
+  text-shadow: 0 0 4px #fff, 0 0 10px #ff8888;
+  border: 1px solid rgba(255,255,255,0.2);
+  overflow: hidden;
+}
+
+@keyframes legendaryBG {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.mythical::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(120deg, rgba(255,255,255,0.35), rgba(255,255,255,0));
+  transform: skewX(-20deg);
+  animation: legendaryShine 4s infinite;
+  pointer-events: none;
+}
+
+@keyframes legendaryShine {
+  0% { left: -40%; }
+  100% { left: 120%; }
+}
+
+/* SECRET – 0.1% */
+.secret {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    #ff00ff,
+    #ff33ff,
+    #ff66ff,
+    #ff99ff,
+    #ffe6ff,
+    #ff99ff,
+    #ff66ff,
+    #ff33ff,
+    #ff00ff
+  );
+  background-size: 500% 500%;
+  animation: secretBG 4.5s ease-in-out infinite, secretGlow 4.5s ease-in-out infinite;
+  color: #fff;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow:
+    0 0 14px rgba(255,0,255,0.7),
+    0 0 28px rgba(255,102,255,0.5),
+    inset 0 0 10px rgba(255,255,255,0.2);
+  text-shadow: 0 0 5px #fff, 0 0 12px #ff66ff;
+  border: 1px solid rgba(255,255,255,0.3);
+  overflow: hidden;
+}
+
+@keyframes secretBG {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes secretGlow {
+  0%, 100% {
+    box-shadow:
+      0 0 12px rgba(255,0,255,0.6),
+      0 0 24px rgba(255,102,255,0.4),
+      inset 0 0 8px rgba(255,255,255,0.15);
+  }
+  50% {
+    box-shadow:
+      0 0 18px rgba(255,0,255,0.8),
+      0 0 36px rgba(255,102,255,0.55),
+      inset 0 0 12px rgba(255,255,255,0.25);
+  }
+}
+/* COSMIC – 0.01% */
+.cosmic {
+  position: relative;
+  background: linear-gradient(
+  135deg,
+  #00ffff,
+  #66ffff,
+  #ffffff,
+  #ffddff,
+  #66ffff,
+  #00ffff
+  );
+  background-size: 400% 400%;
+  animation: cosmicBG 5s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 2px solid rgba(255,255,255,0.4);
+  box-shadow: 0 0 15px rgba(0,255,255,0.8),
+  0 0 30px rgba(255,255,255,0.5),
+  inset 0 0 10px rgba(255,255,255,0.2);
+  text-shadow: 0 0 4px #fff, 0 0 8px cyan, 0 0 15px white;
+  overflow: hidden;
+}@keyframes cosmicBG {
+  0% { background-position: 0% 50%;
+}50% {
+  background-position: 100% 50%;
+}100% {
+  background-position: 0% 50%;
+}}
+
+.low-graphics .common
+.low-graphics .rare,
+.low-graphics .epic,
+.low-graphics .legendary,
+.low-graphics .mythical,
+.low-graphics .secret,
+.low-graphics .cosmic {
+  animation: none !important;
+  background: #888 !important;
+  background-image: none !important;
+  background-size: auto !important;
+  background-position: 0 0 !important;
+  box-shadow: none !important;
+}.low-graphics .common {
+  background: #999999 !important;
+}.low-graphics .rare {
+  background: #2b8fd5 !important;
+}.low-graphics .epic {
+  background: #a020f0 !important;
+}.low-graphics .legendary {
+  background: #f9a602 !important;
+}.low-graphics .mythical {
+  background: #ff4444 !important;
+}.low-graphics .secret {
+  background: #ff00ff !important;
+}.low-graphics .cosmic {
+  background: #00ffff !important;
+}
+.low-graphics .common::after,
+.low-graphics .rare::after,
+.low-graphics .epic::after,
+.low-graphics .legendary::after,
+.low-graphics .mythical::after,
+.low-graphics .secret::after,
+.low-graphics .cosmic::after {
+  display: none !important;
+}.graphics-toggle-btn {
+  position: fixed;
+  top: 680px;
+  right: 10px;
+  z-index: 9999;
+  padding: 8px 10px;
+  background: #222;
+  color: #fff;
+  font-weight: bold;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  box-shadow: 0 0 5px rgba(0,0,0,0.3);
+  transition: background 0.3s, transform 0.2s;
+}/* COMMON – Medium */
+.medium-graphics .common {
+  background: linear-gradient(135deg, #999, #ccc);
+  color: white;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-weight: bold;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+  text-shadow: 0 0 2px rgba(255,255,255,0.4);
+}/* RARE – Medium */
+.medium-graphics .rare {
+  background: linear-gradient(135deg, #2b8fd5, #6bbef5);
+  background-size: 150% 150%;
+  animation: rareMedBG 10s linear infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+}@keyframes rareMedBG {
+  0% { background-position: 0% 50%;
+}100% {
+  background-position: 150% 50%;
+}}
+
+/* EPIC – Medium */
+.medium-graphics .epic {
+  background: linear-gradient(135deg, #a020f0, #c060ff);
+  background-size: 150% 150%;
+  animation: epicMedBG 9s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+}@keyframes epicMedBG {
+  0% { background-position: 0% 50%;
+}50% {
+  background-position: 100% 50%;
+}100% {
+  background-position: 0% 50%;
+}}
+
+/* LEGENDARY – Medium */
+.medium-graphics .legendary {
+  background: linear-gradient(135deg, #f9a602, #ffd45c);
+  background-size: 150% 150%;
+  animation: legendaryMedBG 8s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+}@keyframes legendaryMedBG {
+  0% { background-position: 0% 50%;
+}50% {
+  background-position: 100% 50%;
+}100% {
+  background-position: 0% 50%;
+}}
+
+/* MYTHICAL – Medium */
+.medium-graphics .mythical {
+  background: linear-gradient(135deg, #ff4444, #ff8888);
+  background-size: 160% 160%;
+  animation: mythicalMedBG 7s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+}@keyframes mythicalMedBG {
+  0% { background-position: 0% 50%;
+}50% {
+  background-position: 100% 50%;
+}100% {
+  background-position: 0% 50%;
+}}
+
+/* SECRET – Medium */
+.medium-graphics .secret {
+  background: linear-gradient(135deg, #ff00ff, #ff66ff);
+  background-size: 170% 170%;
+  animation: secretMedBG 6s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+}@keyframes secretMedBG {
+  0% { background-position: 0% 50%;
+}50% {
+  background-position: 100% 50%;
+}100% {
+  background-position: 0% 50%;
+}}
+
+/* COSMIC – Medium */
+.medium-graphics .cosmic {
+  background: linear-gradient(135deg, #00ffff, #66ffff, #ffffff);
+  background-size: 200% 200%;
+  animation: cosmicMedBG 6s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+}@keyframes cosmicMedBG {
+  0% { background-position: 0% 50%;
+}50% {
+  background-position: 100% 50%;
+}100% {
+  background-position: 0% 50%;
+}
+}
+
+.low-graphics .filter-buttons button::after {
+  display: none !important;
+}
+/* LEGENDARY – Medium Graphics */
+.medium-graphics .legendary {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    #ffcc33,
+    #f9a602,
+    #ffd45c
+  );
+  background-size: 250% 250%;
+  animation: legendaryBG 5s ease-in-out infinite;
+  color: white;
+  font-weight: bold;
+  padding: 8px 14px;
+  border-radius: 6px;
+  box-shadow:
+    0 0 12px rgba(255, 204, 51, 0.65),
+    0 0 22px rgba(255, 212, 92, 0.45),
+    inset 0 0 10px rgba(255,255,255,0.25);
+  text-shadow:
+    0 0 5px #fff,
+    0 0 10px rgba(255, 255, 180, 0.8);
+  overflow: hidden;
+}
+
+/* ปิดเหลี่ยมวิ่งผ่าน */
+.medium-graphics .legendary::after {
+  display: none !important;
+}

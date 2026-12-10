@@ -1,0 +1,531 @@
+/* ============================================================
+   🎣 เกมตกปลา — Shared Design System (Light Theme)
+   ทุกหน้าใช้ไฟล์นี้เป็นฐาน แล้วค่อยเพิ่มสไตล์เฉพาะหน้าทับ
+   ============================================================ */
+
+:root {
+  /* --- สีหลัก (โทนสว่าง ทะเล/ท้องฟ้ายามเช้า) --- */
+  --bg-top:         #eaf7fb;
+  --bg-bottom:      #dcefff;
+  --surface:        #ffffff;
+  --surface-tint:   rgba(20, 60, 90, 0.05);
+  --surface-tint-2: rgba(20, 60, 90, 0.09);
+  --border-soft:    rgba(20, 60, 90, 0.10);
+  --border-strong:  rgba(20, 60, 90, 0.18);
+
+  --text-main:      #16303f;
+  --text-dim:       #5c7688;
+  --text-faint:     #86a0b0;
+
+  --accent:         #f5a623;   /* ทอง/ส้ม — เงิน, ไฮไลต์ */
+  --accent-strong:  #e8890b;
+  --accent-2:       #29b6c9;   /* ฟ้าเขียว — ปุ่มหลัก */
+  --accent-2-strong:#1791a0;
+  --danger:         #e5484d;
+  --danger-strong:  #c8353a;
+  --success:        #22a35c;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --shadow-soft: 0 4px 14px rgba(30, 70, 100, 0.10);
+  --shadow-deep: 0 12px 32px rgba(20, 50, 75, 0.20);
+  --shadow-glow-gold: 0 0 0 1px rgba(245, 166, 35, 0.25) inset, 0 3px 10px rgba(245, 166, 35, 0.25);
+
+  --header-h: 60px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: 'Kanit', sans-serif;
+  color: var(--text-main);
+  background-color: var(--bg-top);
+  background-image:
+    radial-gradient(900px 500px at 12% -8%, rgba(41, 182, 201, 0.14), transparent 60%),
+    radial-gradient(800px 550px at 108% 8%, rgba(245, 166, 35, 0.12), transparent 55%),
+    linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+  background-attachment: fixed;
+  padding: 0 0 48px;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: var(--accent-2); color: #ffffff; }
+
+/* --- Scrollbar --- */
+* { scrollbar-width: thin; scrollbar-color: rgba(20,60,90,0.25) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(20,60,90,0.2); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(20,60,90,0.35); }
+
+/* ============================================================
+   Layout shell
+   ============================================================ */
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: calc(var(--header-h) + 20px) 16px 20px;
+}
+
+/* Top app bar shared across pages */
+.app-header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.97), rgba(255,255,255,0.90));
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-soft);
+  box-shadow: 0 2px 10px rgba(20,60,90,0.06);
+  z-index: 1200;
+}
+
+.app-header__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15em;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-main);
+}
+
+.app-header__title .emoji { font-size: 1.2em; }
+
+.app-header__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.money-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #fff2dc;
+  background-image: linear-gradient(135deg, #fff2dc, #ffe4b0);
+  border: 1px solid rgba(245,166,35,0.45);
+  color: var(--accent-strong);
+  font-weight: 700;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-glow-gold);
+  font-size: 0.95em;
+  white-space: nowrap;
+}
+
+/* ============================================================
+   Cards / Panels
+   ============================================================ */
+.card {
+  background-color: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-soft);
+  padding: 18px 18px 20px;
+  margin: 16px 0;
+}
+
+.card > h3, .card > h2 {
+  margin-top: 0;
+  font-size: 1.05em;
+  letter-spacing: 0.2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-main);
+}
+
+.section-label {
+  text-transform: uppercase;
+  font-size: 0.72em;
+  letter-spacing: 1.4px;
+  color: var(--text-faint);
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+button, .btn {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 11px 20px;
+  cursor: pointer;
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-md);
+  background-color: var(--accent-2-strong);
+  background-image: linear-gradient(135deg, var(--accent-2), var(--accent-2-strong));
+  box-shadow: 0 3px 10px rgba(23, 145, 160, 0.30);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+  touch-action: manipulation;
+}
+
+button:hover, .btn:hover { filter: brightness(1.06); }
+button:active, .btn:active { transform: scale(0.96); box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+button:disabled { opacity: 0.5; cursor: not-allowed; filter: none; transform: none; }
+
+.btn-gold {
+  color: #ffffff;
+  background-color: var(--accent-strong);
+  background-image: linear-gradient(135deg, #ffb84d, var(--accent-strong));
+  box-shadow: 0 3px 10px rgba(232, 137, 11, 0.32);
+}
+
+.btn-ghost {
+  color: var(--text-main);
+  background-color: var(--surface-tint);
+  background-image: none;
+  border: 1px solid var(--border-strong);
+  box-shadow: none;
+}
+.btn-ghost:hover { background-color: var(--surface-tint-2); }
+
+.btn-danger {
+  color: #ffffff;
+  background-color: var(--danger-strong);
+  background-image: linear-gradient(135deg, #ff8a8a, var(--danger));
+  box-shadow: 0 3px 10px rgba(200, 53, 58, 0.30);
+}
+
+.btn-block { width: 100%; display: block; }
+.btn-sm { padding: 7px 12px; font-size: 13px; border-radius: var(--radius-sm); }
+
+@media (prefers-reduced-transparency: reduce) {
+  button, .btn { background-image: none; }
+}
+
+/* ============================================================
+   Form controls
+   ============================================================ */
+label { color: var(--text-dim); font-size: 0.92em; }
+
+select, input[type="text"], input[type="number"] {
+  font-family: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  margin-top: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: #ffffff;
+  color: var(--text-main);
+}
+select:focus, input:focus { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+select option { background: #ffffff; color: var(--text-main); }
+
+/* ============================================================
+   Floating action buttons (toolbar)
+   ============================================================ */
+.fab-stack {
+  position: fixed;
+  right: 14px;
+  top: calc(var(--header-h) + 14px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 1000;
+}
+
+.fab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #ffffff;
+  border: 1px solid var(--border-strong);
+  color: var(--text-main);
+  padding: 9px 14px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-soft);
+  font-weight: 600;
+  font-size: 0.88em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
+}
+.fab:hover { transform: translateX(-2px); background-color: #f3f9fb; }
+.fab:active { transform: scale(0.95); }
+
+/* ============================================================
+   Modal / Popup shared shell
+   ============================================================ */
+.modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  background-color: rgba(15, 35, 50, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.modal-content {
+  background-color: #ffffff;
+  background-image: linear-gradient(160deg, #ffffff, #f2fbfd);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-deep);
+  padding: 20px;
+  color: var(--text-main);
+}
+
+.close {
+  float: right;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--text-faint);
+  transition: color 0.15s ease;
+}
+.close:hover { color: var(--text-main); }
+
+.popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: #ffffff;
+  background-image: linear-gradient(160deg, #ffffff, #f2fbfd);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  width: 420px;
+  max-width: 92%;
+  max-height: 85vh;
+  overflow-y: auto;
+  z-index: 1400;
+  box-shadow: var(--shadow-deep);
+  color: var(--text-main);
+  text-align: center;
+}
+
+.hidden { display: none !important; }
+
+.popup h2 {
+  margin-top: 0;
+  font-size: 1.3em;
+  color: var(--accent-strong);
+}
+
+.popup h3 {
+  font-size: 1em;
+  margin: 16px 0 8px;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border-soft);
+  padding-bottom: 6px;
+  text-align: left;
+}
+
+/* ============================================================
+   Misc reusable bits
+   ============================================================ */
+.badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78em;
+  font-weight: 600;
+  background-color: var(--surface-tint);
+  border: 1px solid var(--border-soft);
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--border-soft);
+  margin: 18px 0;
+}
+
+a { color: var(--accent-2-strong); }
+
+/* ============================================================
+   Graphics-quality toggle button
+   วางไว้มุมล่างขวาแยกจาก header/fab-stack เพื่อไม่ให้ทับปุ่มอื่น
+   ============================================================ */
+.graphics-toggle-btn {
+  position: fixed;
+  bottom: 16px;
+  right: 14px;
+  top: auto;
+  z-index: 1500;
+  padding: 8px 12px;
+  background-color: #16303f;
+  background-image: none;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: background 0.2s, transform 0.15s;
+}
+.graphics-toggle-btn:hover { background-color: #1e3d4f; transform: scale(1.05); }
+
+@media (max-width: 480px) {
+  .app-header__title { font-size: 1em; }
+}
+
+/* ============================================================
+   Account gate
+   ============================================================ */
+.auth-gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  gap: 16px;
+  padding: 28px 16px;
+  background:
+    radial-gradient(520px 260px at 50% 0%, rgba(41,182,201,0.18), transparent 70%),
+    linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+}
+.auth-card {
+  width: min(100%, 440px);
+  overflow: hidden;
+  padding: 28px;
+  border: 1px solid var(--border-soft);
+  border-radius: 24px;
+  background: rgba(255,255,255,0.94);
+  box-shadow: var(--shadow-deep);
+  text-align: center;
+}
+.auth-card[hidden] { display: none; }
+.auth-brand {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent-2-strong));
+  font-size: 32px;
+  box-shadow: 0 8px 20px rgba(23,145,160,0.25);
+}
+.auth-kicker {
+  margin: 0 0 5px;
+  color: var(--accent-strong);
+  font-size: 0.76em;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+}
+.auth-card h1 { margin: 0; font-size: 1.55em; }
+.auth-copy {
+  margin: 8px auto 20px;
+  color: var(--text-dim);
+  font-size: 0.9em;
+  line-height: 1.65;
+}
+.google-login-btn {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #dadce0;
+  border-radius: 10px;
+  background: #fff;
+  color: #202124;
+  font-family: inherit;
+  font-size: 0.95em;
+  font-weight: 600;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+}
+.google-login-btn:hover { background: #f8fafd; box-shadow: 0 2px 8px rgba(60,64,67,0.2); }
+.google-login-btn:disabled { cursor: wait; opacity: 0.7; }
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  color: var(--text-dim);
+  font-size: 0.78em;
+}
+.auth-divider::before,
+.auth-divider::after { content: ""; height: 1px; flex: 1; background: var(--border-soft); }
+.auth-status {
+  min-height: 22px;
+  margin: 12px 0 0;
+  color: var(--text-dim);
+  font-size: 0.84em;
+}
+.auth-status.is-error { color: var(--danger-strong); }
+.auth-status--toast {
+  position: fixed;
+  top: calc(var(--header-h) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1300;
+  margin: 0;
+  padding: 8px 16px;
+  min-height: 0;
+  max-width: min(90vw, 380px);
+  text-align: center;
+  color: var(--text-main);
+  background: rgba(255,255,255,0.96);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-deep);
+}
+.auth-status--toast[hidden] { display: none; }
+.auth-status--toast.is-error { color: var(--danger-strong); }
+.onboarding-card { text-align: left; }
+.onboarding-card .auth-brand,
+.onboarding-card .auth-kicker,
+.onboarding-card h1,
+.onboarding-card .auth-copy { text-align: center; }
+.onboarding-card input { width: 100%; margin: 7px 0 4px; }
+.player-name-badge {
+  max-width: 140px;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 0.88em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#signInRoot { width: 100%; }
+#signInRoot .cl-rootBox,
+#signInRoot .cl-cardBox,
+#signInRoot .cl-card {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+#signInRoot .cl-cardBox {
+  overflow: hidden;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#signInRoot .cl-card {
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+#signInRoot .cl-header { display: none !important; }
+#signInRoot .cl-footer,
+#signInRoot .cl-footerAction,
+#signInRoot .cl-socialButtons,
+#signInRoot .cl-socialButtonsBlockButton,
+#signInRoot .cl-divider { display: none !important; }
+#signInRoot .cl-main { padding: 0 !important; }
+#signInRoot .cl-formFieldInput {
+  border-color: var(--border-soft) !important;
+  border-radius: 10px !important;
+  font-family: inherit !important;
+}
+#signInRoot .cl-formButtonPrimary {
+  border-radius: 10px !important;
+  background: var(--accent-2) !important;
+  font-family: inherit !important;
+}

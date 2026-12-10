@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>คลังปลา</title>
+<link rel="stylesheet" href="./css/storageตกปลา.css" />
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- ============ Header bar ============ -->
+  <header class="app-header">
+    <div class="app-header__title"><span class="emoji">📦</span> คลังปลา</div>
+    <div class="app-header__right">
+      <div class="money-pill" id="moneyDisplay">💰 <span id="moneyAmount">0</span> G</div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="hero">
+      <h1>📦 คลังปลาของคุณ</h1>
+      <p>เลือกขายทีละตัว หรือขายยกล็อตตามความหายาก</p>
+    </div>
+
+    <div id="rarityButtons"></div>
+
+    <div class="action-row">
+      <button id="sellAllBtn" class="btn-gold">ขายทั้งหมด</button>
+      <button id="confirmSellBtn" class="btn-danger">ยืนยันการขาย</button>
+    </div>
+
+    <div id="storageGrid" class="fish-grid"></div>
+
+    <div class="back-row">
+      <a href="indexตกปลา.html" class="btn-ghost btn-block">⬅ กลับไปตกปลา</a>
+    </div>
+  </main>
+
+  <script src="auth.js"></script>
+  <script>
+    window.addEventListener("fishing-auth-ready", () => {
+      const fishScript = document.createElement("script");
+      fishScript.src = "js/fishDataตกปลา.js";
+      fishScript.onload = () => {
+        const pageScript = document.createElement("script");
+        pageScript.src = "storageตกปลา.js";
+        document.body.appendChild(pageScript);
+      };
+      document.body.appendChild(fishScript);
+    }, { once: true });
+  </script>
+</body>
+</html>
