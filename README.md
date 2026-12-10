@@ -22,7 +22,7 @@ Use the speaker to mute the game. The angler profile contains volume, habitat am
 
 ## Tackle and bait
 
-The shop has 12 permanent rods, 13 permanent lures and four packs of the same consumable bait. The fitting room previews every combination and can equip an owned pair together. A standard cast uses one bait when it starts; Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+The shop has 12 permanent rods, 13 permanent lures and four packs of the same consumable bait. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the chosen pair in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts; Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
 
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes, including time away. Players can buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 

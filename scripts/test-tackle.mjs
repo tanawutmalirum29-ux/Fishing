@@ -15,6 +15,27 @@ const legacy = { money: 100000, inventory: [{ id: "old", name: "ปลาเด�
 localStorage.setItem("gameData", JSON.stringify(legacy));
 const save = await import("../js/save.js");
 await save.saveReady;
+// Test the shared fitting quote and atomic purchase without disturbing
+// subsequent legacy/receipt fixtures.
+const originalState = JSON.parse(localStorage.getItem("gameData"));
+const selection = {rod:"fiber", lure:"silver"};
+assert.deepEqual(await save.purchaseLoadout(selection, 14999), {ok:false,cost:0});
+assert.equal(save.game.money, 100000);
+assert.deepEqual(await save.purchaseLoadout(selection, 15000), {ok:true,cost:15000});
+assert.equal(save.game.money, 85000);
+assert.equal(save.game.tackle.rod, "fiber");
+assert.equal(save.game.tackle.lure, "silver");
+assert.deepEqual(await save.purchaseLoadout(selection, 15000), {ok:true,cost:0});
+assert.equal(save.game.money, 85000);
+assert.deepEqual(await save.purchaseLoadout({rod:"carbon",lure:"silver"}, 50000), {ok:true,cost:50000});
+assert.equal(save.game.money, 35000);
+assert.deepEqual(await save.purchaseLoadout({rod:"titanium",lure:"gold"}, 280000), {ok:false,cost:0});
+assert.equal(save.game.money, 35000);
+assert.ok(!save.game.tackle.ownedLures.includes("gold"));
+assert.equal(save.game.tackle.rod, "carbon");
+assert.deepEqual(await save.purchaseLoadout({rod:"invalid",lure:"wood"}, 0), {ok:false,cost:0});
+localStorage.setItem("gameData", JSON.stringify(originalState));
+await save.changeSave(() => {});
 const sync = () => save.changeSave(() => {});
 const stock = () => save.game.tackle.bait;
 const next = () => save.game.tackle.nextBaitAt;

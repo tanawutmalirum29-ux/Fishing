@@ -60,6 +60,16 @@ export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.webp`;
 export function equipped(tackle) {
   return { rod: rods.find(item => item.id === tackle.rod), lure: lures.find(item => item.id === tackle.lure) };
 }
+// One shared price calculation for previews and the locked save transaction.
+// Equipment already owned is never charged again, even when not equipped.
+export function loadoutQuote(tackle, selection) {
+  const {rod, lure} = equipped(selection);
+  if (!rod || !lure) return null;
+  const missing = [];
+  if (!tackle.ownedRods.includes(rod.id)) missing.push({kind:"rod", item:rod});
+  if (!tackle.ownedLures.includes(lure.id)) missing.push({kind:"lure", item:lure});
+  return {rod, lure, missing, cost:missing.reduce((total, {item}) => total + item.price, 0)};
+}
 function ownedIds(items, ids) {
   return items.filter((item, index) => index === 0 || (Array.isArray(ids) && ids.includes(item.id))).map(item => item.id);
 }

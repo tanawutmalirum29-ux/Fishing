@@ -1,12 +1,12 @@
 import { coin, esc, icon, num } from "./art.js";
-import { BAIT_INTERVAL, BAIT_PER_LEVEL, castBaitCost, baitLimit, canClaimBait, catalog, equipped, gearImage, rods } from "./equipment.js";
-import { buyItem, claimEmergencyBait, equipItems, game } from "./save.js";
+import { BAIT_INTERVAL, BAIT_PER_LEVEL, castBaitCost, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote } from "./equipment.js";
+import { buyItem, claimEmergencyBait, equipItems, game, purchaseLoadout } from "./save.js";
 import { horizontalList } from "./horizontal-list.js";
 import { closePanel, panel, toast } from "./ui.js";
 import { sound } from "./audio.js";
 import { activeBuff, displayOdds, fishingPool, locationList, rarities, simulationBuff, waterById } from "./locations.js";
 
-const maxRodWeight = Math.max(...rods.map(rod => rod.max));
+import { syncStyledSelect } from "./controls.js";
 const weightRange = rod => rod.min ? `${num(rod.min)}–${num(rod.max)} กก.` : `สูงสุด ${num(rod.max)} กก.`;
 function productArt(kind, id) {
   if (kind === "bait" && id === "supply") {
@@ -44,20 +44,23 @@ let fittingCleanup;
 export function showFitting(kind, id, location = localStorage.getItem("lastLocation"), cast = null) {
   fittingCleanup?.();
   const current = { rod: cast?.rod.id || game.tackle.rod, lure: cast?.lure.id || game.tackle.lure };
-  let water = waterById(location).id, mode = "live", oddsKey = "";
+  let water = waterById(location).id, mode = "live", oddsKey = "", pending = false, quotedCost = 0;
   if (kind) current[kind] = id;
   const picker = (key, label) => `<div class="fit-picker"><div class="fit-art" data-fit-art="${key}"></div><label>${label}
     <select aria-label="ทดลอง${label}" data-fit="${key}">${catalog[key].map(item =>
       `<option value="${item.id}" ${item.id === current[key] ? "selected" : ""}>${esc(item.name)}</option>`).join("")}</select></label></div>`;
-  const body = panel("ลองจัดชุดอุปกรณ์", `<div class="fit-pair">${picker("rod", "คันเบ็ด")}${picker("lure", "เหยื่อล่อ")}</div>
-    <div id="fitStats" aria-live="polite"></div>
-     ${cast ? '<p class="fit-note">รอบที่เริ่มแล้วล็อกผลปลาไว้ · ตารางนี้ใช้สำหรับการตกครั้งถัดไป</p>' : ""}
-    <div class="fit-odds-controls">
+  const body = panel("ลองจัดชุดอุปกรณ์", `<div class="fit-layout">
+    <section class="fit-gear"><div class="fit-pair">${picker("rod", "คันเบ็ด")}${picker("lure", "เหยื่อล่อ")}</div>
+      <div id="fitStats" aria-live="polite"></div>
+      ${cast ? '<p class="fit-note">ชุดนี้ใช้กับการตกครั้งถัดไป</p>' : ""}
+    </section>
+    <section class="fit-results"><div class="fit-odds-controls">
       <label>จุดตกปลา<select id="fitWater" aria-label="ทดลองจุดตกปลา">${locationList.map(w => '<option value="' + w.id + '"' + (w.id === water ? " selected" : "") + '>' + esc(w.name) + '</option>').join("")}</select></label>
       <label>บัพ<select id="fitBuff" aria-label="ทดลองระดับบัพ"><option value="live">บัพจริง</option><option value="1">จำลอง Lv.1</option><option value="2">จำลอง Lv.2</option><option value="3">จำลอง Lv.3</option></select></label>
     </div>
-    <div id="fitOdds" aria-live="polite"></div>
-    <button type="button" class="primary-btn wide-btn" id="wearSet"></button>`);
+    <div id="fitOdds" aria-live="polite"></div></section>
+    <div class="fit-action"><button type="button" class="primary-btn" id="wearSet"></button></div>
+    </div>`, {wide:true});
   const wear = body.querySelector("#wearSet");
   const odds = body.querySelector("#fitOdds");
   function updateOdds() {
@@ -75,10 +78,9 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
       return;
     }
     const a = displayOdds(normal), b = displayOdds(boosted);
-    const cell = row => row.possible ? row.percent + "%" : "0% · ตกไม่ได้";
-    const label = mode === "live" ? (buff ? "บัพจริง Lv." + buff.level : "ไม่มีบัพในด่านนี้") : "จำลอง Lv." + buff.level;
-    odds.innerHTML = '<table class="fit-odds-table"><caption>โอกาสตกปลาจริง · ' + esc(waterById(water).name)
-      + '</caption><thead><tr><th scope="col">ระดับปลา</th><th scope="col">ไม่มีบัพ</th><th scope="col">' + label
+    const cell = row => row.possible && Number(row.percent) !== 0 ? row.percent + "%" : "0%";
+    const label = mode === "live" ? (buff ? "บัพจริง Lv." + buff.level : "บัพจริง (ไม่มี)") : "จำลอง Lv." + buff.level;
+    odds.innerHTML = '<table class="fit-odds-table"><caption>โอกาสตกปลาจริง</caption><thead><tr><th scope="col">ระดับปลา</th><th scope="col">ไม่มีบัพ</th><th scope="col">' + label
       + '</th></tr></thead><tbody>' + a.map((row, i) => '<tr><th scope="row">' + esc(rarities[row.key])
         + '</th><td>' + cell(row) + '</td><td>' + cell(b[i]) + '</td></tr>').join("") + '</tbody></table>';
   }
@@ -89,20 +91,25 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     const stats = [
       ["น้ำหนักขั้นต่ำ", rod.min ? num(rod.min) + " กก." : "ตามธรรมชาติ"],
       ["น้ำหนักสูงสุด", num(rod.max) + " กก."],
-      ["โชคเบ็ด / เหยื่อล่อ", "+" + num(rod.luck) + "% / +" + num(lure.luck) + "%"],
-      ["น้ำหนักสุ่มโชครวม", "+" + num(rod.luck + lure.luck) + "%"],
+      ["โชคเบ็ด / ล่อ", "+" + num(rod.luck) + "% / +" + num(lure.luck) + "%"],
+      ["โชครวม", "+" + num(rod.luck + lure.luck) + "%"],
       ["ใช้เหยื่อกิน", castBaitCost(rod) + " ชิ้น / ครั้ง"],
-      ["สายเบ็ด", rod.min ? "ฟาร์ม · ลดปลาลึกลับ/จักรวาล" : "สะสม · ลุ้นสถิติ"]
+      ["สายเบ็ด", rod.min ? "ฟาร์ม · ลดลึกลับ/จักรวาล" : "สะสม · ลุ้นสถิติ"]
     ];
     body.querySelector("#fitStats").innerHTML = `<dl class="fit-stats">${stats.map(([key, value]) =>
       `<div><dt>${key}</dt><dd>${value}</dd></div>`).join("")}</dl>
-      <div class="fit-scale"><i style="left:${100*rod.min/maxRodWeight}%;width:${100*(rod.max-rod.min)/maxRodWeight}%"></i></div>
-      <div class="fit-endpoints"><span>0 กก.</span><span>${num(maxRodWeight)} กก.</span></div>
       ${lure.effect ? `<p class="fit-effect">${icon("stars")} ${esc(lure.effect)}</p>` : ""}`;
-    const owned = game.tackle.ownedRods.includes(rod.id) && game.tackle.ownedLures.includes(lure.id);
+    const quote = loadoutQuote(game.tackle, current);
+    quotedCost = quote.cost;
     const worn = game.tackle.rod === rod.id && game.tackle.lure === lure.id;
-    wear.disabled = !owned || worn;
-    wear.textContent = worn ? "กำลังสวมชุดนี้" : owned ? "สวมชุดนี้" : "ซื้ออุปกรณ์ให้ครบเพื่อสวมชุดนี้";
+    const affordable = game.money >= quote.cost;
+    wear.disabled = pending || worn || !affordable;
+    wear.dataset.cost = String(quote.cost);
+    wear.dataset.action = worn ? "worn" : quote.missing.length ? "buy" : "equip";
+    wear.textContent = pending ? "กำลังจัดชุด…" : worn ? "กำลังสวมชุดนี้" : quote.missing.length
+      ? `ซื้อและสวม · ${num(quote.cost)} G` : "สวมชุดนี้";
+    wear.title = !affordable ? `เงินไม่พอ · ขาดอีก ${num(quote.cost - game.money)} G` : "";
+    wear.setAttribute("aria-label", wear.title ? wear.textContent + " · " + wear.title : wear.textContent);
     updateOdds();
   }
   for (const select of body.querySelectorAll("[data-fit]")) {
@@ -111,9 +118,34 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
   body.querySelector("#fitWater").onchange = e => { water = e.target.value; updateOdds(); };
   body.querySelector("#fitBuff").onchange = e => { mode = e.target.value; updateOdds(); };
   wear.onclick = async () => {
-    wear.disabled = true;
-    if (await equipItems(current)) { closePanel(); toast("สวมชุดอุปกรณ์แล้ว"); }
-    else update();
+    if (pending || wear.disabled) return;
+    const selection = {...current}, maxCost = quotedCost;
+    pending = true;
+    for (const select of body.querySelectorAll("[data-fit]")) {
+      select.disabled = true;
+      syncStyledSelect(select);
+    }
+    update();
+    try {
+      const result = await purchaseLoadout(selection, maxCost);
+      if (result.ok) {
+        if (wear.isConnected && wear.closest("dialog")?.open) closePanel();
+        if (result.cost) sound("reward");
+        toast(result.cost ? `ซื้อและสวมชุดแล้ว · ${num(result.cost)} G` : "สวมชุดอุปกรณ์แล้ว");
+      } else toast("จัดชุดไม่สำเร็จ · ตรวจเงินและอุปกรณ์อีกครั้ง");
+    } catch (error) {
+      console.warn("Loadout purchase failed", error);
+      toast("จัดชุดไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      pending = false;
+      if (wear.isConnected && wear.closest("dialog")?.open) {
+        for (const select of body.querySelectorAll("[data-fit]")) {
+          select.disabled = false;
+          syncStyledSelect(select);
+        }
+        update();
+      }
+    }
   };
   // The same shop may be open in a second tab.
   const cleanup = () => {
