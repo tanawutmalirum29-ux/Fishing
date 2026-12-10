@@ -159,7 +159,11 @@ class CanvasAndAutoSale(unittest.TestCase):
         self.assertAlmostEqual(next_state["money"] - state["money"], outcome["expected"], delta=0.02)
         for name in ("old common", "auto common", "auto rare", "kept epic"):
             self.assertEqual(next_state["museum"][name]["count"], 1)
-        self.assertGreater(next_state["currentXP"], state["currentXP"])
+        # XP rolls over at each new level, so compare lifetime earned XP.
+        def lifetime_xp(saved):
+            spent = sum(50 * level * (level + 1) for level in range(1, saved["currentLevel"]))
+            return spent + saved["currentXP"]
+        self.assertGreater(lifetime_xp(next_state), lifetime_xp(state))
         self.assertEqual(len(next_state["recentCatches"]), 3)
 
         self.page.reload()
