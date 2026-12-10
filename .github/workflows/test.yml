@@ -88,6 +88,8 @@ jobs:
         run: node scripts/test-catalog.mjs
       - name: Check tackle, bait regeneration and catch ranges
         run: node scripts/test-tackle.mjs
+      - name: Compare buff economy with paired seeded samples
+        run: node scripts/simulate-buffs.mjs --samples=64
       - name: Build Workers static assets
         run: node scripts/build-pages.mjs
       - name: Verify Wrangler HTML responses and refresh routing
