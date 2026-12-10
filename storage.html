@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f7f6ee"><title>คลังปลา · Cast Club</title>
+  <link rel="icon" href="./assets/ui/bobber.png"><link rel="stylesheet" href="./css/club.css">
+  <script type="module" src="./storage.js"></script>
+</head>
+<body data-page="storage">
+  <header id="clubHeader" class="site-bar"></header>
+  <main class="wrap collection-screen">
+    <header class="collection-mast sand">
+      <span class="summary-icon"><i class="icon i-backpack2" aria-hidden="true"></i></span>
+      <div><h1>คลังปลา</h1><p id="collectionCount"></p></div><strong id="collectionValue"></strong>
+    </header>
+    <div class="collection-tools">
+      <label class="search-field"><i class="icon i-search" aria-hidden="true"></i><input id="search" type="search" aria-label="ค้นหาชื่อปลา" placeholder="ค้นหาชื่อปลา"></label>
+      <label class="picker"><select id="rarityFilter" aria-label="กรองตามความหายาก"></select></label>
+      <button class="soft-btn sell-batch" id="sellBatch">ขายทั้งหมด</button>
+    </div>
+    <section id="collectionGrid" class="paged-grid collection-grid" aria-label="คลังปลา"></section>
+    <nav id="collectionPager" class="pager" aria-label="เปลี่ยนหน้ารายการปลา"></nav>
+  </main>
+</body></html>

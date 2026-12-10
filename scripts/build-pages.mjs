@@ -1,11 +1,11 @@
-import { access, cp, mkdir, readFile, rm } from 'node:fs/promises';
+import { access, cp, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const output = join(root, 'dist');
-const pages = ['index.html', 'indexตกปลา.html', 'storageตกปลา.html', 'museumตกปลา.html'];
-const files = [...pages, 'scriptfishing.js', 'auth.js', 'storageตกปลา.js', 'museumตกปลา.js', '_headers'];
+const pages = ['index.html', 'storage.html', 'museum.html', 'tournament.html'];
+const files = [...pages, 'game.js', 'auth.js', 'storage.js', 'museum.js', 'tournament.js', '_headers', '_redirects'];
 const directories = ['assets', 'css', 'js'];
 
 await rm(output, { recursive: true, force: true });
@@ -29,6 +29,16 @@ for (const page of pages) {
       throw new Error(`${page}: missing local asset ${reference}`);
     }
   }
+}
+
+// Published paths must stay portable, including asset names and the redirect destinations.
+for (const path of await readdir(output, { recursive: true })) {
+  if (/[^\x20-\x7e]/.test(path)) throw new Error(`Non-ASCII published path: ${path}`);
+}
+const redirects = await readFile(join(output, '_redirects'), 'utf8');
+for (const line of redirects.trim().split(/\r?\n/)) {
+  const [, target] = line.split(/\s+/);
+  if (!pages.includes(target.slice(1))) throw new Error(`Unknown redirect destination: ${target}`);
 }
 
 console.log(`Cloudflare Pages site is ready in dist/ (${pages.length} HTML pages).`);

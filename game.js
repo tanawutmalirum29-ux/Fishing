@@ -1,10 +1,11 @@
-import { activeBuff, CAST_COST, fishAt, hitsByRarity, rarityKeys, RETRY_COST, rollFish, sceneUrl, waterById } from "./js/locationตกปลา.js";
+import { fishPortrait } from "./js/portraits.js";
+import { activeBuff, CAST_COST, fishAt, hitsByRarity, rarityKeys, RETRY_COST, rollFish, sceneUrl, waterById } from "./js/locations.js";
 import { changeSave, claimTimeBonus, game, pay, recordCatch, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch } from "./js/progression.js";
 import { card, coin, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
-import { sound, unlockAudio } from "./js/audio.js";
-import { initUI, reducedMotion, showFish, toast } from "./js/ui.js";
-import { chooseLocation, guide, renderQuestPreview, showHelp, showQuests, showTour, updateTimers } from "./js/dock.js";
+import { setHabitat, sound, unlockAudio } from "./js/audio.js";
+import { initUI, panel, reducedMotion, showFish, toast } from "./js/ui.js";
+import { chooseLocation, guide, showHelp, showQuests, updateTimers } from "./js/dock.js";
 
 import { poseRod } from "./js/rod.js";
 
@@ -111,7 +112,7 @@ async function cast(retry = false) {
   const cost = retry ? RETRY_COST : CAST_COST;
   if (!await pay(cost)) {
     setPhase(previous);
-    $("phaseHint").innerHTML = `ต้องใช้ ${num(cost)} G · <a href="./storageตกปลา.html">ขายปลาในคลัง</a> หรือรอรับโบนัสในชั่วโมงคู่`;
+    $("phaseHint").innerHTML = `ต้องใช้ ${num(cost)} G · <a href="./storage.html">ขายปลาในคลัง</a> หรือรอรับโบนัสในชั่วโมงคู่`;
     toast(`เงินยังไม่พอสำหรับรอบนี้ ต้องใช้ ${num(cost)} G`);
     return;
   }
@@ -129,7 +130,7 @@ async function reel() {
     setPhase("escaped"); splash(true); sound("escape");
     return;
   }
-  hits++; updateHits(); poseRod("reeling", hits/required); sound("reel"); splash();
+  hits++; updateHits(); poseRod("reeling", hits/required); sound("reel", hits); splash();
   if (hits < required) {
     shiftZone();
     $("liveCast").textContent = `เย่อสำเร็จ ${hits} จาก ${required} จังหวะ`;
@@ -141,10 +142,10 @@ async function reel() {
     landedXP = recordCatch(state, hooked);
     return progressCatch(state, hooked);
   });
-  $("catchReveal").innerHTML = `<div class="landed-art">${fishArt(hooked, true)}</div><div><span class="catch-label">${icon("check-circle")} จับได้แล้ว</span>
+  $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${icon("check-circle")} จับได้แล้ว</span>
     <strong>${esc(hooked.name)}</strong><span>${rarityLabel(hooked.rarity)} · ${num(hooked.weight)} กก.${hooked.status !== "ธรรมดา" ? " · " + esc(hooked.status) : ""}</span></div>`;
   setPhase("caught"); splash(true); sound("catch", rarityKeys.indexOf(hooked.rarity));
-  if (completed) toast(`ทำภารกิจสำเร็จ ${num(completed)} รายการ รับรางวัลแล้ว`);
+  if (completed) { sound("reward"); toast(`ทำภารกิจสำเร็จ ${num(completed)} รายการ รับรางวัลแล้ว`); }
 }
 function act() {
   unlockAudio();
@@ -155,17 +156,22 @@ function changeLocation(id) {
   locationId = waterById(id).id;
   hooked = null;
   localStorage.setItem("lastLocation", locationId);
-  setPhase("ready"); renderWater();
+  setPhase("ready"); renderWater(); sound("travel");
 }
 function renderWater() {
+  setHabitat(locationId);
   const water = waterById(locationId);
   $("waterName").textContent = water.name;
   $("waterType").textContent = water.habitat;
   $("sceneImage").src = sceneUrl(locationId);
   const fish = fishAt(locationId);
-  const previews = ["common","rare","epic","legendary"].map(rarity => fish.find(f => f.rarity === rarity)).filter(Boolean);
-  $("teasers").innerHTML = previews.map(f => card(f, "", "", true)).join("");
-  $("guideButton").innerHTML = `ดูทั้งหมด (${num(fish.length)}) ${icon("arrow-right")}`;
+  const illustrated = fish.filter(f => fishPortrait({ ...f, location:locationId }));
+  const picks = ["common","rare","epic","legendary"].map(rarity => illustrated.find(f => f.rarity === rarity)).filter(Boolean);
+  const previews = [...new Set([...picks, ...illustrated])].slice(0,4);
+  $("teasers").innerHTML = previews.length
+    ? previews.map(f => card({ ...f, location:locationId }, "", "", true)).join("")
+    : '<p class="empty-text">ยังไม่มีภาพปลาประจำแหล่งน้ำนี้</p>';
+  $("waterCount").textContent = num(fish.length) + " ชนิด";
 }
 function renderBook() {
   $("levelDisplay").textContent = `เลเวล ${num(game.currentLevel)}`;
@@ -175,11 +181,17 @@ function renderBook() {
   $("statWeight").textContent = num(game.totalWeight.value) + " กก.";
   $("statRecord").textContent = game.heaviestFish.value ? num(game.heaviestFish.value.weight) + " กก." : "—";
   $("statRecord").title = game.heaviestFish.value?.name || "";
-  $("recentList").innerHTML = game.recentCatches.length ? game.recentCatches.map((f,i) => `<button data-recent="${i}" class="catch-row">
+  if (phase === "escaped") $("retryButton").disabled = game.money < RETRY_COST;
+}
+function showRecent() {
+  const rows = game.recentCatches.length ? game.recentCatches.map((f,i) => `<button data-recent="${i}" class="catch-row">
     <span class="row-art">${fishArt(f)}</span><b>${esc(f.name)}</b>${rarityLabel(f.rarity)}<span class="push">${num(f.weight)} กก.</span></button>`).join("") :
     `<div class="empty-recent">${icon("basket2")} <span>ปลาตัวแรกที่จับได้จะปรากฏที่นี่</span></div>`;
-  if (phase === "escaped") $("retryButton").disabled = game.money < RETRY_COST;
-  renderQuestPreview();
+  panel("ปลาที่เพิ่งจับได้", `<div id="recentList">${rows}</div>`);
+  $("recentList").onclick = e => {
+    const btn = e.target.closest("[data-recent]");
+    if (btn) showFish(game.recentCatches[Number(btn.dataset.recent)], showRecent);
+  };
 }
 function renderBuff() {
   const buff = activeBuff();
@@ -187,7 +199,9 @@ function renderBuff() {
   el.hidden = !buff;
   if (buff) {
     const time = `${Math.floor(buff.seconds/60)}:${String(buff.seconds%60).padStart(2,"0")}`;
-    el.innerHTML = `${icon("lightning-charge")} โบนัสปลาหายาก · ${esc(buff.water.name)} <small>${time}</small>`;
+    el.setAttribute("aria-label", `โบนัสปลาหายากที่${buff.water.name} เหลือ ${time}`);
+    el.title = el.getAttribute("aria-label");
+    el.innerHTML = `${icon("lightning-charge")} <span class="buff-name">โบนัสปลาหายาก · ${esc(buff.water.name)}</span><small>${time}</small>`;
     el.disabled = !idle();
   }
 }
@@ -202,14 +216,10 @@ $("locationButton").onclick = () => chooseLocation(locationId, changeLocation);
 $("buffButton").onclick = () => chooseLocation(locationId, changeLocation);
 $("guideButton").onclick = () => guide(locationId);
 $("questButton").onclick = showQuests;
-$("tourButton").onclick = showTour;
+$("recentButton").onclick = showRecent;
 $("teasers").onclick = e => {
   const btn = e.target.closest("[data-species]");
   if (btn) showFish({ ...fishAt(locationId).find(f => f.name === btn.dataset.species), location:locationId });
-};
-$("recentList").onclick = e => {
-  const btn = e.target.closest("[data-recent]");
-  if (btn) showFish(game.recentCatches[Number(btn.dataset.recent)]);
 };
 document.addEventListener("keydown", e => {
   if (e.code !== "Space" || e.altKey || e.ctrlKey || e.metaKey || $("clubDialog").open) return;
@@ -218,7 +228,6 @@ document.addEventListener("keydown", e => {
   if (!e.repeat) act();
 });
 document.addEventListener("club-save", renderBook);
-window.addEventListener("storage", e => { if (e.key === "quests") renderQuestPreview(); });
 window.addEventListener("pagehide", () => {
   if (!idle()) { clearTimeout(stageTimer); cancelAnimationFrame(frame); setPhase("ready"); }
 });

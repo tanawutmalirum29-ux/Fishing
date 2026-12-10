@@ -1,4 +1,4 @@
-import { fishData } from "./fishDataตกปลา.js";
+import { fishData } from "./fish-data.js";
 
 export const locationList = [
   { id: "river", name: "ลำธาร", habitat: "น้ำจืด", icon: "tree" },

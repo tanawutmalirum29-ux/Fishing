@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#193f37">
+  <title>ทัวร์นาเมนต์ · Cast Club</title>
+  <link rel="icon" href="./assets/ui/bobber.png"><link rel="stylesheet" href="./css/club.css">
+  <script type="module" src="./tournament.js"></script>
+</head>
+<body data-page="tournament">
+  <header id="clubHeader" class="site-bar"></header>
+  <main class="wrap tournament-screen">
+    <header class="tournament-banner">
+      <div class="cup-title"><h1>ทัวร์นาเมนต์</h1><p><i class="icon i-clock" aria-hidden="true"></i> ภารกิจชุดใหม่ใน <time id="tourClock"></time></p></div>
+      <div class="cup-score"><i class="icon i-trophy" aria-hidden="true"></i><span>คะแนนของคุณ</span><strong id="tourPoints">0</strong></div>
+    </header>
+    <div class="tour-tabs" role="group" aria-label="ตารางแข่งขัน">
+      <button id="challengeTab" aria-pressed="true"><i class="icon i-bullseye" aria-hidden="true"></i> ภารกิจรายวัน</button>
+      <button id="standingTab" aria-pressed="false"><i class="icon i-award" aria-hidden="true"></i> อันดับบนเครื่อง</button>
+      <span id="tourSummary"></span>
+    </div>
+    <section id="tourGrid" class="paged-grid tour-grid" aria-label="รายการแข่งขัน"></section>
+    <nav id="tourPager" class="pager" aria-label="เปลี่ยนหน้ารายการแข่งขัน"></nav>
+  </main>
+</body>
+</html>

@@ -108,7 +108,9 @@ class FishingFlows(unittest.TestCase):
         self.assertEqual(state["museum"][fish["name"]]["count"], 1)
         tour = self.page.evaluate("JSON.parse(localStorage.getItem('tournamentData'))")
         self.assertEqual(next(q["progress"] for q in tour["quests"] if q["id"] == 3), 1)
+        self.page.locator("#recentButton").click()
         expect(self.page.locator("#recentList")).to_contain_text(fish["name"])
+        self.page.keyboard.press("Escape")
         self.page.locator('nav a[href*="storage"]').click()
         self.page.locator("[data-sell]").click()
         self.page.locator("#cancelSale").click()
@@ -157,12 +159,12 @@ class FishingFlows(unittest.TestCase):
                                "heaviestFish": large, "inventory": [small, large],
                                "museum": {small["name"]: {"count": 1, "heaviest": 1}},
                                "playerId": "P-legacy", "customField": 27}})
-        self.page.goto(self.url + "storageตกปลา.html")
+        self.page.goto(self.url + "storage.html")
         expect(self.page.locator(".fish-card")).to_have_count(2)
-        self.page.locator('[data-filter="common"]').click()
+        self.page.locator("#rarityFilter").select_option("common")
         self.page.locator("#sellBatch").click()
         other = self.context.new_page()
-        other.goto(self.url + "storageตกปลา.html")
+        other.goto(self.url + "storage.html")
         # The second tab sells the same common fish from a sorted list.
         other.locator(".fish-card").filter(has_text=small["name"]).locator("[data-sell]").click()
         other.locator("#confirmSale").click()
@@ -175,7 +177,7 @@ class FishingFlows(unittest.TestCase):
         self.assertEqual(state["totalCasts"]["value"], 2)
         self.assertEqual(state["customField"], 27)
         self.assertEqual(state["playerId"], "P-legacy")
-        self.page.goto(self.url + "indexตกปลา.html")
+        self.page.goto(self.url + "index.html")
         expect(self.page.locator("#statRecord")).to_have_text("9 กก.")
         expect(self.page.locator("#statWeight")).to_have_text("10 กก.")
         self.page.locator("#actionButton").click()
@@ -186,21 +188,30 @@ class FishingFlows(unittest.TestCase):
         self.page.set_viewport_size({"width": 360, "height": 780})
         self.home()
         self.page.locator("#locationButton").click()
-        expect(self.page.locator("[data-water]")).to_have_count(13)
-        # Decode all thirteen assets, including the offscreen choices.
-        self.assertTrue(self.page.locator(".water-choice img").evaluate_all(
-            "(images) => Promise.all(images.map(i => {i.loading='eager'; return i.decode()})).then(() => images.every(i => i.naturalWidth > 0))"
-        ))
+        waters = []
+        while True:
+            choices = self.page.locator(".water-choice")
+            waters += choices.evaluate_all("(els) => els.map(e => e.dataset.water)")
+            self.assertTrue(choices.locator("img").evaluate_all(
+                "(els) => Promise.all(els.map(i => i.decode())).then(() => els.every(i => i.naturalWidth > 0))"
+            ))
+            next_page = self.page.locator("#bookPager [data-next]")
+            if next_page.is_disabled():
+                break
+            next_page.click()
+        self.assertEqual(len(set(waters)), 13)
+        while not self.page.locator('[data-water="frostlake"]').count():
+            self.page.locator("#bookPager [data-prev]").click()
         self.page.locator('[data-water="frostlake"]').click()
         expect(self.page.locator("#waterName")).to_have_text("ทะเลสาบน้ำแข็ง")
         self.page.locator("#guideButton").click()
-        self.page.locator('[data-filter="cosmic"]').click()
-        specimen = self.page.locator("#guideResults [data-species]").first
+        self.page.locator("#guideRarity").select_option("cosmic")
+        specimen = self.page.locator("#bookGrid [data-species]").first
         species_name = specimen.get_attribute("data-species")
         specimen.click()
         expect(self.page.locator("#dialogTitle")).to_have_text(species_name)
         self.page.locator("#dialogBack").click()
-        expect(self.page.locator('[data-filter="cosmic"]')).to_have_attribute("aria-pressed", "true")
+        expect(self.page.locator("#guideRarity")).to_have_value("cosmic")
         self.page.keyboard.press("Escape")
         self.page.locator("#audioButton").click()
         expect(self.page.locator("#audioButton")).to_have_attribute("aria-pressed", "false")
@@ -218,6 +229,32 @@ class FishingFlows(unittest.TestCase):
         self.page.keyboard.press("Escape")
         self.page.locator("#tourButton").click()
         expect(self.page.locator("#tourClock")).to_be_visible()
+
+    def test_habitat_sound_changes_and_stops_in_settings(self):
+        self.context.add_init_script("""(() => {
+          window.waterFilters = [];
+          window.stoppedLoops = 0;
+          const filter = BaseAudioContext.prototype.createBiquadFilter;
+          BaseAudioContext.prototype.createBiquadFilter = function() {
+            const node = filter.call(this);
+            waterFilters.push(node);
+            return node;
+          };
+          const stop = AudioBufferSourceNode.prototype.stop;
+          AudioBufferSourceNode.prototype.stop = function(...args) {
+            if (this.loop) window.stoppedLoops++;
+            return stop.apply(this, args);
+          };
+        })()""")
+        self.home()
+        self.page.locator("#locationButton").click()
+        self.page.wait_for_function("waterFilters.some(f => f.type === 'lowpass' && f.frequency.value === 840)")
+        self.page.locator('[data-water="lava"]').click()
+        self.page.wait_for_function("waterFilters.some(f => f.type === 'lowpass' && f.frequency.value === 280)")
+        self.assertEqual(self.page.evaluate("stoppedLoops"), 1)
+        self.page.locator("#profileButton").click()
+        self.page.locator("#settingWater").uncheck()
+        self.assertEqual(self.page.evaluate("stoppedLoops"), 2)
 
     def test_sound_reaches_audio_graph_only_while_enabled(self):
         self.context.add_init_script("""(() => {

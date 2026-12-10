@@ -1,4 +1,4 @@
-import { fishData } from "../fishDataตกปลา.js";
+import { fishData } from "../fish-data.js";
 
 // === questData.js ===
 // สร้างเควสทั้งหมดจาก "ฟังก์ชันเจน" แทนการก็อปวาง object ซ้ำ ๆ หลายพันชุด
