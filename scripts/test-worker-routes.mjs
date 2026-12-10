@@ -80,8 +80,17 @@ assert.equal(fish.status, 200);
 assert.match(fish.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
 assert.doesNotMatch(fish.headers.get("content-disposition") || "", /attachment/i);
 assert.ok((await fish.arrayBuffer()).byteLength > 100);
+// Check the new Deep Sea art through the deployed-style static asset router.
+for (const [name, id] of [["ปลาหัวใส", 305], ["ปลากระเบนดำ", 312], ["อสูรผู้ยิ่งใหญ่แห่งหลุมดำใต้สมุทร", 340]]) {
+  const slug = fishPortrait({ name, location: "deepsea" });
+  assert.match(slug, new RegExp("^deepsea-" + id + "-[0-9a-f]{12}$"));
+  const response = await fetch(base + "/assets/fish/" + slug + ".webp");
+  assert.equal(response.status, 200, name);
+  assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
+  assert.ok((await response.arrayBuffer()).byteLength > 100, name + " must decode from a real asset");
+}
 // Superseded artwork must not survive as a reachable static asset.
-for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp"]) {
+for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp"]) {
   const old = await fetch(base + oldPath);
   assert.equal(old.status, 404, oldPath + " must be retired");
 }

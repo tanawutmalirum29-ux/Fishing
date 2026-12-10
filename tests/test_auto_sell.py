@@ -74,7 +74,13 @@ class CanvasAndAutoSale(unittest.TestCase):
     def test_minigame_and_retry_do_not_resize_scene_or_rod(self):
         for width, height in [(1474, 850), (820, 680), (390, 720), (320, 568)]:
             with self.subTest(viewport=(width, height)):
-                self.page.set_viewport_size({"width": width, "height": height})
+                # Each viewport is an independent fresh session. A crashed
+                # WebKit page cannot cause a false follow-on failure in the
+                # next viewport, and large decoded scene resources are freed.
+                self.context.close()
+                self.context = self.browser.new_context(viewport={"width": width, "height": height})
+                self.page = self.context.new_page()
+                self.page.on("pageerror", lambda error: self.errors.append(str(error)))
                 self.page.goto(self.url + "index.html")
                 expect(self.page.locator("#actionButton")).to_be_enabled()
                 original = self.layout()

@@ -16,7 +16,7 @@ Start `python3 -m http.server 3000` in the repository and open `http://localhost
 
 On short screens the dock keeps casting and reeling in view. The field guide, quests, and recent catches have their own buttons. The shop (rods/lures), storage, museum, and tournament challenges/standings use local horizontal scrolling, with no scrollbar or page controls. All four consumable bait packs fit on one screen. Headers, navigation, filters and the document remain fixed. A bulk sale applies to all entries matching the current filter. The confirmation shows the quantity and price.
 
-Each illustrated species has its own entry in `js/portraits.js`. The game shows text for species without a matching portrait. When adding art, verify the Thai catalog name and identifying features and register a separate file in `assets/fish/`. River and Sea portraits use `<location>-<questIndex>-<git-blob-sha-prefix>.webp`; when artwork changes, remove the superseded path and register the new one so browser and CDN caches cannot serve the previous image.
+Each illustrated species has its own entry in `js/portraits.js`. The game shows text for species without a matching portrait. When adding art, verify the Thai catalog name and identifying features and register a separate file in `assets/fish/`. River, Sea and Deep Sea portraits use `<location>-<questIndex>-<git-blob-sha-prefix>.webp`; when artwork changes, remove the superseded path and register the new one so browser and CDN caches cannot serve the previous image.
 
 Use the speaker to mute the game. The angler profile contains volume, habitat ambience and motion settings. Synthesized sound starts after an interaction. Optional Google sign-in uses the Firebase configuration in `auth.js`. That configuration is empty by default.
 
@@ -110,7 +110,7 @@ normal page routes, and the absence of attachment responses. A live
 Cloudflare deployment still needs to be checked after merging.
 
 The active catalog has **585 distinct fish across 13 locations**, exactly 45 per location (10 Common, 10 Rare, 10 Epic, 6 Legendary, 4 Mythical, 3 Secret, 2 Cosmic).
-The game includes **139 unique WebP portraits**, including all 45 River fish, all 45 Sea fish, and all 26 Cosmic fish. The other **446 active fish**
+The game includes **180 unique WebP portraits**, including all 45 River, all 45 Sea, all 45 Deep Sea fish, and all 26 Cosmic fish. The other **405 active fish**
 must display without a picture until their own illustrated assets are made.
 The old name/rarity-based fallback art was removed by PR #1; do not
 reintroduce it to disguise missing artwork. The trim retires 296 unillustrated species, adds eight distinct variants using existing same-location/tier weight ranges, and preserves the previous aggregate rarity probabilities. Retired fish are excluded from casts and new quests but their old inventory, museum metadata and sales remain valid. Saved species quests that can no longer be completed are archived with their progress and replaced individually; surviving quest IDs and other saved progress remain intact. See

@@ -212,6 +212,33 @@ class ScreenLayouts(unittest.TestCase):
                 self.assertEqual(self.page.evaluate("[scrollX,scrollY]"), [0,0])
                 self.assertEqual(grid.evaluate("el => el.scrollTop"), 0)
 
+    def test_touch_swipe_is_local_and_does_not_activate_cards(self):
+        if os.getenv("BROWSER_ENGINE", "chromium") != "chromium":
+            self.skipTest("Native CDP touch input is Chromium-specific; drag and viewport tests cover all engines")
+        context = self.browser.new_context(viewport={"width":390,"height":720}, has_touch=True, is_mobile=True)
+        try:
+            page = context.new_page()
+            session = context.new_cdp_session(page)
+            page.goto(self.url + "shop.html")
+            expect(page.locator("#shopGrid [data-preview]").first).to_be_visible()
+            grid = page.locator("#shopGrid")
+            before = page.locator("#clubHeader").bounding_box()
+            box = grid.bounding_box()
+            x, y = int(box["x"] + box["width"] * .8), int(box["y"] + box["height"] * .2)
+            session.send("Input.dispatchTouchEvent", {"type":"touchStart", "touchPoints":[{"x":x,"y":y}]})
+            for distance in range(15, 181, 15):
+                session.send("Input.dispatchTouchEvent", {"type":"touchMove", "touchPoints":[{"x":x-distance,"y":y}]})
+            session.send("Input.dispatchTouchEvent", {"type":"touchEnd", "touchPoints":[]})
+            page.wait_for_function("document.querySelector('#shopGrid').scrollLeft > 20")
+            expect(page.locator("dialog[open]")).to_have_count(0)
+            self.assertEqual(page.locator("#clubHeader").bounding_box(), before)
+            self.assertEqual(page.evaluate("[scrollX,scrollY]"), [0,0])
+            page.locator('[data-kind="bait"]').tap()
+            expect(grid.locator("[data-product]")).to_have_count(4)
+            self.assertFalse(grid.evaluate("el => el.scrollWidth > el.clientWidth + 1"))
+        finally:
+            context.close()
+
     def test_reeling_after_rotation_keeps_controls_reachable(self):
         self.page.goto(self.url)
         self.page.locator("#actionButton").click()
@@ -355,9 +382,13 @@ class ScreenLayouts(unittest.TestCase):
           const riverPaths = river.map(f => fishPortrait(f));
           const sea = known.filter(f => f.location === 'sea');
           const seaPaths = sea.map(f => fishPortrait(f));
+          const deepseaPaths = known.filter(f => f.location === 'deepsea').map(f => fishPortrait(f));
           return { count:illustrated.length, distinct:new Set(paths).size,
             riverCount:riverPaths.length, riverVersioned:riverPaths.every(p => /^river-\d+-[0-9a-f]{12}$/.test(p)),
             seaCount:seaPaths.length, seaVersioned:seaPaths.every(p => /^sea-\d+-[0-9a-f]{12}$/.test(p)),
+            deepseaCount:deepseaPaths.length, deepseaVersioned:deepseaPaths.every(p => /^deepsea-\d+-[0-9a-f]{12}$/.test(p)),
+            deepseaLegacy:fishPortrait({name:'ปลาหัวใส'}), deepseaExact:fishPortrait({name:'ปลาหัวใส',location:'deepsea'}),
+            deepseaWrong:fishArt({name:'ปลาหัวใส',location:'sea'}),
             unknown:fishArt(closeName), wrongWater:fishArt({name:'ปลานิล',location:'lava'}),
             old:fishPortrait({name:'ปลานิล'}), exact:fishPortrait({name:'ปลานิล',location:'river'}) };
         }""")
@@ -373,6 +404,11 @@ class ScreenLayouts(unittest.TestCase):
         self.assertTrue(result["riverVersioned"])
         self.assertEqual(result["seaCount"], 45)
         self.assertTrue(result["seaVersioned"])
+        self.assertEqual(result["deepseaCount"], 45)
+        self.assertTrue(result["deepseaVersioned"])
+        self.assertRegex(result["deepseaExact"], r"^deepsea-305-[0-9a-f]{12}$")
+        self.assertEqual(result["deepseaLegacy"], result["deepseaExact"])
+        self.assertEqual(result["deepseaWrong"], "")
         self.assertRegex(result["exact"], r"^river-1-[0-9a-f]{12}$")
         self.assertEqual(result["old"], result["exact"])
         self.page.evaluate("""() => {
