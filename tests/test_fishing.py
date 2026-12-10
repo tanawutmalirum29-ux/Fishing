@@ -214,7 +214,12 @@ class FishingFlows(unittest.TestCase):
         self.page.locator('[data-kind="bait"]').click()
         self.page.locator('[data-item="pocket"]').click()
         expect(self.page.locator("#shopBait")).to_have_text("20")
-        expect(self.page.locator("#baitClock")).to_contain_text("เกินเพดาน 10")
+        # Overflow remains purchasable and persisted, without the removed copy.
+        expect(self.page.locator("#baitClock")).to_have_text("ฟื้นครบแล้ว")
+        self.assertEqual(self.page.locator("#shopLimit").count(),0)
+        self.assertNotIn("เกินเพดาน", self.page.locator(".bait-book").inner_text())
+        self.assertEqual(self.saved()["tackle"]["bait"],20)
+        self.assertIsNone(self.saved()["tackle"]["nextBaitAt"])
         self.page.reload()
         expect(self.page.locator("#shopBait")).to_have_text("20")
         self.assertEqual(self.saved()["money"], 104000)

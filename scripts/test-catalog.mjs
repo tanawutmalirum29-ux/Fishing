@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { fishData, catalogLimits, legacyRarityCounts, legacyFishCount } from "../js/fish-data.js";
 import { retiredFish } from "../js/retired-fish.js";
-import { speciesByName, retiredSpeciesByName, speciesRollWeight, rarityKeys, fishAt, locationList, rollFish } from "../js/locations.js";
+import { speciesByName, retiredSpeciesByName, speciesRollWeight, rarityKeys, fishAt, locationList, rollFish, buffRates } from "../js/locations.js";
 import { generateAllQuests } from "../js/quest/questData.js";
 
 const all = Object.values(fishData).flat();
@@ -12,7 +12,7 @@ assert.equal(retiredSpeciesByName.size, 296);
 assert.equal(all.filter(f => f.questIndex >= legacyFishCount).length, 8);
 assert.equal(new Set(all.map(f => f.questIndex)).size, 585);
 const normal = [40.9, 35.19, 15.9, 5, 2.9, 0.1, 0.01];
-const buffs = [[35.8,34.59,18.91,7,5,.5,.01],[34.9,33.19,16.9,8,5.9,1.9,.1],[0,33,24.91,13,8,5,1]];
+const buffs = buffRates;
 for (const {id} of locationList) {
   const list = fishAt(id);
   assert.equal(list.length, 45);

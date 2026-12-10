@@ -62,6 +62,81 @@ class GameVisualQuality(unittest.TestCase):
             for before, after in zip(a[key], b[key]):
                 self.assertAlmostEqual(before, after, delta=1.1)
 
+    def test_buff_countdown_preserves_nodes_geometry_and_matches_other_tab(self):
+        # The app uses Date.now rather than subtracting ticks, including wakeup.
+        self.page.set_viewport_size({"width":390,"height":720})
+        self.page.evaluate("""() => {
+          window.buffNow = Date.UTC(2026,0,2,0,0,3);
+          Date.now = () => window.buffNow;
+          document.dispatchEvent(new Event('visibilitychange'));
+          const button = document.querySelector('#buffButton');
+          window.savedBuffNodes = [...button.children];
+          window.buffRebuilds = 0;
+          new MutationObserver(records => {
+            window.buffRebuilds += records.length;
+          }).observe(button, {childList:true});
+        }""")
+        expect(self.page.locator("#buffTime")).to_have_text("14:57")
+        original = self.scene_geometry()
+        state = self.page.locator("#buffButton").get_attribute("data-level")
+        other = self.context.new_page()
+        try:
+            other.add_init_script("Date.now = () => Date.UTC(2026,0,2,0,0,3)")
+            other.goto(self.url + "index.html")
+            expect(other.locator("#buffTime")).to_have_text("14:57")
+            expect(other.locator("#buffButton")).to_have_attribute("data-level",state)
+            self.assertEqual(other.locator("#buffName").text_content(),
+                             self.page.locator("#buffName").text_content())
+            other.reload()
+            expect(other.locator("#buffButton")).to_have_attribute("data-level",state)
+        finally:
+            other.close()
+        self.page.evaluate("window.buffNow += 3000")
+        expect(self.page.locator("#buffTime")).to_have_text("14:54")
+        self.assertTrue(self.page.evaluate("""() => {
+          const button = document.querySelector('#buffButton');
+          return window.buffRebuilds === 0 && window.savedBuffNodes.every((node,i) => node === button.children[i]);
+        }"""))
+        self.assert_geometry_equal(original, self.scene_geometry())
+        self.page.evaluate("""() => {
+          window.buffNow = Date.UTC(2026,0,2,0,15,0);
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        expect(self.page.locator("#buffButton")).to_have_attribute("data-level","0")
+        expect(self.page.locator("#buffTime")).to_have_text("15:00")
+        self.assert_geometry_equal(original, self.scene_geometry())
+
+    def test_fitting_odds_and_bait_cap_copy(self):
+        self.page.set_viewport_size({"width":820,"height":680})
+        self.page.locator("#dockOdds").click()
+        expect(self.page.locator("#fitOdds tbody tr")).to_have_count(7)
+        actual = self.page.evaluate("""async () => {
+          const { fishingPool, displayOdds } = await import('./js/locations.js');
+          const { rods, lures } = await import('./js/equipment.js');
+          return displayOdds(fishingPool('river', rods[0], lures[0], null))
+            .map(row => row.possible ? row.percent+'%' : '0% · ตกไม่ได้');
+        }""")
+        displayed = self.page.locator("#fitOdds tbody tr td:first-of-type").all_text_contents()
+        self.assertEqual(actual, displayed)
+        self.page.evaluate("""() => {
+          const select=document.querySelector('#fitBuff');
+          select.value='3';
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+        }""")
+        expect(self.page.locator("#fitOdds thead")).to_contain_text("จำลอง Lv.3")
+        expect(self.page.locator("#fitOdds tbody tr").first.locator("td").last).to_have_text("0% · ตกไม่ได้")
+        self.page.locator("#dialogClose").click()
+        self.page.evaluate("""async () => {
+          const {changeSave} = await import('./js/save.js');
+          await changeSave(s => {s.currentLevel=12;s.tackle.bait=44;});
+        }""")
+        self.page.locator('#dockBaitLink').click()
+        expect(self.page.locator("#shopBait")).to_have_text("44")
+        expect(self.page.locator("#baitClock")).to_have_text("ฟื้นครบแล้ว")
+        self.assertEqual(self.page.locator("#shopLimit").count(),0)
+        self.assertNotIn("สะสมเกินเพดาน", self.page.locator(".bait-book").inner_text())
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.gameData).tackle.bait"),44)
+
     def test_hidpi_rod_preserves_scene_geometry_and_touch_coordinates(self):
         for w, h in [(390, 720), (820, 680), (1180, 800)]:
             with self.subTest(viewport=(w,h)):

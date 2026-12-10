@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { BAIT_INTERVAL, baitLimit, rods, lures } from "../js/equipment.js";
-import { locationList, fishingPool, drawFish } from "../js/locations.js";
+import { locationList, fishingPool, drawFish, rarityKeys, fishingOdds, displayOdds, simulationBuff, activeBuff, buffSchedule, buffTierForRound, BUFF_ROUND_MS, BUFF_ACTIVE_MS } from "../js/locations.js";
 
 let now = Date.UTC(2026, 0, 1, 13);
 Date.now = () => now;
@@ -41,12 +41,19 @@ for (let i = 0; i < 11; i++) assert.ok((await save.beginCast("river")).fish);
 assert.equal(stock(), 9);
 assert.equal(next(), now + BAIT_INTERVAL);
 assert.equal(save.game.money, 89000);
-const fish = (await save.beginCast("sea")).fish;
+const firstAttempt = await save.beginCast("sea");
+const fish = firstAttempt.fish;
+assert.equal(await save.escapeCast(firstAttempt.id), true);
+assert.equal(await save.escapeCast(firstAttempt.id), false);
 assert.equal(stock(), 8);
 // Check weight validation while enough bait remains to pay for a retry.
 assert.equal((await save.beginCast("sea", { ...fish, weight: 2001 })).error, "range");
 assert.equal(stock(), 8);
-assert.equal((await save.beginCast("sea", fish)).fish, fish);
+const retry = await save.beginCast("sea", fish);
+assert.equal(retry.fish, fish);
+assert.deepEqual(retry.snapshot, firstAttempt.snapshot);
+assert.equal(await save.finishCast(firstAttempt.id), null);
+assert.equal(await save.escapeCast(retry.id), true);
 assert.equal(stock(), 3);
 // The smaller starter capacity also makes the insufficient-retry path reachable.
 assert.equal((await save.beginCast("sea", fish)).error, "bait");
@@ -90,12 +97,24 @@ assert.equal(await save.claimEmergencyBait(), false);
 let seed = 37;
 const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
 const multipliers = { "ธรรมดา": 5, "ทอง": 10, "มรกต": 15, "เพชร": 20, "คริสตัล": 25, "สายรุ้ง": 50 };
-const strongestBuff = [0, 33, 24.91, 13, 8, 5, 1];
+let combinations = 0;
 for (const water of locationList) {
   for (const rod of rods) {
     for (const lure of lures) {
-      for (const buff of [null, { water, rates: strongestBuff }]) {
+      let previous = null;
+      for (const level of [0, 1, 2, 3]) {
+        const buff = simulationBuff(water.id, level);
+        combinations++;
         const pool = fishingPool(water.id, rod, lure, buff);
+        assert.ok(pool.total > 0);
+        assert.equal(fishingPool(water.id, rod, lure, buff), pool);
+        const odds = rarityKeys.map(key => fishingOdds(pool)[key]);
+        assert.ok(Math.abs(odds.reduce((a,b) => a+b,0) - 1) < 1e-10);
+        assert.equal(displayOdds(pool).reduce((sum, row) => sum + Math.round(Number(row.percent)*10000), 0), 1000000);
+        if (previous) for (let k = 1; k < rarityKeys.length; k++) {
+          assert.ok(odds.slice(k).reduce((a,b) => a+b,0) + 1e-10 >= previous.slice(k).reduce((a,b) => a+b,0), [water.id,rod.id,lure.id,level,k].join("/"));
+        }
+        previous = odds;
         const eligible = new Map(pool.pairs.map(pair => [pair.fish.name, pair.fish]));
         for (let n = 0; n < 6; n++) {
           const fish = drawFish(pool, random);
@@ -103,12 +122,13 @@ for (const water of locationList) {
           const m = multipliers[fish.status];
           assert.ok(fish.weight >= rod.min && fish.weight <= rod.max);
           assert.ok(fish.weight >= source.minWeight*m-0.005 && fish.weight <= source.maxWeight*m+0.005);
-          if (buff) assert.notEqual(fish.rarity, "common");
+          if (level === 3) assert.notEqual(fish.rarity, "common");
         }
       }
     }
   }
 }
+assert.equal(combinations, locationList.length * rods.length * lures.length * 4);
 const empty = fishingPool("river", { min: 999999, max: 1000000, luck: 100 }, lures[0], null);
 assert.equal(drawFish(empty), null);
 // Verify the relative probability mass directly, including specialist effects.
@@ -127,4 +147,50 @@ const special = pair => pair.status !== "ธรรมดา";
 assert.ok(chance(wide, lures[7], rare) > chance(wide, lures[0], rare));
 assert.ok(chance(wide, lures[10], rare) > chance(wide, lures[0], rare));
 assert.ok(chance(wide, lures[9], special) > chance(wide, lures[0], special));
-console.log("Tackle migration, purchases, cast/retry costs, refill boundaries, emergency bait and all loadouts passed.");
+// UTC boundaries, all-map rotation, refresh/reload and deterministic distribution.
+const midnight = Date.UTC(2026,0,2);
+assert.equal(buffSchedule(midnight - 1).active, false);
+assert.equal(buffSchedule(midnight - 1).seconds, 1);
+assert.equal(buffSchedule(midnight).active, true);
+assert.equal(buffSchedule(midnight).seconds, 900);
+assert.equal(buffSchedule(midnight + BUFF_ACTIVE_MS - 1).seconds, 1);
+assert.equal(activeBuff(midnight + BUFF_ACTIVE_MS), null);
+assert.equal(buffSchedule(midnight + BUFF_ROUND_MS).active, true);
+const beforeMidnight = buffSchedule(midnight - BUFF_ROUND_MS);
+assert.equal(locationList[(locationList.indexOf(beforeMidnight.water)+1)%locationList.length].id, buffSchedule(midnight).water.id);
+const visited = new Set();
+for (let n=0;n<locationList.length;n++) {
+  const t=midnight+n*BUFF_ROUND_MS;
+  const a=buffSchedule(t), b=buffSchedule(new Date(t+1234));
+  assert.equal(a.level,b.level);
+  assert.equal(a.water.id,b.water.id);
+  visited.add(a.water.id);
+}
+assert.equal(visited.size,locationList.length);
+const distribution = [0,0,0];
+for(let n=1000000;n<1100000;n++) distribution[buffTierForRound(n)-1]++;
+assert.ok(Math.abs(distribution[0]/100000-.9)<.004);
+assert.ok(Math.abs(distribution[1]/100000-.099)<.004);
+assert.ok(Math.abs(distribution[2]/100000-.001)<.0006);
+// Crossing a buff boundary cannot alter a paid fish or its equipment snapshot;
+// retry uses the same specimen and cannot land a previously redeemed token.
+await save.changeSave(s=>{s.tackle.bait=20;s.tackle.rod="fiber";});
+now=midnight;
+const water = buffSchedule(now).water.id;
+const attempt = await save.beginCast(water);
+assert.equal(attempt.snapshot.buffLevel, buffSchedule(now).level);
+const specimen = JSON.stringify(attempt.fish);
+now += BUFF_ACTIVE_MS + 1000;
+assert.equal(activeBuff(), null);
+assert.equal(await save.equipItems({rod:"bamboo"}),true);
+assert.equal(JSON.stringify(attempt.fish),specimen);
+assert.equal(attempt.rod.id,"fiber");
+const before = save.game.totalCasts.value;
+let progress = 0;
+const finish = await save.finishCast(attempt.id, () => ++progress);
+assert.deepEqual(finish.fish,attempt.fish);
+assert.equal(await save.finishCast(attempt.id, () => ++progress),null);
+assert.equal(save.game.totalCasts.value,before+1);
+assert.equal(progress,1);
+assert.equal((await save.beginCast(water,attempt.fish)).error,attempt.fish.weight>500?"range":"stale");
+console.log(combinations, "loadouts and deterministic buff/cast regression tests passed; distribution:", distribution);

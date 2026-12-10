@@ -315,8 +315,8 @@ class ScreenLayouts(unittest.TestCase):
                 self.assertEqual(self.page.evaluate("window.scrollY"), 0)
 
     def test_location_picker_uses_only_separate_image_and_name(self):
-        # Names belong on an opaque strip BELOW the artwork: no habitat,
-        # fish count or text drawn over the destination image.
+        # Names remain on an opaque strip BELOW the artwork; the only allowed
+        # extra content is the requested compact level/countdown buff badge.
         for width, height in [(1474, 850), (820, 680), (390, 720), (320, 568)]:
             with self.subTest(viewport=(width, height)):
                 self.resize(width, height)
@@ -332,7 +332,10 @@ class ScreenLayouts(unittest.TestCase):
                 while True:
                     cards = self.page.locator("#bookGrid .water-choice")
                     expect(cards.first).to_be_visible()
-                    issues = cards.evaluate_all("""cards => cards.flatMap(card => {
+                    issues = cards.evaluate_all("""async cards => {
+                      const {activeBuff} = await import('./js/locations.js');
+                      const buff = activeBuff();
+                      return cards.flatMap(card => {
                       const name = card.querySelector('.water-name');
                       const thumb = card.querySelector('.water-thumb');
                       const image = thumb?.querySelector('img');
@@ -343,15 +346,33 @@ class ScreenLayouts(unittest.TestCase):
                       const problems = [];
                       if (nr.top < im.bottom - 1) problems.push('name overlays image ' + card.dataset.water);
                       if (nr.bottom > cr.bottom + 1) problems.push('label clipped ' + card.dataset.water);
-                      if (card.querySelector('small') || card.querySelector('strong'))
-                        problems.push('unexpected explanatory text ' + card.dataset.water);
-                      if (card.textContent.trim() !== name.textContent.trim())
+                      const badge = card.querySelector('.water-buff');
+                      if (!badge || card.querySelectorAll('.water-buff').length !== 1)
+                        problems.push('missing or duplicate buff marker ' + card.dataset.water);
+                      const otherText = [...card.querySelectorAll('small,strong')].some(el => !badge?.contains(el));
+                      if (otherText) problems.push('unexpected explanatory text ' + card.dataset.water);
+                      const clone = card.cloneNode(true);
+                      clone.querySelector('.water-buff')?.remove();
+                      if (clone.textContent.trim() !== name.textContent.trim())
                         problems.push('extra text ' + card.dataset.water);
+                      if (badge) {
+                        const expected = buff?.water.id === card.dataset.water;
+                        if (badge.hidden === expected) problems.push('incorrect buff visibility ' + card.dataset.water);
+                        if (expected) {
+                          if (badge.querySelector('b')?.textContent !== 'Lv.' + buff.level)
+                            problems.push('wrong buff level ' + card.dataset.water);
+                          if (!/^\\d{1,2}:\\d{2}$/.test(badge.querySelector('small')?.textContent || ''))
+                            problems.push('missing countdown ' + card.dataset.water);
+                          const br = badge.getBoundingClientRect();
+                          if (br.left < cr.left - 1 || br.right > cr.right + 1 || br.top < cr.top - 1 || br.bottom > cr.bottom + 1)
+                            problems.push('badge clipped ' + card.dataset.water);
+                        }
+                      }
                       if (name.textContent.trim().length === 0) problems.push('empty name');
                       if (getComputedStyle(name).backgroundColor === 'rgba(0, 0, 0, 0)')
                         problems.push('name background transparent');
                       return problems;
-                    })""")
+                    })}""")
                     self.assertEqual(issues, [])
                     discovered.extend(cards.evaluate_all("cards => cards.map(c => c.dataset.water)"))
                     button = self.page.locator("#bookPager [data-next]")
