@@ -9,7 +9,7 @@ import { settings, setAudio, sound } from "./audio.js";
 const $ = id => document.getElementById(id);
 const narrowBar = matchMedia("(max-width: 960px)");
 const compactMoney = new Intl.NumberFormat("th-TH", { notation: "compact", maximumFractionDigits: 1 });
-let backAction, toastTimer, panelPages;
+let backAction, closeAction, toastTimer, panelPages;
 const nav = [
   ["game","#game","water","ท่าตกปลา"],
   ["storage","#storage","backpack2","คลังปลา"],
@@ -46,12 +46,18 @@ export function initUI() {
     <div class="dialog-frame"><div class="dialog-head"><button id="dialogBack" class="icon-btn" aria-label="ย้อนกลับ" hidden>${icon("arrow-left")}</button>
     <h2 id="dialogTitle"></h2><button class="icon-btn close-btn" id="dialogClose" aria-label="ปิด">${icon("x-lg")}</button></div><div id="dialogBody"></div></div></dialog>
     <p id="clubToast" class="toast" role="status" hidden></p><p id="authStatus" class="toast" role="status" hidden></p>`);
-  $("dialogClose").onclick = closePanel;
+  $("dialogClose").onclick = dismissPanel;
   $("dialogBack").onclick = () => backAction?.();
-  $("clubDialog").addEventListener("click", e => { if (e.target === $("clubDialog")) closePanel(); });
+  $("clubDialog").addEventListener("click", e => { if (e.target === $("clubDialog")) dismissPanel(); });
+  // Escape matches the visible X while viewing a fish opened from the guide.
+  $("clubDialog").addEventListener("cancel", e => {
+    if (closeAction) { e.preventDefault(); dismissPanel(); }
+  });
   $("clubDialog").addEventListener("close", () => {
     if ($("clubDialog").open) return;
     panelPages?.dispose(); panelPages = null;
+    backAction = null;
+    closeAction = null;
     document.body.classList.remove("dialog-open");
     document.dispatchEvent(new Event("club-panel-close"));
   });
@@ -86,12 +92,13 @@ export function toast(message) {
   el.hidden = false;
   toastTimer = setTimeout(() => { el.hidden = true; }, 3600);
 }
-export function panel(title, html, { wide = false, back = null } = {}) {
+export function panel(title, html, { wide = false, back = null, closeReturnsToBack = false } = {}) {
   const dialog = $("clubDialog");
   panelPages?.dispose(); panelPages = null;
   dialog.classList.remove("paged-dialog");
   backAction = back;
-  $("dialogBack").hidden = !back;
+  closeAction = closeReturnsToBack ? back : null;
+  $("dialogBack").hidden = !back || closeReturnsToBack;
   $("dialogTitle").textContent = title;
   $("dialogBody").onclick = null;
   $("dialogBody").innerHTML = html;
@@ -112,7 +119,16 @@ export function pagedPanel(title, toolbar, gridClass, template, first = 0) {
   return {body, pages};
 }
 export function closePanel() { $("clubDialog").close(); }
-export function showFish(fish, back = null) {
+function dismissPanel() {
+  const action = closeAction;
+  if (action) {
+    closeAction = null;
+    action();
+  } else {
+    closePanel();
+  }
+}
+export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
   sound("inspect", Math.max(0, rarityKeys.indexOf(fish.rarity)));
   const species = speciesByName.get(fish.name) || {};
   const water = waterById(fish.location || species.location);
@@ -129,7 +145,7 @@ export function showFish(fish, back = null) {
   }
   const art = fishArt(fish, true);
   panel(fish.name, `${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}</div>` : ""}
-    ${rarityLabel(fish.rarity)}<dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, {back});
+    ${rarityLabel(fish.rarity)}<dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, {back, closeReturnsToBack});
 }
 function profile() {
   const { enabled, ambience, volume } = settings();

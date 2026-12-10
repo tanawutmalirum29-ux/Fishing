@@ -40,7 +40,8 @@ export function guide(id, rarity = "all", query = "", first = 0) {
     const button = e.target.closest("[data-species]");
     if (!button) return;
     const index = pages.first;
-    showFish({ ...fishAt(id).find(f => f.name === button.dataset.species), location:id }, () => guide(id, rarity, query, index));
+    showFish({ ...fishAt(id).find(f => f.name === button.dataset.species), location:id },
+      () => guide(id, rarity, query, index), { closeReturnsToBack: true });
   };
 }
 export function showQuests() {

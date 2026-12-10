@@ -210,9 +210,20 @@ class FishingFlows(unittest.TestCase):
         species_name = specimen.get_attribute("data-species")
         specimen.click()
         expect(self.page.locator("#dialogTitle")).to_have_text(species_name)
-        self.page.locator("#dialogBack").click()
+        expect(self.page.locator("#dialogBack")).to_be_hidden()
+        self.page.locator("#dialogClose").click()
+        expect(self.page.locator("#clubDialog")).to_be_visible()
+        expect(self.page.locator("#dialogTitle")).to_contain_text("คู่มือปลา")
         expect(self.page.locator("#guideRarity")).to_have_value("cosmic")
+        expect(self.page.locator("#bookGrid [data-species]").first).to_be_visible()
+        # Closing a guide fish by Escape follows the same route as X.
+        self.page.locator("#bookGrid [data-species]").first.click()
+        expect(self.page.locator("#dialogBack")).to_be_hidden()
         self.page.keyboard.press("Escape")
+        expect(self.page.locator("#guideRarity")).to_have_value("cosmic")
+        # From the guide itself X/Escape must still close the modal.
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator("#clubDialog")).not_to_be_visible()
         self.page.locator("#audioButton").click()
         expect(self.page.locator("#audioButton")).to_have_attribute("aria-pressed", "false")
         self.page.locator("#profileButton").click()
@@ -229,6 +240,30 @@ class FishingFlows(unittest.TestCase):
         self.page.keyboard.press("Escape")
         self.page.locator("#tourButton").click()
         expect(self.page.locator("#tourClock")).to_be_visible()
+
+    def test_fish_detail_x_returns_to_filtered_guide_same_page(self):
+        self.home()
+        self.page.locator("#guideButton").click()
+        self.page.locator("#guideRarity").select_option("common")
+        self.page.locator("#guideSearch").fill("ปลา")
+        pager = self.page.locator("#bookPager [data-next]")
+        if not pager.is_disabled():
+            pager.click()
+        expected_page = self.page.locator("#bookPager [data-page]").inner_text()
+        expected_first = self.page.locator("#bookGrid [data-species]").first.get_attribute("data-species")
+        self.page.locator("#bookGrid [data-species]").first.click()
+        expect(self.page.locator("#dialogTitle")).to_have_text(expected_first)
+        expect(self.page.locator("#dialogBack")).to_be_hidden()
+        self.page.locator("#dialogClose").click()
+        expect(self.page.locator("#clubDialog")).to_be_visible()
+        expect(self.page.locator("#dialogTitle")).to_contain_text("คู่มือปลา")
+        expect(self.page.locator("#guideRarity")).to_have_value("common")
+        expect(self.page.locator("#guideSearch")).to_have_value("ปลา")
+        expect(self.page.locator("#bookPager [data-page]")).to_have_text(expected_page)
+        expect(self.page.locator("#bookGrid [data-species]").first).to_have_attribute("data-species", expected_first)
+        # The guide's X still exits normally.
+        self.page.locator("#dialogClose").click()
+        expect(self.page.locator("#clubDialog")).not_to_be_visible()
 
     def test_habitat_sound_changes_and_stops_in_settings(self):
         self.context.add_init_script("""(() => {
