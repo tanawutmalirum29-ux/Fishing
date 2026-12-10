@@ -413,6 +413,51 @@ class ScreenLayouts(unittest.TestCase):
                 self.page.locator("#dialogClose").click()
                 expect(self.page.locator("#clubDialog")).not_to_be_visible()
 
+    def test_touch_swipe_map_and_guide_without_selecting(self):
+        if os.getenv("BROWSER_ENGINE", "chromium") != "chromium":
+            self.skipTest("Native CDP touch input is Chromium-specific")
+        context = self.browser.new_context(viewport={"width":390,"height":720}, has_touch=True, is_mobile=True)
+        try:
+            page = context.new_page()
+            session = context.new_cdp_session(page)
+            page.goto(self.url + "index.html")
+            expect(page.locator("#locationButton")).to_be_enabled()
+            original_water = page.locator("#waterName").inner_text()
+            for button, cards in [("#locationButton", ".water-choice"), ("#guideButton", ".specimen")]:
+                with self.subTest(button=button):
+                    page.locator(button).tap()
+                    grid = page.locator("#bookGrid")
+                    expect(grid.locator(cards).first).to_be_visible()
+                    title = page.locator("#dialogTitle").inner_text()
+                    head = page.locator(".dialog-head").bounding_box()
+                    toolbar = page.locator(".book-toolbar").bounding_box()
+                    box = grid.bounding_box()
+                    x, y = int(box["x"] + box["width"] * .8), int(box["y"] + box["height"] * .2)
+                    session.send("Input.dispatchTouchEvent", {"type":"touchStart", "touchPoints":[{"x":x,"y":y}]})
+                    for distance in range(15, 181, 15):
+                        session.send("Input.dispatchTouchEvent", {"type":"touchMove", "touchPoints":[{"x":x-distance,"y":y}]})
+                    session.send("Input.dispatchTouchEvent", {"type":"touchEnd", "touchPoints":[]})
+                    page.wait_for_function("document.querySelector('#bookGrid').scrollLeft > 20")
+                    expect(page.locator("#dialogTitle")).to_have_text(title)
+                    expect(page.locator("#waterName")).to_have_text(original_water)
+                    self.assertEqual(page.locator(".dialog-head").bounding_box(), head)
+                    self.assertEqual(page.locator(".book-toolbar").bounding_box(), toolbar)
+                    self.assertEqual(page.evaluate("[scrollX,scrollY,document.querySelector('#dialogBody').scrollTop]"), [0,0,0])
+                    # Let the compositor finish the native fling before the next tap.
+                    page.evaluate("""() => new Promise(resolve => {
+                      const rail = document.querySelector('#bookGrid');
+                      let left = rail.scrollLeft, since = performance.now();
+                      function check(now) {
+                        if (rail.scrollLeft !== left) { left = rail.scrollLeft; since = now; }
+                        if (now - since >= 300) resolve(); else requestAnimationFrame(check);
+                      }
+                      requestAnimationFrame(check);
+                    })""")
+                    page.locator("#dialogClose").tap()
+                    expect(page.locator("#clubDialog")).not_to_be_visible()
+        finally:
+            context.close()
+
     def test_map_and_guide_fit_all_viewports(self):
         self.page.goto(self.url + "index.html")
         for button, cards in [("#locationButton", ".water-choice"), ("#guideButton", ".specimen")]:
