@@ -86,16 +86,22 @@ class CanvasAndAutoSale(unittest.TestCase):
                 # Deliberately miss the needle to display the retry control.
                 # The retry button shares the permanent meter slot.
                 self.page.evaluate("""() => new Promise((resolve, reject) => {
-                  const deadline = performance.now() + 5000;
+                  const deadline = performance.now() + 8000;
                   const tryMiss = () => {
-                    const zone = document.querySelector('#zone').getBoundingClientRect();
-                    const needle = document.querySelector('#needle').getBoundingClientRect();
-                    const center = needle.left + needle.width / 2;
-                    if (center < zone.left - 5 || center > zone.right + 5) {
+                    const phase = document.querySelector('#scene').dataset.state;
+                    if (phase === 'escaped') return resolve();
+                    if (phase === 'caught' || performance.now() > deadline)
+                      return reject(Error('failed to miss: ' + phase));
+                    const needle = parseFloat(document.querySelector('#needle').style.left);
+                    const zone = document.querySelector('#zone');
+                    const begin = parseFloat(zone.style.left);
+                    const end = begin + parseFloat(zone.style.width);
+                    // reel() accepts a tolerance of 0.8% on either side;
+                    // a >=3% gap avoids rAF timing differences in Firefox.
+                    if (needle < begin - 3 || needle > end + 3) {
                       document.querySelector('#actionButton').click();
-                      resolve();
-                    } else if (performance.now() > deadline) reject(Error('needle never outside'));
-                    else requestAnimationFrame(tryMiss);
+                    }
+                    requestAnimationFrame(tryMiss);
                   };
                   tryMiss();
                 })""")
