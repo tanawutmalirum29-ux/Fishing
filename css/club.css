@@ -192,10 +192,9 @@ dialog::backdrop { background: #102e27a3; }
 .water-choice { position: relative; text-align: left; display: flex; flex-direction: column; gap: 0; padding: 0; background: #f6f6ed; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
 .water-choice:hover, .water-choice.chosen { border-color: #407c54; }
 .water-choice.chosen { box-shadow: 0 0 0 1px #407c54; }
-.water-choice img { width: 100%; aspect-ratio: 2.05; object-fit: cover; }
-.water-choice > span { display: grid; gap: 2px; padding: 7px 9px; }
-.water-choice strong { line-height: 1.35; }
-.water-choice small { color: var(--muted); }
+.water-choice .water-thumb { display: block; min-width: 0; min-height: 0; overflow: hidden; background: #dfe8d9; }
+.water-choice .water-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.water-choice .water-name { position: relative; z-index: 1; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; padding: 5px 9px; background: #fffdf5; color: #264336; border-top: 1px solid #dce4d5; font-size: clamp(12px,1.15vw,15px); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .water-choice > .icon { position: absolute; top: 6px; right: 6px; border-radius: 50%; background: var(--card); color: var(--green); }
 .detail-art { height: 175px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; }
 .detail-list { margin: 8px 0; }
@@ -516,8 +515,8 @@ dialog.paged-dialog { height: min(84vh,700px); height: min(84dvh,700px); }
 .book-toolbar select { max-width: 37%; }
 .paged-dialog .water-grid { --tile-width: 175px; --tile-height: 125px; }
 .water-grid .water-choice { min-height: 0; display: grid; grid-template: minmax(0,1fr) auto / minmax(0,1fr); }
-.water-grid .water-choice img { height: 100%; aspect-ratio: auto; }
-.water-grid .water-choice strong,.guide-grid .caption strong { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.water-grid .water-thumb { height: 100%; }
+.guide-grid .caption strong { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .guide-grid { --tile-width: 150px; --tile-height: 160px; }
 .guide-grid .specimen { display: grid; height: 100%; grid-template-rows: minmax(0,1fr) auto; }
 .guide-grid .art-pad { min-height: 0; height: 100%; }
