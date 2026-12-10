@@ -120,7 +120,21 @@ button.item-display:hover .gear-art { transform: scale(1.04); }
 .fit-scale i { position: absolute; height: 100%; min-width: 1px; background: #628866; }
 .fit-endpoints { display: flex; justify-content: space-between; }
 .fit-note, .fit-effect { margin-top: 8px; }
-.fit-effect { font-size: 14px; }
+.fit-effect { font-size: 13px; }
+.fit-odds-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.fit-odds-controls label { display: grid; gap: 3px; font-size: 12px; min-width: 0; }
+.fit-odds-controls select, .fit-odds-controls .club-select { width: 100%; min-width: 0; }
+.fit-odds-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 12px; font-variant-numeric: tabular-nums; table-layout: fixed; }
+.fit-odds-table caption { font-weight: 600; text-align: left; padding-bottom: 3px; }
+.fit-odds-table th, .fit-odds-table td { border-bottom: 1px solid #dce4d5; text-align: right; padding: 2px 3px; overflow-wrap: anywhere; }
+.fit-odds-table th:first-child { text-align: left; width: 25%; }
+#dialogBody:has(#fitOdds) .fit-art { height: clamp(35px, 7vh, 65px); }
+#dialogBody:has(#fitOdds) .fit-stats { margin: 5px 0 3px; gap: 4px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+#dialogBody:has(#fitOdds) .fit-stats > div { padding: 3px 5px; }
+#dialogBody:has(#fitOdds) .fit-stats dd { font-size: 13px; }
+#dialogBody:has(#fitOdds) .fit-scale { margin-top: 4px; }
+#dialogBody:has(#fitOdds) .fit-note, #dialogBody:has(#fitOdds) .fit-effect { margin-top: 3px; font-size: 12px; }
+#dockOdds { border: 0; background: transparent; padding: 0; color: inherit; cursor: pointer; text-align: left; }
 
 @media (max-width: 760px) {
   .shop-grid { --tile-width: 147px; --tile-height: 174px; }
