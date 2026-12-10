@@ -114,7 +114,7 @@ class GameVisualQuality(unittest.TestCase):
           const { fishingPool, displayOdds } = await import('./js/locations.js');
           const { rods, lures } = await import('./js/equipment.js');
           return displayOdds(fishingPool('river', rods[0], lures[0], null))
-            .map(row => row.possible ? row.percent+'%' : '0% · ตกไม่ได้');
+            .map(row => row.possible && Number(row.percent) !== 0 ? row.percent+'%' : '0%');
         }""")
         displayed = self.page.locator("#fitOdds tbody tr td:first-of-type").all_text_contents()
         self.assertEqual(actual, displayed)
@@ -124,7 +124,7 @@ class GameVisualQuality(unittest.TestCase):
           select.dispatchEvent(new Event('change',{bubbles:true}));
         }""")
         expect(self.page.locator("#fitOdds thead")).to_contain_text("จำลอง Lv.3")
-        expect(self.page.locator("#fitOdds tbody tr").first.locator("td").last).to_have_text("0% · ตกไม่ได้")
+        expect(self.page.locator("#fitOdds tbody tr").first.locator("td").last).to_have_text("0%")
         self.page.locator("#dialogClose").click()
         self.page.evaluate("""async () => {
           const {changeSave} = await import('./js/save.js');

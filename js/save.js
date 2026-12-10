@@ -1,5 +1,5 @@
 import { catchXP, priceOf } from "./economy.js";
-import { catalog, equipped, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
+import { catalog, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, retiredSpeciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
 export { priceOf };
@@ -126,6 +126,22 @@ export function equipItems({ rod, lure }) {
     if (rod !== undefined) tackle.rod = rod;
     if (lure !== undefined) tackle.lure = lure;
     return true;
+  });
+}
+// Quote again under the existing save lock. No partial purchase or equip
+// on insufficient funds, invalid IDs or a stale quote that would cost more.
+export function purchaseLoadout(selection, maxCost) {
+  const requested = {rod:selection.rod, lure:selection.lure};
+  return changeSave(state => {
+    const quote = loadoutQuote(state.tackle, requested);
+    if (!quote || !Number.isFinite(maxCost) || quote.cost > maxCost || state.money < quote.cost)
+      return {ok:false, cost:0};
+    state.money -= quote.cost;
+    for (const {kind, item} of quote.missing)
+      (kind === "rod" ? state.tackle.ownedRods : state.tackle.ownedLures).push(item.id);
+    state.tackle.rod = quote.rod.id;
+    state.tackle.lure = quote.lure.id;
+    return {ok:true, cost:quote.cost};
   });
 }
 export function claimEmergencyBait() {

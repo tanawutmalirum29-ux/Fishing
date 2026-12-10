@@ -114,6 +114,44 @@ class ScreenLayouts(unittest.TestCase):
         }""", selectors)
         self.assertEqual(issues, [])
 
+    def test_fitting_room_fits_without_scrolling(self):
+        self.page.goto(self.url + "shop.html")
+        expect(self.page.locator("#tryLoadout")).to_be_visible()
+        self.page.locator("#tryLoadout").click()
+        # A long specialist name/effect, long location name, and maximum
+        # combined purchase price exercise worst-case wrapping.
+        self.page.locator('[data-fit="rod"]').select_option("sovereign")
+        self.page.locator('[data-fit="lure"]').select_option("eclipse")
+        self.page.locator("#fitWater").select_option("mooncrater")
+        self.page.locator("#fitBuff").select_option("3")
+        expect(self.page.locator("#wearSet")).to_have_attribute("data-cost", "135000000")
+        for width, height in VIEWPORTS:
+            with self.subTest(viewport=(width,height)):
+                self.resize(width,height)
+                expect(self.page.locator("#fitOdds tbody tr")).to_have_count(7)
+                issues = self.page.evaluate("""() => {
+                  const dlg = document.querySelector('#clubDialog');
+                  const body = document.querySelector('#dialogBody');
+                  const b = body.getBoundingClientRect();
+                  const issues = [];
+                  for (const el of dlg.querySelectorAll('.fit-art,.fit-stats > div,.fit-effect,.fit-odds-table tr,.fit-layout .club-select-trigger,#wearSet')) {
+                    const r = el.getBoundingClientRect();
+                    if (r.width < 2 || r.height < 2 || r.left < b.left-1 || r.right > b.right+1 ||
+                        r.top < b.top-1 || r.bottom > b.bottom+1)
+                      issues.push(el.className + ' ' + el.textContent + ' ' + [r.x,r.y,r.width,r.height].map(Math.round));
+                    if (el.scrollWidth > el.clientWidth+2 && !el.classList.contains('club-select-trigger'))
+                      issues.push('horizontal overflow '+el.textContent);
+                  }
+                  if (body.scrollHeight > body.clientHeight+1 || body.scrollWidth > body.clientWidth+1)
+                    issues.push('body overflow '+[body.scrollHeight,body.clientHeight,body.scrollWidth,body.clientWidth]);
+                  if (dlg.scrollHeight > dlg.clientHeight+1) issues.push('dialog overflow');
+                  if (dlg.getBoundingClientRect().bottom > innerHeight+1 || scrollX || scrollY)
+                    issues.push('viewport overflow');
+                  return issues;
+                }""")
+                self.assertEqual(issues, [])
+        self.page.locator("#dialogClose").click()
+
     def test_five_screens_fit_without_document_scroll(self):
         for route, selectors in CONTROLS.items():
             self.page.goto(self.url + route)
