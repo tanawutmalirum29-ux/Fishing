@@ -1,64 +1,27 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="th">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>พิพิธภัณฑ์ปลา</title>
-<link rel="stylesheet" href="./css/museumตกปลา.css" />
-<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6ee"><title>พิพิธภัณฑ์ · Cast Club</title>
+  <link rel="icon" href="./assets/ui/bobber.png"><link rel="stylesheet" href="./css/club.css">
+  <script type="module" src="./museumตกปลา.js"></script>
 </head>
-<body>
-
-  <!-- ============ Header bar ============ -->
-  <header class="app-header">
-    <div class="app-header__title"><span class="emoji">🏛️</span> พิพิธภัณฑ์ปลา</div>
-    <div class="app-header__right">
-      <a href="indexตกปลา.html" class="back-btn btn-ghost btn">⬅ กลับสู่เกม</a>
+<body data-page="museum">
+  <header id="clubHeader" class="site-bar"></header>
+  <main class="wrap collection-page">
+    <div class="page-title"><h1>พิพิธภัณฑ์ปลา <i class="title-waves" aria-hidden="true"></i></h1>
+      <a class="soft-btn" href="./index.html"><i class="icon i-arrow-left" aria-hidden="true"></i> กลับท่าตกปลา</a></div>
+    <section class="collection-summary moss">
+      <span class="summary-icon"><i class="icon i-journal-bookmark" aria-hidden="true"></i></span>
+      <div><h2>สมุดสะสมสายพันธุ์</h2><p id="collectionCount"></p></div>
+      <strong id="collectionValue"></strong>
+    </section>
+    <div class="collection-tools"><label class="search-field"><i class="icon i-search" aria-hidden="true"></i>
+      <input id="search" type="search" aria-label="ค้นหาชื่อปลา" placeholder="ค้นหาชื่อปลา"></label>
+      <label class="sort-label">เรียงตาม <select id="sort"><option value="rarity">ความหายาก</option><option value="weight">น้ำหนัก</option><option value="name">ชื่อปลา</option></select></label>
     </div>
-  </header>
-
-  <main class="page">
-    <div class="hero">
-      <h1>🏛️ ห้องแสดงปลาที่เคยจับได้</h1>
-      <p>กรองตามระดับความหายาก แล้วดูสถิติของแต่ละชนิด</p>
-    </div>
-
-    <div class="filter-buttons">
-      <button data-rarity="all" onclick="filterFish('all')">ทั้งหมด</button>
-      <button data-rarity="common" onclick="filterFish('common')">คอมมอน</button>
-      <button data-rarity="rare" onclick="filterFish('rare')">แรร์</button>
-      <button data-rarity="epic" onclick="filterFish('epic')">อีปิค</button>
-      <button data-rarity="legendary" onclick="filterFish('legendary')">เลเจนดารี</button>
-      <button data-rarity="mythical" onclick="filterFish('mythical')">มิธิคอล</button>
-      <button data-rarity="secret" onclick="filterFish('secret')">ซีเคร็ต</button>
-      <button data-rarity="cosmic" onclick="filterFish('cosmic')">คอสมิก</button>
-    </div>
-
-    <table id="museumTable">
-      <thead>
-        <tr>
-          <th>ชื่อปลา</th>
-          <th>จำนวนที่ตกได้</th>
-          <th>น้ำหนักมากที่สุด (กก.)</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+    <div id="filters" class="filters" aria-label="กรองตามความหายาก"></div>
+    <div id="collectionGrid" class="collection-grid"></div>
   </main>
-
-  <script src="auth.js"></script>
-  <script>
-    window.addEventListener("fishing-auth-ready", () => {
-      const fishScript = document.createElement("script");
-      fishScript.src = "js/fishDataตกปลา.js";
-      fishScript.onload = () => {
-        const pageScript = document.createElement("script");
-        pageScript.src = "museumตกปลา.js";
-        document.body.appendChild(pageScript);
-      };
-      document.body.appendChild(fishScript);
-    }, { once: true });
-  </script>
-
-</body>
-</html>
+  <footer id="clubFooter"></footer>
+</body></html>

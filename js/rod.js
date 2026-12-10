@@ -1,0 +1,52 @@
+const canvas = document.querySelector("#rod");
+const ctx = canvas.getContext("2d");
+let state = "ready", pull = 0;
+
+function draw() {
+  const width = 600;
+  const height = Math.round(width * canvas.clientHeight / Math.max(1,canvas.clientWidth));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width; canvas.height = height;
+  }
+  ctx.clearRect(0,0,width,height);
+  const line = (points, color, weight) => {
+    ctx.beginPath();
+    ctx.moveTo(points[0][0]*width, points[0][1]*height);
+    for (const [x,y] of points.slice(1)) ctx.lineTo(x*width,y*height);
+    ctx.strokeStyle = color; ctx.lineWidth = weight; ctx.lineCap = "round"; ctx.stroke();
+  };
+  const lifting = state === "casting" || state === "caught";
+  const bend = state === "reeling" ? 0.045 + pull*0.035 : 0;
+  const tip = lifting ? [0.81,0.34] : [0.72,0.48+bend];
+  const mid = lifting ? [0.86,0.54] : [0.82,0.59+bend*0.3];
+  const grip = [0.95,0.91];
+  if (["ready","waiting","reeling"].includes(state)) {
+    const endY = height*.73 - 15;
+    ctx.beginPath();
+    ctx.moveTo(tip[0]*width, tip[1]*height);
+    ctx.quadraticCurveTo(width*.63,height*(state === "reeling" ? .57 : .64),width*.53,endY);
+    ctx.strokeStyle = "rgba(26,60,60,.46)"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = "rgba(246,250,220,.8)"; ctx.lineWidth = .75; ctx.stroke();
+  }
+  line([[1.016,1.07],grip,mid,tip],"#20352f",3.4);
+  line([grip,mid,tip],"#ccab67",1.45);
+  line([[1.016,1.07],grip],"#493422",7);
+  line([[1.015,1.065],grip],"#c88a51",4.6);
+  line([[.991,1.012],[.979,.982]],"#6c5138",4.8);
+  line([[.953,.92],[.943,.89]],"#d9be87",3.1);
+  for (const t of [.30,.59,.83]) {
+    const a = t < .59 ? grip : mid;
+    const b = t < .59 ? mid : tip;
+    const f = t < .59 ? t/.59 : (t-.59)/.41;
+    const x = a[0] + (b[0]-a[0])*f, y = a[1]+(b[1]-a[1])*f;
+    line([[x-.001,y+.011],[x+.004,y+.003]],"#3a4a42",1.6);
+  }
+  ctx.fillStyle = "#32433d"; ctx.beginPath(); ctx.ellipse(.947*width,.952*height,5,4,-.5,0,2*Math.PI); ctx.fill();
+  ctx.fillStyle = "#b6b39a"; ctx.beginPath(); ctx.arc(.946*width,.947*height,2.1,0,2*Math.PI); ctx.fill();
+}
+new ResizeObserver(draw).observe(canvas);
+export function poseRod(next, tension = 0) {
+  state = next;
+  pull = tension;
+  draw();
+}

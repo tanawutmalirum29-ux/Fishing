@@ -1,4 +1,4 @@
-const fishData = {
+export const fishData = {
       river: [
     // Common
     { name: "ปลากระดี่", minWeight: 0.1, maxWeight: 1, rarity: "common" },

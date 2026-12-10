@@ -1,0 +1,241 @@
+import json
+import os
+import threading
+import unittest
+from datetime import datetime, timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class StaticFiles(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class FishingFlows(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(
+            ("127.0.0.1", 0), partial(StaticFiles, directory=str(ROOT))
+        )
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_port}/"
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(
+            executable_path=os.getenv("CHROMIUM_EXECUTABLE") or None
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def setUp(self):
+        self.context = self.browser.new_context(timezone_id="UTC")
+        self.errors = []
+        self.context.on("page", lambda p: p.on("pageerror", lambda e: self.errors.append(str(e))))
+        self.page = self.context.new_page()
+        self.page.clock.set_fixed_time(datetime(2025, 1, 8, 13, 42, tzinfo=timezone.utc))
+
+    def tearDown(self):
+        self.context.close()
+        self.assertEqual(self.errors, [])
+
+    def seed(self, values):
+        # Fixtures run once per origin so navigating or opening a second tab exercises real saves.
+        self.context.add_init_script(
+            """(() => {
+              if (localStorage.getItem('test.seed')) return;
+              for (const [key, value] of Object.entries(%s)) {
+                localStorage.setItem(key, JSON.stringify(value));
+              }
+              localStorage.setItem('test.seed', '1');
+            })()""" % json.dumps(values, ensure_ascii=False)
+        )
+
+    def home(self):
+        self.page.goto(self.url)
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+
+    def saved(self):
+        return self.page.evaluate("JSON.parse(localStorage.getItem('gameData'))")
+
+    def land_fish(self):
+        self.page.wait_for_selector('#scene[data-state="reeling"]')
+        # Use the visible meter and actual action button even when CI frames arrive late.
+        self.page.evaluate("""() => new Promise((resolve, reject) => {
+          const deadline = performance.now() + 30000;
+          function hit() {
+            const phase = document.querySelector('#scene').dataset.state;
+            if (phase === 'caught') return resolve();
+            if (phase === 'escaped' || performance.now() > deadline) return reject(Error(phase));
+            if (phase === 'reeling') {
+              const zone = document.querySelector('#zone').getBoundingClientRect();
+              const needle = document.querySelector('#needle').getBoundingClientRect();
+              const x = needle.x + needle.width / 2;
+              if (x > zone.left + 3 && x < zone.right - 3) {
+                document.querySelector('#actionButton').click();
+              }
+            }
+            requestAnimationFrame(hit);
+          }
+          hit();
+        })""")
+
+    def test_cast_catch_quest_museum_and_sale(self):
+        self.seed({"quests": [{"id": 0, "description": "จับปลา 1 ตัว", "type": "catchCount",
+                               "target": 1, "progress": 0, "rewardMoney": 100, "rewardXP": 10}]})
+        self.home()
+        self.page.keyboard.press("Space")
+        self.land_fish()
+        state = self.saved()
+        self.assertEqual(state["money"], 1300)
+        self.assertEqual(state["totalCasts"]["value"], 1)
+        fish = state["inventory"][0]
+        self.assertGreater(fish["weight"], 0)
+        self.assertEqual(state["museum"][fish["name"]]["count"], 1)
+        tour = self.page.evaluate("JSON.parse(localStorage.getItem('tournamentData'))")
+        self.assertEqual(next(q["progress"] for q in tour["quests"] if q["id"] == 3), 1)
+        expect(self.page.locator("#recentList")).to_contain_text(fish["name"])
+        self.page.locator('nav a[href*="storage"]').click()
+        self.page.locator("[data-sell]").click()
+        self.page.locator("#cancelSale").click()
+        self.assertEqual(len(self.saved()["inventory"]), 1)
+        self.page.locator("#sellBatch").click()
+        self.page.locator("#confirmSale").click()
+        expect(self.page.locator(".collection-empty")).to_be_visible()
+        self.assertGreater(self.saved()["money"], 1300)
+        self.page.locator('nav a[href*="museum"]').click()
+        self.page.locator("[data-species]").click()
+        expect(self.page.locator("#dialogTitle")).to_have_text(fish["name"])
+        expect(self.page.locator("#dialogBody")).to_contain_text("วันที่ทำสถิติ")
+        self.page.reload()
+        expect(self.page.locator("#collectionCount")).to_contain_text("ค้นพบ 1")
+
+    def test_escape_and_retry_charge_once(self):
+        self.seed({"gameData": {"money": 5000}})
+        self.home()
+        self.page.locator("#actionButton").click()
+        self.page.wait_for_selector('#scene[data-state="reeling"]')
+        expect(self.page.locator("#locationButton")).to_be_disabled()
+        self.page.evaluate("""() => new Promise(resolve => {
+          function miss() {
+            const z = document.querySelector('#zone').getBoundingClientRect();
+            const n = document.querySelector('#needle').getBoundingClientRect();
+            if (n.right < z.left - 20 || n.left > z.right + 20) {
+              document.querySelector('#actionButton').click();
+              return resolve();
+            }
+            requestAnimationFrame(miss);
+          }
+          miss();
+        })""")
+        expect(self.page.locator("#retryButton")).to_be_visible()
+        escaped_name = self.page.locator("#phaseHint").inner_text().split(" หลุด")[0]
+        self.assertEqual(self.saved()["money"], 4700)
+        self.page.locator("#retryButton").click()
+        self.land_fish()
+        self.assertEqual(self.saved()["money"], 3200)
+        self.assertEqual(self.saved()["inventory"][0]["name"], escaped_name)
+
+    def test_legacy_save_and_overlapping_sales(self):
+        small = {"name": "ปลากระดี่", "weight": 1, "rarity": "common"}
+        large = {"name": "ปลากราย", "weight": 9, "rarity": "rare"}
+        self.seed({"gameData": {"money": 10, "totalCasts": 2, "totalWeight": 10,
+                               "heaviestFish": large, "inventory": [small, large],
+                               "museum": {small["name"]: {"count": 1, "heaviest": 1}},
+                               "playerId": "P-legacy", "customField": 27}})
+        self.page.goto(self.url + "storageตกปลา.html")
+        expect(self.page.locator(".fish-card")).to_have_count(2)
+        self.page.locator('[data-filter="common"]').click()
+        self.page.locator("#sellBatch").click()
+        other = self.context.new_page()
+        other.goto(self.url + "storageตกปลา.html")
+        # The second tab sells the same common fish from a sorted list.
+        other.locator(".fish-card").filter(has_text=small["name"]).locator("[data-sell]").click()
+        other.locator("#confirmSale").click()
+        expect(other.locator(".fish-card")).to_have_count(1)
+        self.page.locator("#confirmSale").click()
+        expect(self.page.locator("#clubDialog")).not_to_be_visible()
+        state = self.saved()
+        self.assertEqual([f["name"] for f in state["inventory"]], [large["name"]])
+        self.assertEqual(state["money"], 16)
+        self.assertEqual(state["totalCasts"]["value"], 2)
+        self.assertEqual(state["customField"], 27)
+        self.assertEqual(state["playerId"], "P-legacy")
+        self.page.goto(self.url + "indexตกปลา.html")
+        expect(self.page.locator("#statRecord")).to_have_text("9 กก.")
+        expect(self.page.locator("#statWeight")).to_have_text("10 กก.")
+        self.page.locator("#actionButton").click()
+        expect(self.page.locator("#phaseHint")).to_contain_text("ขายปลาในคลัง")
+        self.assertEqual(self.saved()["money"], 16)
+
+    def test_mobile_locations_guide_and_settings(self):
+        self.page.set_viewport_size({"width": 360, "height": 780})
+        self.home()
+        self.page.locator("#locationButton").click()
+        expect(self.page.locator("[data-water]")).to_have_count(13)
+        # Decode all thirteen assets, including the offscreen choices.
+        self.assertTrue(self.page.locator(".water-choice img").evaluate_all(
+            "(images) => Promise.all(images.map(i => {i.loading='eager'; return i.decode()})).then(() => images.every(i => i.naturalWidth > 0))"
+        ))
+        self.page.locator('[data-water="frostlake"]').click()
+        expect(self.page.locator("#waterName")).to_have_text("ทะเลสาบน้ำแข็ง")
+        self.page.locator("#guideButton").click()
+        self.page.locator('[data-filter="cosmic"]').click()
+        specimen = self.page.locator("#guideResults [data-species]").first
+        species_name = specimen.get_attribute("data-species")
+        specimen.click()
+        expect(self.page.locator("#dialogTitle")).to_have_text(species_name)
+        self.page.locator("#dialogBack").click()
+        expect(self.page.locator('[data-filter="cosmic"]')).to_have_attribute("aria-pressed", "true")
+        self.page.keyboard.press("Escape")
+        self.page.locator("#audioButton").click()
+        expect(self.page.locator("#audioButton")).to_have_attribute("aria-pressed", "false")
+        self.page.locator("#profileButton").click()
+        self.page.locator("#settingMotion").select_option("low")
+        self.page.keyboard.press("Escape")
+        self.page.reload()
+        expect(self.page.locator("#waterName")).to_have_text("ทะเลสาบน้ำแข็ง")
+        expect(self.page.locator("#audioButton")).to_have_attribute("aria-pressed", "false")
+        expect(self.page.locator("html")).to_have_attribute("data-motion", "low")
+        self.assertEqual(self.page.evaluate("document.documentElement.scrollWidth"), 360)
+        self.page.locator("#questButton").click()
+        self.page.locator("#rerollBtn").click()
+        expect(self.page.locator("#rerollBtn")).to_be_disabled()
+        self.page.keyboard.press("Escape")
+        self.page.locator("#tourButton").click()
+        expect(self.page.locator("#tourClock")).to_be_visible()
+
+    def test_sound_reaches_audio_graph_only_while_enabled(self):
+        self.context.add_init_script("""(() => {
+          window.testAudio = { tones:0, noise:0 };
+          for (const [name, counter] of [['OscillatorNode','tones'],['AudioBufferSourceNode','noise']]) {
+            const proto = window[name].prototype;
+            const start = proto.start;
+            proto.start = function(...args) { window.testAudio[counter]++; return start.apply(this,args); };
+          }
+        })()""")
+        self.home()
+        self.page.locator("#actionButton").click()
+        self.page.wait_for_selector('#scene[data-state="reeling"]')
+        self.assertGreaterEqual(self.page.evaluate("testAudio.tones"), 2)
+        self.assertGreaterEqual(self.page.evaluate("testAudio.noise"), 2)
+        self.page.locator("#audioButton").click()
+        previous = self.page.evaluate("({...testAudio})")
+        self.land_fish()
+        self.assertEqual(self.page.evaluate("testAudio"), previous)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -102,6 +102,7 @@
     saveCachedProfile(profile);
     window.gameAuth.profile = profile;
     updateHeaderUI(profile);
+    document.dispatchEvent(new Event("club-profile"));
   }
 
   async function signInWithGoogle() {
@@ -171,16 +172,6 @@
     }
   }
 
-  async function startGame() {
-    const module = await import("./scriptfishing.js");
-    window.startFishing = module.startFishing;
-    window.tryCatchFish = module.tryCatchFish;
-    window.changeLocation = module.changeLocation;
-    window.openProfile = module.openProfile;
-    window.closeProfile = module.closeProfile;
-    window.dispatchEvent(new Event("fishing-auth-ready"));
-  }
-
   function boot() {
     const cachedProfile = loadCachedProfile();
 
@@ -202,13 +193,6 @@
 
     bindHeaderButtons();
     updateHeaderUI(cachedProfile);
-
-    // เกมเล่นได้ทันทีไม่บังคับล็อกอิน
-    if (byId("gameShell")) {
-      startGame();
-    } else {
-      window.dispatchEvent(new Event("fishing-auth-ready"));
-    }
 
     // ถ้าเปิดใช้ Google Login แล้ว ให้เช็คสถานะล็อกอินจริงจาก Firebase เงียบๆ
     // เผื่อผู้เล่นเคยล็อกอินไว้ (auto sign-in) โดยไม่กระทบการเล่นเกมตอนนี้

@@ -1,0 +1,122 @@
+import { generateAllQuests } from "./quest/questData.js";
+import { awardXP, changeSave, stored } from "./save.js";
+import { locationList } from "./locationตกปลา.js";
+
+const pool = generateAllQuests();
+export const rerollDelay = 5 * 60 * 1000;
+const dailyChallenges = [
+  { id: 1, type: "catchRarity", rarity: "common", target: 150, rewardPoints: 90, desc: "จับปลาระดับธรรมดา 150 ตัว" },
+  { id: 2, type: "catchRarity", rarity: "rare", target: 60, rewardPoints: 80, desc: "จับปลาหายาก 60 ตัว" },
+  { id: 3, type: "catchLocation", location: "river", target: 100, rewardPoints: 110, desc: "จับปลาในลำธาร 100 ตัว" },
+  { id: 4, type: "catchStatus", status: "ทอง", target: 20, rewardPoints: 125, desc: "จับปลาสถานะทอง 20 ตัว" },
+  { id: 5, type: "multi", conditions: [{field:"weight",op:">=",value:0.1}], target: 50000, sumWeight: true, rewardPoints: 150, desc: "สะสมน้ำหนักปลาให้ได้ 50,000 กก." },
+  { id: 6, type: "multi", conditions: [{field:"rarity",op:"=",value:"rare"},{field:"status",op:"=",value:"ทอง"},{field:"weight",op:">=",value:0.1}], target: 1200, sumWeight: true, rewardPoints: 175, desc: "สะสมน้ำหนักปลาหายากสถานะทอง 1,200 กก." },
+  { id: 7, type: "multiLocationRarity", rarity: "rare", targetPerLocation: 10, rewardPoints: 225, desc: "จับปลาหายากให้ได้แหล่งละ 10 ตัว ทุกแหล่งน้ำ" }
+];
+
+function pickQuest(used) {
+  // An index into a large generated pool is cheaper than sorting the whole pool.
+  let index = Math.floor(Math.random() * pool.length);
+  while (used.has(pool[index].id)) index = (index + 1) % pool.length;
+  return { ...pool[index], progress: 0, completed: false };
+}
+function dealQuests() {
+  const used = new Set();
+  return Array.from({length: 8}, () => {
+    const q = pickQuest(used);
+    used.add(q.id);
+    return q;
+  });
+}
+export function quests() {
+  const list = stored("quests", []);
+  if (Array.isArray(list) && list.length) return list;
+  const fresh = dealQuests();
+  localStorage.setItem("quests", JSON.stringify(fresh));
+  return fresh;
+}
+export function rerollRemaining() {
+  return Math.max(0, Number(localStorage.getItem("lastQuestReroll") || 0) + rerollDelay - Date.now());
+}
+export function reroll() {
+  return changeSave(() => {
+    if (rerollRemaining() > 0) return false;
+    localStorage.setItem("quests", JSON.stringify(dealQuests()));
+    localStorage.setItem("lastQuestReroll", String(Date.now()));
+    return true;
+  });
+}
+const fieldByType = {
+  catchRarity: "rarity", catchFishName: "fishName", catchLocation: "location", catchStatus: "status"
+};
+function matches(q, fish) {
+  if (q.type === "catchCount") return true;
+  if (q.type === "catchWeight") return fish.weight >= q.minWeight;
+  if (q.type === "multi") return q.conditions.every(({field, op, value}) => {
+    const actual = fish[field];
+    if (op === "=") return actual === value;
+    if (op === ">=") return actual >= value;
+    if (op === "<=") return actual <= value;
+    if (op === ">") return actual > value;
+    return op === "<" && actual < value;
+  });
+  const field = fieldByType[q.type];
+  return field && q[field] === fish[field];
+}
+export function tournament() {
+  const old = stored("tournamentData", {});
+  const data = { points: 0, leaderboard: [], ...old };
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  if (!data.quests?.length || !(data.lastQuestReset >= midnight.getTime())) {
+    for (const q of data.quests || []) {
+      if (!q.completed && q.target > 0) data.points += Math.floor(q.rewardPoints * (q.progress || 0) / q.target);
+    }
+    data.quests = dailyChallenges.map(q => ({ ...q, progress: 0, completed: false }));
+    data.lastQuestReset = Date.now();
+    saveTournament(data);
+  }
+  return data;
+}
+function saveTournament(data) {
+  localStorage.setItem("tournamentData", JSON.stringify(data));
+  window.gameAuth?.syncTournament?.(data);
+}
+
+// Called within the same save transaction as a landed fish.
+export function progressCatch(state, catchItem) {
+  const fish = { ...catchItem, fishName: catchItem.name };
+  const tasks = quests();
+  const used = new Set(tasks.map(q => q.id));
+  let completed = 0;
+  tasks.forEach((q, index) => {
+    if (q.completed || !matches(q, fish)) return;
+    q.progress = (q.progress || 0) + (q.sumWeight ? fish.weight : 1);
+    if (q.progress < q.target) return;
+    state.money += q.rewardMoney || 0;
+    awardXP(state, q.rewardXP || 0);
+    const next = pickQuest(used);
+    used.add(next.id);
+    tasks[index] = next;
+    completed++;
+  });
+  localStorage.setItem("quests", JSON.stringify(tasks));
+  const tour = tournament();
+  for (const q of tour.quests) {
+    if (q.completed) continue;
+    const byLocation = q.type === "multiLocationRarity";
+    if (byLocation && fish.rarity === q.rarity) {
+      q.locationProgress ||= {};
+      q.locationProgress[fish.location] = Math.min(q.targetPerLocation, (q.locationProgress[fish.location] || 0) + 1);
+      q.progress = Object.values(q.locationProgress).filter(count => count >= q.targetPerLocation).length;
+    } else if (matches(q, fish)) {
+      q.progress = Number(((q.progress || 0) + (q.sumWeight ? fish.weight : 1)).toFixed(2));
+    }
+    if (q.progress >= (byLocation ? locationList.length : q.target)) {
+      q.completed = true;
+      tour.points += q.rewardPoints;
+    }
+  }
+  saveTournament(tour);
+  return completed;
+}

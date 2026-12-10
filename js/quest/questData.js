@@ -1,3 +1,5 @@
+import { fishData } from "../fishDataตกปลา.js";
+
 // === questData.js ===
 // สร้างเควสทั้งหมดจาก "ฟังก์ชันเจน" แทนการก็อปวาง object ซ้ำ ๆ หลายพันชุด
 // (ของเดิมมีไฟล์ questDataตกปลา0.js - questDataตกปลา705.js รวมกันกว่า 18,000 เควส

@@ -1,54 +1,27 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="th">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>คลังปลา</title>
-<link rel="stylesheet" href="./css/storageตกปลา.css" />
-<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6ee"><title>คลังปลา · Cast Club</title>
+  <link rel="icon" href="./assets/ui/bobber.png"><link rel="stylesheet" href="./css/club.css">
+  <script type="module" src="./storageตกปลา.js"></script>
 </head>
-<body>
-
-  <!-- ============ Header bar ============ -->
-  <header class="app-header">
-    <div class="app-header__title"><span class="emoji">📦</span> คลังปลา</div>
-    <div class="app-header__right">
-      <div class="money-pill" id="moneyDisplay">💰 <span id="moneyAmount">0</span> G</div>
+<body data-page="storage">
+  <header id="clubHeader" class="site-bar"></header>
+  <main class="wrap collection-page">
+    <div class="page-title"><h1>คลังปลา <i class="title-waves" aria-hidden="true"></i></h1>
+      <a class="soft-btn" href="./index.html"><i class="icon i-arrow-left" aria-hidden="true"></i> กลับท่าตกปลา</a></div>
+    <section class="collection-summary sand">
+      <span class="summary-icon"><i class="icon i-backpack2" aria-hidden="true"></i></span>
+      <div><h2>ปลาที่เก็บไว้</h2><p id="collectionCount"></p></div>
+      <strong id="collectionValue"></strong>
+    </section>
+    <div class="collection-tools"><label class="search-field"><i class="icon i-search" aria-hidden="true"></i>
+      <input id="search" type="search" aria-label="ค้นหาชื่อปลา" placeholder="ค้นหาชื่อปลา"></label>
+      <button class="soft-btn sell-batch" id="sellBatch">ขายปลาที่แสดง</button>
     </div>
-  </header>
-
-  <main class="page">
-    <div class="hero">
-      <h1>📦 คลังปลาของคุณ</h1>
-      <p>เลือกขายทีละตัว หรือขายยกล็อตตามความหายาก</p>
-    </div>
-
-    <div id="rarityButtons"></div>
-
-    <div class="action-row">
-      <button id="sellAllBtn" class="btn-gold">ขายทั้งหมด</button>
-      <button id="confirmSellBtn" class="btn-danger">ยืนยันการขาย</button>
-    </div>
-
-    <div id="storageGrid" class="fish-grid"></div>
-
-    <div class="back-row">
-      <a href="indexตกปลา.html" class="btn-ghost btn-block">⬅ กลับไปตกปลา</a>
-    </div>
+    <div id="filters" class="filters" aria-label="กรองตามความหายาก"></div>
+    <div id="collectionGrid" class="collection-grid"></div>
   </main>
-
-  <script src="auth.js"></script>
-  <script>
-    window.addEventListener("fishing-auth-ready", () => {
-      const fishScript = document.createElement("script");
-      fishScript.src = "js/fishDataตกปลา.js";
-      fishScript.onload = () => {
-        const pageScript = document.createElement("script");
-        pageScript.src = "storageตกปลา.js";
-        document.body.appendChild(pageScript);
-      };
-      document.body.appendChild(fishScript);
-    }, { once: true });
-  </script>
-</body>
-</html>
+  <footer id="clubFooter"></footer>
+</body></html>

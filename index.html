@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6ee">
+  <title>ท่าตกปลา · Cast Club</title>
+  <link rel="icon" href="./assets/ui/bobber.png">
+  <link rel="stylesheet" href="./css/club.css">
+  <link rel="preload" as="image" href="./assets/scenes/river.webp">
+  <script type="module" src="./scriptfishing.js"></script>
+</head>
+<body data-page="game">
+  <header id="clubHeader" class="site-bar"></header>
+  <main class="wrap">
+    <div class="page-title">
+      <h1>ท่าตกปลา <i class="title-waves" aria-hidden="true"></i></h1>
+      <button class="soft-btn" id="helpButton"><i class="icon i-question-circle" aria-hidden="true"></i> วิธีเล่น</button>
+    </div>
+    <div class="dock-layout">
+      <section class="play-card" aria-label="ตกปลา">
+        <div class="scene" id="scene" data-state="ready">
+          <img id="sceneImage" class="landscape" src="./assets/scenes/river.webp" alt="" fetchpriority="high">
+          <canvas id="rod" class="rod" aria-hidden="true"></canvas>
+          <div class="scene-toolbar">
+            <div class="place-tag"><i class="icon i-geo-alt" aria-hidden="true"></i><strong id="waterName">ลำธาร</strong><span class="place-type" id="waterType">น้ำจืด</span></div>
+            <button id="locationButton" class="map-btn"><i class="icon i-map" aria-hidden="true"></i> เปลี่ยนจุด</button>
+          </div>
+          <div class="float-anchor" id="floatAnchor" aria-hidden="true"><div class="ripples"></div><img class="bobber" src="./assets/ui/bobber.png" alt=""></div>
+          <div id="splashLayer" class="splash-layer" aria-hidden="true"></div>
+          <div id="catchReveal" class="catch-reveal" hidden></div>
+        </div>
+        <div class="play-console">
+          <div class="session-line">
+            <div class="session-state"><span class="state-dot"></span><strong id="phaseTitle">พร้อมเหวี่ยงเบ็ด</strong></div>
+            <span id="hits" class="hits" aria-label="จังหวะที่สำเร็จ" hidden></span>
+          </div>
+          <div id="meter" class="meter" hidden aria-label="แถบจังหวะเย่อปลา">
+            <span id="zone" class="target-zone"></span><span id="needle" class="needle"></span>
+          </div>
+          <div class="action-line">
+            <p class="hint" id="phaseHint">กด <kbd>Space</kbd> หรือแตะปุ่มเพื่อเหวี่ยงเบ็ด</p>
+            <button id="actionButton" class="cast-btn" disabled><i class="icon i-water" aria-hidden="true"></i> เหวี่ยงเบ็ด <span class="cast-price">300 G</span></button>
+          </div>
+          <button id="retryButton" class="text-btn retry" hidden></button>
+        </div>
+        <span id="liveCast" class="sr-only" role="status"></span>
+      </section>
+
+      <section class="species-panel" aria-labelledby="speciesHeading">
+        <div class="section-title"><h2 id="speciesHeading">ปลาประจำแหล่งน้ำ</h2><button class="text-btn" id="guideButton">ดูทั้งหมด <i class="icon i-arrow-right" aria-hidden="true"></i></button></div>
+        <div class="teaser-grid" id="teasers"></div>
+      </section>
+
+      <aside class="rail">
+        <section class="panel log-panel">
+          <div class="panel-title"><span class="tile-icon"><i class="icon i-journal-bookmark" aria-hidden="true"></i></span><h2>บันทึกนักตกปลา</h2></div>
+          <div class="level-line"><strong id="levelDisplay">เลเวล 1</strong><small id="xpDisplay">0 / 100 XP</small></div>
+          <progress id="xpBar" value="0" max="100" aria-label="ประสบการณ์"></progress>
+          <dl class="stats-list">
+            <div><dt><i class="icon i-basket2" aria-hidden="true"></i> จับได้ทั้งหมด</dt><dd id="statCaught">0 ตัว</dd></div>
+            <div><dt><i class="icon i-rulers" aria-hidden="true"></i> น้ำหนักรวม</dt><dd id="statWeight">0 กก.</dd></div>
+            <div><dt><i class="icon i-trophy" aria-hidden="true"></i> สถิติหนักสุด</dt><dd id="statRecord">—</dd></div>
+          </dl>
+        </section>
+        <section class="panel quest-panel">
+          <div class="panel-title"><span class="tile-icon amber"><i class="icon i-bullseye" aria-hidden="true"></i></span><h2>ภารกิจ</h2><button id="questButton" class="icon-btn push" aria-label="ดูภารกิจทั้งหมด"><i class="icon i-arrow-up-right" aria-hidden="true"></i></button></div>
+          <div id="questPreview"></div>
+        </section>
+        <button id="tourButton" class="tour-link"><span class="tile-icon"><i class="icon i-trophy" aria-hidden="true"></i></span> ทัวร์นาเมนต์ <i class="icon i-chevron-right push" aria-hidden="true"></i></button>
+        <button id="buffButton" class="buff-link" hidden></button>
+      </aside>
+
+      <section class="recent-panel">
+        <div class="section-title"><h2>ปลาที่เพิ่งจับได้</h2><a class="text-btn" href="./storageตกปลา.html">เปิดคลัง <i class="icon i-arrow-right" aria-hidden="true"></i></a></div>
+        <div id="recentList"></div>
+      </section>
+    </div>
+  </main>
+  <footer id="clubFooter"></footer>
+</body>
+</html>
