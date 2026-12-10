@@ -8,7 +8,8 @@ import { sound } from "./audio.js";
 export async function collection(museum, root = document) {
   initUI();
   await saveReady;
-  const $ = id => root.querySelector("#" + id);
+  // Collection controls live in this cached screen; confirmation buttons live in the shared dialog.
+  const $ = id => root.querySelector("#" + id) || document.getElementById(id);
   const grid = $("collectionGrid");
   let rarity = "all", query = "", sort = "rarity", shown = [];
   const pager = paginate(grid, $("collectionPager"), paint);
