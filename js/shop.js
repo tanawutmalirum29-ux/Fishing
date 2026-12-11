@@ -1,10 +1,11 @@
 import { coin, esc, icon, num } from "./art.js";
-import { baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote } from "./equipment.js";
+import { baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote, skinArt, skinHue } from "./equipment.js";
 import { buyItem, claimEmergencyBait, equipItems, game, purchaseLoadout } from "./save.js";
 import { horizontalList } from "./horizontal-list.js";
 import { closePanel, panel, toast } from "./ui.js";
 import { sound } from "./audio.js";
 import { activeBuff, displayOdds, fishingPool, locationList, rarities, simulationBuff, waterById } from "./locations.js";
+import { riftWater } from "./rift.js";
 
 import { syncStyledSelect } from "./controls.js";
 const weightRange = rod => rod.min ? `${num(rod.min)}–${num(rod.max)} กก.` : `สูงสุด ${num(rod.max)} กก.`;
@@ -55,7 +56,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
       ${cast ? '<p class="fit-note">ชุดนี้ใช้กับการตกครั้งถัดไป</p>' : ""}
     </section>
     <section class="fit-results"><div class="fit-odds-controls">
-      <label>จุดตกปลา<select id="fitWater" aria-label="ทดลองจุดตกปลา">${locationList.map(w => '<option value="' + w.id + '"' + (w.id === water ? " selected" : "") + '>' + esc(w.name) + '</option>').join("")}</select></label>
+      <label>จุดตกปลา<select id="fitWater" aria-label="ทดลองจุดตกปลา">${[...locationList,riftWater].map(w => '<option value="' + w.id + '"' + (w.id === water ? " selected" : "") + '>' + esc(w.name) + '</option>').join("")}</select></label>
       <label>บัพ<select id="fitBuff" aria-label="ทดลองระดับบัพ"><option value="live">บัพจริง</option><option value="1">จำลอง Lv.1</option><option value="2">จำลอง Lv.2</option><option value="3">จำลอง Lv.3</option></select></label>
     </div>
     <div id="fitOdds" aria-live="polite"></div></section>
@@ -65,20 +66,29 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
   const odds = body.querySelector("#fitOdds");
   function updateOdds() {
     if (!wear.isConnected) { fittingCleanup?.(); return; }
-    const { rod, lure } = equipped(current);
+    const { rod, lure } = equipped({ ...game.tackle, ...current });
+    const inRift = water === riftWater.id;
+    const buffPicker = body.querySelector("#fitBuff");
+    buffPicker.disabled = inRift;
+    syncStyledSelect(buffPicker);
     const live = activeBuff();
-    const buff = mode === "live" ? (live?.water.id === water ? live : null) : simulationBuff(water, Number(mode));
-    const key = [water, rod.id, lure.id, mode, buff?.level || 0].join("/");
+    const buff = inRift ? null : mode === "live" ? (live?.water.id === water ? live : null) : simulationBuff(water, Number(mode));
+    const key = [water, rod.id, rod.luck, lure.id, mode, buff?.level || 0].join("/");
     if (key === oddsKey) return;
     oddsKey = key;
     const normal = fishingPool(water, rod, lure, null);
     const boosted = fishingPool(water, rod, lure, buff);
     if (!normal.total && !boosted.total) {
-      odds.textContent = "ไม่มีปลาที่อยู่ในช่วงน้ำหนักนี้ · ไม่หักเหยื่อ";
+      odds.textContent = inRift ? "คันเบ็ดนี้ยังรับปลาด่านนี้ได้ไม่ครบทั้ง 5 ระดับ · ลองเปลี่ยนคันเบ็ด" : "ไม่มีปลาที่อยู่ในช่วงน้ำหนักนี้ · ไม่หักเหยื่อ";
       return;
     }
     const a = displayOdds(normal), b = displayOdds(boosted);
     const cell = row => row.possible && Number(row.percent) !== 0 ? row.percent + "%" : "0%";
+    if (inRift) {
+      odds.innerHTML = '<table class="fit-odds-table"><caption>โอกาสห้วงสมุทร · ไม่มีบัพ</caption><thead><tr><th scope="col">ระดับปลา</th><th scope="col">โอกาสจริง</th></tr></thead><tbody>'
+        + a.map(row => '<tr><th scope="row">' + esc(rarities[row.key]) + '</th><td>' + cell(row) + '</td></tr>').join("") + '</tbody></table>';
+      return;
+    }
     const label = mode === "live" ? (buff ? "บัพจริง Lv." + buff.level : "บัพจริง (ไม่มี)") : "จำลอง Lv." + buff.level;
     odds.innerHTML = '<table class="fit-odds-table"><caption>โอกาสตกปลาจริง</caption><thead><tr><th scope="col">ระดับปลา</th><th scope="col">ไม่มีบัพ</th><th scope="col">' + label
       + '</th></tr></thead><tbody>' + a.map((row, i) => '<tr><th scope="row">' + esc(rarities[row.key])
@@ -86,14 +96,16 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
   }
   function update() {
     if (!wear.isConnected) return;
-    const { rod, lure } = equipped(current);
+    const { rod, lure } = equipped({ ...game.tackle, ...current });
     for (const key of ["rod", "lure"]) body.querySelector(`[data-fit-art="${key}"]`).innerHTML = productArt(key, current[key]);
+    if (rod.skin) body.querySelector('[data-fit-art="rod"]').innerHTML =
+      `<img class="gear-art" src="${skinArt(rod.skin)}" style="filter:hue-rotate(${skinHue(rod.skin.season)}deg)" alt="สกินที่ติดตั้งบนคันเบ็ด" decoding="async">`;
     const stats = [
       ["น้ำหนักขั้นต่ำ", rod.min ? num(rod.min) + " กก." : "ตามธรรมชาติ"],
       ["น้ำหนักสูงสุด", num(rod.max) + " กก."],
       ["โชคเบ็ด / ล่อ", "+" + num(rod.luck) + "% / +" + num(lure.luck) + "%"],
       ["โชครวม", "+" + num(rod.luck + lure.luck) + "%"],
-      ["ใช้เหยื่อกิน", castBaitCost(rod) + " ชิ้น / ครั้ง"],
+      ["ใช้เหยื่อกิน", water === riftWater.id ? "ฟรี · ใช้ 1 โอกาสในรอบ" : castBaitCost(rod) + " ชิ้น / ครั้ง"],
       ["สายเบ็ด", rod.min ? "ฟาร์ม · ลดลึกลับ/จักรวาล" : "สะสม · ลุ้นสถิติ"]
     ];
     body.querySelector("#fitStats").innerHTML = `<dl class="fit-stats">${stats.map(([key, value]) =>
@@ -115,7 +127,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
   for (const select of body.querySelectorAll("[data-fit]")) {
     select.onchange = () => { current[select.dataset.fit] = select.value; update(); };
   }
-  body.querySelector("#fitWater").onchange = e => { water = e.target.value; updateOdds(); };
+  body.querySelector("#fitWater").onchange = e => { water = e.target.value; update(); };
   body.querySelector("#fitBuff").onchange = e => { mode = e.target.value; updateOdds(); };
   wear.onclick = async () => {
     if (pending || wear.disabled) return;

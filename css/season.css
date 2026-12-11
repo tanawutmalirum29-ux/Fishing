@@ -1,0 +1,70 @@
+.rank-screen { grid-template-rows:auto auto auto minmax(0,1fr); }
+.rank-hero { isolation:isolate; position:relative; display:grid; align-items:center; grid-template-columns:clamp(48px,9vw,112px) minmax(0,1fr); gap:clamp(8px,1.5vw,22px); padding:clamp(10px,2.2vw,32px);
+  min-height:clamp(120px,24vh,240px); color:#fff8df; border-radius:var(--radius); overflow:hidden;
+  background:#183c3e url("../assets/scenes/rank-season.webp") 68% 50% / cover no-repeat; }
+.rank-hero::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(90deg,#072b2ce8,#092a327a 49%,transparent 82%); }
+.rank-hero-copy { display:grid; gap:3px; min-width:0; }
+.rank-badge { display:block; flex:none; width:64px; aspect-ratio:1; background:url("../assets/season/rank-badges.png") 0 0 / 400% 200% no-repeat; }
+.rank-hero > .rank-badge { width:100%; }
+.rank-season-line,.rank-title,.rank-clock { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
+.rank-season-line { font:700 clamp(10px,1vw,14px) var(--mono); letter-spacing:.08em; color:#ffe3a4; }
+.rank-title h1 { font-family:var(--display),sans-serif; font-size:clamp(24px,4vw,60px); line-height:1.12; max-width:100%; overflow-wrap:anywhere; }
+.rank-title span { font:700 clamp(15px,2vw,28px) var(--mono); color:#ffe3a4; }
+.rank-clock,#rankPosition { margin:0; font-size:clamp(12px,1.2vw,16px); line-height:1.35; }
+.rank-clock { color:#daece1; align-items:center; gap:5px; }
+.rank-actions { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:8px; }
+.rank-actions button { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; text-align:start; gap:0 8px;
+  padding:8px clamp(10px,1.5vw,22px); min-height:44px; border:0; border-radius:10px; font-weight:700; }
+.rank-actions small { font-size:12px; }
+.rift-door { background:linear-gradient(90deg,#0f273be8,#132b5180),url("../assets/scenes/rift.webp") center 61% / cover; color:#f0f9ff; }
+.skin-desk { background:#efe7d1 url("../assets/season/rod-legendary.webp") 64% 50% / auto 118% no-repeat; color:#352816; }
+.skin-desk span,.skin-desk small { background:#f8efdaea; padding:0 4px; border-radius:4px; }
+.rank-tabs { flex-wrap:wrap; gap:4px; }
+.rank-tabs button { flex:1 1 0; min-width:0; justify-content:center; padding-inline:6px; }
+.rank-tabs #tourSummary { flex-basis:100%; margin:0; font-size:clamp(10px,1vw,13px); line-height:1.3; }
+.tour-grid[data-list="rewards"],.tour-grid[data-list="history"] { --tile-height:174px; }
+.rank-reward { display:flex; flex-direction:column; justify-content:center; min-width:0; gap:5px;
+  padding:clamp(8px,1.2vw,18px); border:1px solid var(--line); background:var(--card); border-radius:12px; }
+.rank-reward.current-reward { border-color:#b99549; background:#faf0d6; }
+.rank-reward > div { min-width:0; }
+.reward-art { display:flex; flex:none; align-items:center; justify-content:center; gap:4px; }
+.reward-art .rank-badge { width:clamp(32px,5vh,58px); }
+.rank-reward img { display:block; object-fit:contain; width:calc(100% - 64px); max-width:160px; height:clamp(24px,5vh,58px); min-height:0; }
+.rank-reward small,.skin-option small { display:block; color:var(--muted); font-size:12px; }
+.rank-reward p,.rank-note { margin:2px 0; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+.tour-grid:not([data-density="full"]) .rank-reward { flex-direction:row; align-items:center; padding:6px; }
+.tour-grid:not([data-density="full"]) .reward-art { flex-direction:column; width:48px; }
+.tour-grid:not([data-density="full"]) .rank-reward .rank-badge { width:42px; }
+.tour-grid:not([data-density="full"]) .rank-reward img { width:48px; height:24px; }
+.tour-grid[data-density="slim"] .rank-reward { gap:6px; }
+.tour-grid[data-density="slim"] .rank-reward strong { font-size:14px; }
+.tour-grid[data-density="slim"] .rank-reward p,.tour-grid[data-density="slim"] .rank-reward small { font-size:11px; line-height:1.3; }
+.skin-option { display:flex; gap:10px; align-items:center; width:100%; text-align:start; margin:5px 0; }
+.skin-option > span { min-width:0; }
+.skin-option[aria-pressed="true"] { border-color:var(--deep); background:var(--mint); }
+.skin-option img,.skin-empty img { width:85px; height:42px; object-fit:contain; }
+.skin-option img { flex:none; }
+.skin-empty { display:flex; align-items:center; gap:12px; margin:10px 0; }
+.rift-panorama { width:100%; max-height:160px; border-radius:10px; object-fit:cover; }
+@media(max-width:580px) {
+  .rank-hero::before { background:linear-gradient(90deg,#082d30f5,#0a27328a 66%,#0a273224); }
+  .rank-tabs #tourSummary { flex-basis:100%; margin:0; line-height:1.2; }
+  .rank-actions button { gap:0 5px; padding:5px 9px; }
+  .rank-tabs button { min-height:34px; }
+}
+@media(max-width:360px) {
+  .rank-hero { min-height:100px; padding:8px; grid-template-columns:36px minmax(0,1fr); gap:7px; }
+  .rank-title { gap:3px 6px; }
+  .rank-title h1 { font-size:21px; }
+  .rank-title span { font-size:13px; }
+  .rank-season-line { font-size:9px; letter-spacing:0; }
+  .rank-clock,#rankPosition { font-size:11px; }
+}
+@media(max-height:530px) and (min-width:510px) {
+  .rank-hero { min-height:65px; padding:5px 10px; grid-template-columns:48px minmax(0,1fr); column-gap:10px; }
+  .rank-hero-copy { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1px 12px; }
+  .rank-title { grid-column:1; grid-row:2; } .rank-title h1 { font-size:23px; }
+  .rank-clock { grid-column:2; grid-row:1; } #rankPosition { grid-column:2; grid-row:2; align-self:center; }
+  .rank-actions button { min-height:30px; padding:2px 9px; }
+  .rank-tabs button { min-height:28px; }
+}

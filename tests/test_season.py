@@ -1,0 +1,200 @@
+"""Browser regressions for season rewards, equipped skins and ticketed catches."""
+import json
+import os
+import threading
+import unittest
+from datetime import datetime, timezone
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MID_SEASON = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
+# Use an odd hour to isolate the season payout from the game's even-hour gift.
+NEXT_SEASON = datetime(2026, 12, 25, 1, 0, 1, tzinfo=timezone.utc)
+
+
+class StaticGame(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+class SeasonalFishing(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), partial(StaticGame, directory=str(ROOT)))
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_port}/"
+        cls.pw = sync_playwright().start()
+        engine = os.getenv("BROWSER_ENGINE", "chromium")
+        binary = os.getenv("CHROMIUM_EXECUTABLE") if engine == "chromium" else None
+        cls.browser = getattr(cls.pw, engine).launch(executable_path=binary)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join()
+
+    def setUp(self):
+        self.context = self.browser.new_context(timezone_id="UTC", viewport={"width": 820, "height": 1180})
+        self.errors = []
+        self.context.on("page", lambda page: page.on("pageerror", lambda error: self.errors.append(str(error))))
+        self.page = self.context.new_page()
+
+    def tearDown(self):
+        self.context.close()
+        self.assertEqual(self.errors, [])
+
+    def seed(self, data, now=MID_SEASON):
+        self.context.add_init_script("""(() => {
+          // Keep real requestAnimationFrame/performance/resize behavior;
+          // only the saved season and timed gifts need a fixed wall clock.
+          const NativeDate = Date, fixed = %s;
+          function FixedDate(...args) {
+            if (!new.target) return new NativeDate(fixed).toString();
+            return new NativeDate(...(args.length ? args : [fixed]));
+          }
+          FixedDate.now = () => fixed;
+          FixedDate.parse = NativeDate.parse;
+          FixedDate.UTC = NativeDate.UTC;
+          FixedDate.prototype = NativeDate.prototype;
+          globalThis.Date = FixedDate;
+          if (!/^https?:$/.test(location.protocol) || localStorage.getItem('season.test.seed')) return;
+          localStorage.setItem('gameData', JSON.stringify(%s));
+          localStorage.setItem('season.test.seed', '1');
+        })()""" % (int(now.timestamp() * 1000), json.dumps(data, ensure_ascii=False)))
+
+    def saved(self):
+        return self.page.evaluate("JSON.parse(localStorage.gameData)")
+
+    def land(self):
+        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
+        self.page.evaluate("""() => new Promise((resolve, reject) => {
+          const deadline = performance.now() + 45000;
+          function hit() {
+            const phase = document.querySelector('#scene').dataset.state;
+            if (phase === 'caught') return resolve();
+            if (phase === 'escaped' || performance.now() > deadline) return reject(Error(phase));
+            if (phase === 'reeling') {
+              const zone = document.querySelector('#zone').getBoundingClientRect();
+              const needle = document.querySelector('#needle').getBoundingClientRect();
+              const x = needle.x + needle.width / 2;
+              if (x > zone.left + 4 && x < zone.right - 4) document.querySelector('#actionButton').click();
+            }
+            requestAnimationFrame(hit);
+          }
+          hit();
+        })""")
+        self.page.wait_for_function("JSON.parse(localStorage.gameData).totalCasts.value === 1")
+
+    def test_rollover_pays_once_across_tabs_and_skin_equipment_persists(self):
+        self.seed({"money": 100, "tackle": {"bait": 10, "rod": "fiber", "ownedRods": ["bamboo", "fiber"]},
+                   "season": {"id": 0, "rp": 20000, "landed": 500, "rare": 30, "epic": 10,
+                              "species": ["ปลากระดี่"], "reachedAt": int(MID_SEASON.timestamp() * 1000)}}, NEXT_SEASON)
+        self.page.goto(self.url + "tournament.html")
+        expect(self.page.locator("#tourPoints")).to_have_text("0")
+        state = self.saved()
+        self.assertEqual(state["money"], 1000100)
+        self.assertEqual(state["tackle"]["bait"], 2010)
+        self.assertEqual(state["rankWallet"]["tickets"], 3)
+        self.assertEqual(len(state["rankWallet"]["history"]), 1)
+        self.assertEqual(state["tackle"]["skins"], [{"key": "0/cosmic", "tier": "cosmic", "season": 0}])
+        other = self.context.new_page()
+        other.goto(self.url + "index.html#tournament")
+        expect(other.locator("#tourPoints")).to_have_text("0")
+        self.page.reload()
+        expect(self.page.locator("#skinCount")).to_have_text("1 ชิ้น")
+        for key in ("money", "tackle", "rankWallet"):
+            self.assertEqual(self.saved()[key], state[key])
+        self.page.locator('[data-tab="history"]').click()
+        expect(self.page.locator("#tourGrid")).to_contain_text("Poseidon")
+        expect(self.page.locator("#tourGrid")).to_contain_text("รับแล้ว")
+        self.page.locator("#skinDesk").click()
+        self.page.locator('[data-skin="0/cosmic"]').click()
+        expect(self.page.locator('[data-skin="0/cosmic"]')).to_have_attribute("aria-pressed", "true")
+        self.page.keyboard.press("Escape")
+        self.page.locator('nav a[href="#shop"]').click()
+        self.page.locator("#tryLoadout").click()
+        expect(self.page.locator("#fitStats")).to_contain_text("+17%")
+        expect(self.page.locator('[data-fit-art="rod"] img')).to_have_attribute("src", "./assets/season/rod-cosmic.webp")
+        self.page.keyboard.press("Escape")
+        self.page.reload()
+        expect(self.page.locator("#tryLoadout")).to_be_visible()
+        self.assertEqual(self.saved()["tackle"]["skinByRod"], {"fiber": "0/cosmic"})
+
+    def test_rift_reload_keeps_paid_attempt_and_awards_no_rank_points(self):
+        self.seed({"money": 1500, "tackle": {"bait": 10, "rod": "fiber", "ownedRods": ["bamboo", "fiber"]},
+                   "rankWallet": {"tickets": 3, "shards": 0, "history": []}})
+        self.page.goto(self.url + "index.html#tournament")
+        self.page.locator("#riftDoor").click()
+        expect(self.page.locator("#openRift")).to_be_enabled()
+        self.page.locator("#openRift").click()
+        expect(self.page.locator("#waterName")).to_have_text("ห้วงสมุทรต้องห้าม")
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        self.assertEqual(self.saved()["rankWallet"]["tickets"], 0)
+        self.assertEqual(self.saved()["rift"]["left"], 10)
+        # A fitting preview opened from the rift must show the same location,
+        # fixed rarity odds and free attempt cost as the next real cast.
+        self.page.locator(".outfit-link").click()
+        self.page.locator("#tryLoadout").click()
+        expect(self.page.locator("#fitWater")).to_have_value("rift")
+        expect(self.page.locator("#fitBuff")).to_be_disabled()
+        expect(self.page.locator("#fitStats")).to_contain_text("ฟรี")
+        expect(self.page.locator("#fitOdds")).to_contain_text("75.0000%")
+        self.page.keyboard.press("Escape")
+        self.page.locator('nav a[href="#game"]').click()
+        self.page.locator("#actionButton").click()
+        self.page.wait_for_function("JSON.parse(localStorage.gameData).rift.left === 9")
+        before = self.saved()
+        self.assertEqual(before["tackle"]["bait"], 10)
+        self.page.reload()
+        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
+        resumed = self.saved()
+        self.assertEqual(resumed["rift"]["attempt"]["id"], before["rift"]["attempt"]["id"])
+        self.assertEqual(resumed["rift"]["attempt"]["fish"], before["rift"]["attempt"]["fish"])
+        self.assertEqual(resumed["rift"]["left"], 9)
+        self.assertEqual(resumed["rankWallet"]["tickets"], 0)
+        self.land()
+        caught = self.saved()
+        self.assertEqual(caught["season"]["rp"], 0)
+        self.assertEqual(caught["season"]["landed"], 0)
+        self.assertEqual(caught["tackle"]["bait"], 10)
+        self.assertEqual(caught["rift"]["left"], 9)
+        self.assertIsNone(caught["rift"]["attempt"])
+        self.assertEqual(caught["inventory"][0]["location"], "rift")
+        self.assertGreater(caught["currentXP"] + caught["currentLevel"] - 1, 0)
+        self.page.reload()
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        self.assertEqual(self.saved()["totalCasts"]["value"], 1)
+        self.assertEqual(len(self.saved()["inventory"]), 1)
+        self.assertEqual(self.saved()["rift"]["left"], 9)
+
+    def test_auto_sold_catch_grants_rp_once_and_survives_reload(self):
+        self.seed({"autoSell": {"enabled": True, "maxRarity": "cosmic"}})
+        self.page.goto(self.url + "index.html")
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        self.page.locator("#actionButton").click()
+        self.land()
+        state = self.saved()
+        self.assertEqual(state["inventory"], [])
+        self.assertEqual(state["season"]["landed"], 1)
+        fish = state["recentCatches"][0]
+        rarity_rp = {"common": 5, "rare": 6, "epic": 8, "legendary": 12, "mythical": 15, "secret": 30, "cosmic": 45}
+        status_rp = {"ธรรมดา": 0, "ทอง": 1, "มรกต": 2, "เพชร": 3, "คริสตัล": 4, "สายรุ้ง": 6}
+        self.assertEqual(state["season"]["rp"], rarity_rp[fish["rarity"]] + status_rp[fish["status"]])
+        self.assertEqual(state["museum"][fish["name"]]["count"], 1)
+        self.page.reload()
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        self.assertEqual(self.saved()["season"], state["season"])
+        self.assertEqual(self.saved()["totalCasts"]["value"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

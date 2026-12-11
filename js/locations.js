@@ -1,3 +1,4 @@
+import { riftWater, riftSpecies, weightRiftPool } from "./rift.js";
 import { fishData, catalogLimits, legacyRarityCounts } from "./fish-data.js";
 import { rods, lures, rodRarityWeight } from "./equipment.js";
 import { retiredFish } from "./retired-fish.js";
@@ -30,12 +31,14 @@ for (const [location, fish] of Object.entries(fishData)) {
     if (!speciesByName.has(species.name)) speciesByName.set(species.name, { ...species, location });
   }
 }
+for (const fish of riftSpecies) speciesByName.set(fish.name, fish);
 export const retiredSpeciesByName = new Map(retiredFish.map(fish => [fish.name, fish]));
 export function waterById(id) {
+  if (id === riftWater.id) return riftWater;
   return locationList.find(water => water.id === id) || locationList[0];
 }
 export function fishAt(id) {
-  return fishData[id] || fishData.river;
+  return id === riftWater.id ? riftSpecies : fishData[id] || fishData.river;
 }
 export function sceneUrl(id) {
   return new URL("../assets/scenes/" + waterById(id).id + ".webp", import.meta.url).href;
@@ -111,7 +114,8 @@ function weightAtMass(mass) {
 const poolCache = new Map();
 const MAX_CACHED_POOLS = 64;
 export function fishingPool(location, rod, lure, buff = activeBuff()) {
-  const rates = buff?.water.id === location ? buff.rates : baseRates;
+  const inRift = location === riftWater.id;
+  const rates = !inRift && buff?.water.id === location ? buff.rates : baseRates;
   const level = rates === baseRates ? 0 : buffRates.indexOf(rates) + 1;
   // Cache canonical equipment only; callers can still supply custom test gear/rates.
   const key = (rates === baseRates || level > 0) && rods.includes(rod) && lures.includes(lure)
@@ -126,7 +130,7 @@ export function fishingPool(location, rod, lure, buff = activeBuff()) {
   let total = 0;
   for (const fish of fishAt(location)) {
     const tier = rarityKeys.indexOf(fish.rarity);
-    let chance = speciesRollWeight(location, fish.rarity, rates)
+    let chance = (inRift ? 1 : speciesRollWeight(location, fish.rarity, rates))
       * (1 + (rod.luck + lure.luck) / 100 * tier / (rarityKeys.length - 1))
       * rodRarityWeight(rod, tier);
     if (lure.id === "eclipse" && tier >= rarityKeys.indexOf("secret")) chance *= lure.bonus;
@@ -139,11 +143,13 @@ export function fishingPool(location, rod, lure, buff = activeBuff()) {
       const startMass = weightMass(low), mass = weightMass(high) - startMass;
       const share = naturalMass > 0 ? mass / naturalMass : 1;
       const statusBonus = lure.id === "mutant" && status !== "ธรรมดา" ? lure.bonus : 1;
-      total += chance * rate * share * statusBonus;
+      const riftLuck = inRift && status !== "ธรรมดา" ? 1 + (rod.luck + lure.luck) / 1000 : 1;
+      total += chance * rate * share * statusBonus * riftLuck;
       pairs.push({ fish, status, multiplier, startMass, mass, cumulative: total });
     }
   }
-  const pool = { location, pairs, total, draws: lure.id === "giant" ? lure.bonus : 1 };
+  let pool = { location, pairs, total, draws: lure.id === "giant" ? lure.bonus : 1 };
+  if (inRift) pool = weightRiftPool(pool);
   if (key) {
     poolCache.set(key, pool);
     if (poolCache.size > MAX_CACHED_POOLS) poolCache.delete(poolCache.keys().next().value);

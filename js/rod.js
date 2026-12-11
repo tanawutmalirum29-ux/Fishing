@@ -52,6 +52,7 @@ function draw() {
     ctx.translate(tip[0] * width, tip[1] * height);
     ctx.rotate(Math.atan2(buttY, buttX) - Math.atan2(dy, dx));
     ctx.scale(-size, size);
+    ctx.filter = portrait.style.filter || "none";
     ctx.drawImage(portrait, -w * 0.99, -h * equippedRod.tipY);
     ctx.restore();
     return;

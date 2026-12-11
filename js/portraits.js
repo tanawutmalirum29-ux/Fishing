@@ -1,3 +1,4 @@
+import { riftSpecies } from "./rift.js";
 import { fishData } from "./fish-data.js";
 
 // Each entry pairs one catalog species with its own commissioned or matching portrait.
@@ -600,6 +601,10 @@ for (const [location, list] of Object.entries(fishData)) {
     const home = origins.get(fish.name);
     origins.set(fish.name, home === undefined || home === location ? location : null);
   }
+}
+for (const fish of riftSpecies) {
+  origins.set(fish.name, fish.location);
+  portraits.set(fish.name, fish.portrait);
 }
 export function fishPortrait(fish) {
   const home = origins.get(fish.name);

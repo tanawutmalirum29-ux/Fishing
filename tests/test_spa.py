@@ -181,6 +181,8 @@ class SinglePageNavigation(unittest.TestCase):
             ]:
                 self.page.locator(f'#clubHeader nav a[href="#{route}"]').click()
                 expect(self.page.locator("body")).to_have_attribute("data-page", route)
+                if route == "tournament":
+                    self.page.locator("#challengeTab").click()
                 expect(self.page.locator(f"{grid} {card_selector}").first).to_be_visible(timeout=5000)
                 expect(self.page.locator(grid)).to_have_class(__import__("re").compile("horizontal-grid"))
                 expect(self.page.locator("#tourPager, #collectionPager")).to_have_count(0)
@@ -212,6 +214,7 @@ class SinglePageNavigation(unittest.TestCase):
     def test_dialog_navigation_closes_without_recreating_the_header(self):
         self.open_game()
         self.page.locator('nav a[href="#tournament"]').click()
+        self.page.locator("#challengeTab").click()
         expect(self.page.locator(".challenge-card").first).to_be_visible()
         self.page.locator(".challenge-card").first.click()
         expect(self.page.locator("#clubDialog")).to_be_visible()

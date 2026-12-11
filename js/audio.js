@@ -23,7 +23,7 @@ const habitats = {
   bonerealm:  [470,.08,.10,"hollow"],     skyrealm:   [1700,.10,.08,"bird"],
   toxicmarsh: [590,.19,.12,"bubble"],     frostlake:  [1900,.08,.07,"chime"],
   mooncrater: [420,.06,.08,"hollow"],     clocktower: [720,.20,.07,"tick"],
-  dreamgrove: [1040,.11,.09,"chime"]
+  dreamgrove: [1040,.11,.09,"chime"],    rift:       [260,.06,.12,"hollow"]
 };
 let habitat = "river";
 export function setHabitat(id) {

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { fishPortrait } from "../js/portraits.js";
+import { riftSpecies } from "../js/rift.js";
+import { skinArt, skinLuck } from "../js/equipment.js";
 
 // Exercise actual local Wrangler asset routing, not the Python web server.
 // This catches a root request becoming a file download on Safari.
@@ -194,6 +197,33 @@ for (const [name, id] of [["ปลาฝันใส",801],["ปลาสะท�
   const hash = createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
   assert.equal(hash.slice(0, 12), slug.split("-").at(-1), name + " content-version mismatch");
 }
+// Exercise every new season asset through the real Worker asset handler.
+// Comparing the response bytes also catches an HTML fallback at an image URL.
+const seasonAssets = [
+  ...riftSpecies.map(f => "assets/fish/" + fishPortrait(f) + ".webp"),
+  ...Object.keys(skinLuck).map(tier => skinArt({tier}).replace(/^\.\//,"")),
+  "assets/scenes/rank-season.webp", "assets/scenes/rift.webp"
+];
+assert.equal(new Set(seasonAssets).size, 14, "Six species, six skins and two scenes need distinct assets");
+for (const path of seasonAssets) {
+  const response = await fetch(base + "/" + path);
+  assert.equal(response.status, 200, path);
+  assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i, path);
+  assert.doesNotMatch(response.headers.get("content-disposition") || "", /attachment/i, path);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.deepEqual(bytes, await readFile(new URL("../" + path, import.meta.url)), path + " must serve the shipped artwork");
+  if (path.startsWith("assets/fish/")) {
+    assert.equal(bytes.toString("ascii", 12, 16), "VP8X", path);
+    assert.ok(bytes[20] & 0x10, path + " must have alpha");
+    assert.equal(bytes.readUIntLE(24, 3) + 1, 320, path + " width");
+    assert.equal(bytes.readUIntLE(27, 3) + 1, 256, path + " height");
+  }
+}
+const badgePath = "assets/season/rank-badges.png";
+const badges = await fetch(base + "/" + badgePath);
+assert.equal(badges.status, 200, badgePath);
+assert.match(badges.headers.get("content-type") || "", /^image\/png(?:;|$)/i, badgePath);
+assert.deepEqual(Buffer.from(await badges.arrayBuffer()), await readFile(new URL("../" + badgePath, import.meta.url)), "Rank emblems must serve the shipped PNG");
 // Superseded artwork must not survive as a reachable static asset.
 for (const oldPath of ["/assets/fish/clear-dream.webp", "/assets/fish/mirror-heart.webp", "/assets/fish/cosmic-dream-weaver.webp", "/assets/fish/cosmic-dream-consciousness.webp", "/assets/fish/hourglass.webp", "/assets/fish/clockwork.webp", "/assets/fish/alarm-bell.webp", "/assets/fish/cosmic-time-traveler-engine.webp", "/assets/fish/cosmic-eternal-time-engine.webp", "/assets/fish/moonfish.webp", "/assets/fish/moonlight-drop.webp", "/assets/fish/little-orbit.webp", "/assets/fish/cosmic-lunar-core.webp", "/assets/fish/cosmic-lunar-spirit.webp", "/assets/fish/icefish.webp", "/assets/fish/block-ice.webp", "/assets/fish/snow-fish.webp", "/assets/fish/cosmic-eternal-ice-river.webp", "/assets/fish/cosmic-eternal-ice-dragon.webp", "/assets/fish/toxic-cyclops.webp", "/assets/fish/venom-tail.webp", "/assets/fish/cosmic-venom-spirit.webp", "/assets/fish/cosmic-eternal-toxin-beast.webp", "/assets/fish/skull-fish.webp", "/assets/fish/tiny-ghost.webp", "/assets/fish/cosmic-eternal-death-king.webp", "/assets/fish/cosmic-death-deity.webp", "/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp", "/assets/fish/wind-wing.webp", "/assets/fish/feather-fish.webp", "/assets/fish/cosmic-celestial-sky-deity.webp", "/assets/fish/cosmic-celestial-sky-bird.webp", "/assets/fish/magma.webp", "/assets/fish/fire-star.webp", "/assets/fish/lava-needletail.webp", "/assets/fish/cosmic-eternal-fire-king.webp", "/assets/fish/cosmic-immortal-flame.webp", "/assets/fish/jelly-fish.webp", "/assets/fish/candy-koi.webp", "/assets/fish/cake-slice.webp", "/assets/fish/cosmic-eternal-candy.webp", "/assets/fish/cosmic-eternal-sweet-spirit.webp", "/assets/fish/fan-tail-fossil.webp", "/assets/fish/mineral-bone.webp", "/assets/fish/cosmic-seabed-ark.webp", "/assets/fish/cosmic-ancient-seabed-ark.webp"]) {
   const old = await fetch(base + oldPath);
