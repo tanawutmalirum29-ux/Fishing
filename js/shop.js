@@ -65,10 +65,10 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
   const odds = body.querySelector("#fitOdds");
   function updateOdds() {
     if (!wear.isConnected) { fittingCleanup?.(); return; }
-    const { rod, lure } = equipped(current);
+    const { rod, lure } = equipped({ ...game.tackle, ...current });
     const live = activeBuff();
     const buff = mode === "live" ? (live?.water.id === water ? live : null) : simulationBuff(water, Number(mode));
-    const key = [water, rod.id, lure.id, mode, buff?.level || 0].join("/");
+    const key = [water, rod.id, rod.luck, lure.id, mode, buff?.level || 0].join("/");
     if (key === oddsKey) return;
     oddsKey = key;
     const normal = fishingPool(water, rod, lure, null);
@@ -86,7 +86,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
   }
   function update() {
     if (!wear.isConnected) return;
-    const { rod, lure } = equipped(current);
+    const { rod, lure } = equipped({ ...game.tackle, ...current });
     for (const key of ["rod", "lure"]) body.querySelector(`[data-fit-art="${key}"]`).innerHTML = productArt(key, current[key]);
     const stats = [
       ["น้ำหนักขั้นต่ำ", rod.min ? num(rod.min) + " กก." : "ตามธรรมชาติ"],

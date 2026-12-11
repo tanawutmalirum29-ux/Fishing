@@ -67,8 +67,15 @@ export function baitRefillInterval(level) {
 export const BAIT_PER_LEVEL = 2;
 export const baitLimit = level => STARTER_BAIT + BAIT_PER_LEVEL * (Math.max(1, Math.floor(level)) - 1);
 export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.webp`;
+export const skinLuck = { rare:2, epic:4, legendary:6, mythical:8, secret:10, cosmic:12 };
+export const skinArt = skin => "./assets/season/rod-" + skin.tier + ".webp";
+export const skinTheme = season => ["คลื่นหยก","จันทร์น้ำเงิน","ปะการังอรุณ","ทะเลสนธยา"][((season % 4) + 4) % 4];
+export const skinHue = season => ((season % 4 + 4) % 4) * 35;
 export function equipped(tackle) {
-  return { rod: rods.find(item => item.id === tackle.rod), lure: lures.find(item => item.id === tackle.lure) };
+  let rod = rods.find(item => item.id === tackle.rod);
+  const skin = tackle.skins?.find(s => s.key === tackle.skinByRod?.[rod?.id]);
+  if (rod && skin) rod = { ...rod, luck:rod.luck + skinLuck[skin.tier], skin, tipY:0.05 };
+  return { rod, lure:lures.find(item => item.id === tackle.lure) };
 }
 // One shared price calculation for previews and the locked save transaction.
 // Equipment already owned is never charged again, even when not equipped.
@@ -88,6 +95,8 @@ export function readTackle(raw = {}) {
   const ownedLures = ownedIds(lures, raw?.ownedLures);
   return {
     ownedRods, ownedLures,
+    skins: Array.isArray(raw?.skins) ? raw.skins.filter(s => s && Object.hasOwn(skinLuck,s.tier) && Number.isSafeInteger(s.season) && s.key === s.season + "/" + s.tier) : [],
+    skinByRod: Object.fromEntries(Object.entries(raw?.skinByRod || {}).filter(([id]) => ownedRods.includes(id))),
     rod: ownedRods.includes(raw?.rod) ? raw.rod : ownedRods[0],
     lure: ownedLures.includes(raw?.lure) ? raw.lure : ownedLures[0],
     bait: Number.isSafeInteger(raw?.bait) && raw.bait >= 0 ? raw.bait : STARTER_BAIT,

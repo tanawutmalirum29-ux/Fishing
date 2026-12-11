@@ -1,86 +1,132 @@
 import { esc, icon, num } from "./js/art.js";
 import { sound } from "./js/audio.js";
-import { locationList } from "./js/locations.js";
+import { equipped, skinArt, skinHue, skinLuck, skinTheme, rods } from "./js/equipment.js";
+import { fishingPool, rarities } from "./js/locations.js";
+import { riftOpen, riftWater, riftRates, RIFT_COST } from "./js/rift.js";
+import { missions, missionCount, podium, rewardFor, seasonEnd, seasonLabel, standing, tiers } from "./js/rank-season.js";
+import { changeSave, equipSkin, game, redeemPearl } from "./js/save.js";
 import { horizontalList } from "./js/horizontal-list.js";
-import { tournament } from "./js/progression.js";
-import { initUI, panel } from "./js/ui.js";
+import { closePanel, initUI, panel, toast } from "./js/ui.js";
+import { enterRift } from "./game.js";
 
+function rewardText(r) {
+  const items = [num(r.gold) + " G", "เหยื่อ " + num(r.bait)];
+  if (r.skin) items.push("สกิน" + rarities[r.skin]);
+  if (r.tickets) items.push("ตั๋ว " + r.tickets + " ใบ");
+  return items.join(" · ");
+}
+function countdown(ms) {
+  const s = Math.max(0,Math.ceil(ms/1000));
+  const days = Math.floor(s/86400);
+  return (days ? days + " วัน " : "") + [Math.floor(s/3600)%24,Math.floor(s/60)%60,s%60].map(v => String(v).padStart(2,"0")).join(":");
+}
+function riftDialog() {
+  const run = game.rift;
+  const open = riftOpen(run);
+  const { rod,lure } = equipped(game.tackle);
+  const fits = fishingPool(riftWater.id,rod,lure,null).total > 0;
+  const tickets = game.rankWallet.tickets;
+  const allowed = open || (fits && tickets >= RIFT_COST);
+  const body = panel(riftWater.name, `<img class="rift-panorama" src="./assets/scenes/rift.webp" alt="ซากวิหารใต้สมุทรและทะเลเรืองแสง">
+    <p>ใช้ 3 ตั๋วเปิดรอบ · 10 โอกาสภายใน 24 ชั่วโมง</p>
+    <p class="rank-note">ทุกครั้งรวมการลองใหม่ใช้ 1 โอกาส ฟรีเหยื่อ · รับปลาและ EXP ตามปกติ · 0 RP</p>
+    <dl class="detail-list">${Object.entries(riftRates).map(([r,n]) => `<div><dt>${rarities[r]}</dt><dd>${n}%</dd></div>`).join("")}</dl>
+    <p>${open ? `รอบปัจจุบันเหลือ ${run.left} ครั้ง · หมดเวลาใน ${countdown(run.expiresAt-Date.now())}` : `ตั๋วสะสม ${tickets} ใบ · ${fits ? "อุปกรณ์พร้อม" : "เปลี่ยนเบ็ดให้รองรับปลาครบทั้ง 5 ระดับ เช่น ไฟเบอร์"}`}</p>
+    <div class="dialog-actions"><a class="soft-btn" href="#shop">ร้านอุปกรณ์</a><button class="primary-btn" id="openRift" ${allowed ? "" : "disabled"}>${open ? "กลับเข้ารอบเดิม" : "ใช้ 3 ตั๋วเข้าด่าน"}</button></div>`);
+  body.querySelector("#openRift").onclick = async e => {
+    e.currentTarget.disabled = true;
+    closePanel();
+    await enterRift();
+  };
+}
+function skinsDialog(selectedRod = game.tackle.rod) {
+  const { tackle,rankWallet } = game;
+  const worn = tackle.skinByRod[selectedRod];
+  const body = panel("สกินเบ็ดประจำฤดูกาล", `<label class="setting">ติดตั้งบนเบ็ด<select id="skinRod">${rods.filter(r => tackle.ownedRods.includes(r.id)).map(r =>
+    `<option value="${r.id}" ${r.id === selectedRod ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
+    ${tackle.skins.length ? tackle.skins.map(s => `<button class="skin-option soft-btn" data-skin="${esc(s.key)}" aria-pressed="${s.key === worn}">
+      <img src="${skinArt(s)}" style="filter:hue-rotate(${skinHue(s.season)}deg)" alt=""><span>${skinTheme(s.season)} · ${rarities[s.tier]}<small>${seasonLabel(s.season)} · โชค +${skinLuck[s.tier]}</small></span></button>`).join("") :
+    `<div class="skin-empty"><img src="./assets/season/rod-rare.webp" alt=""><p>จบฤดูกาลที่ Diamond ขึ้นไปเพื่อรับสกินชิ้นแรก</p></div>`}
+    <div class="dialog-actions"><button class="soft-btn" id="removeSkin" ${worn ? "" : "disabled"}>ถอดสกิน</button></div>
+    <p class="rank-note">เศษสกิน ${num(rankWallet.shards)} ชิ้น · 3 ชิ้นแลกตรามุกประดับชื่อ</p>
+    <button class="soft-btn" id="pearl" ${rankWallet.pearl || rankWallet.shards < 3 ? "disabled" : ""}>${rankWallet.pearl ? "ติดตรามุกแล้ว" : "แลกตรามุก"}</button>`);
+  body.querySelector("#skinRod").onchange = e => skinsDialog(e.target.value);
+  body.onclick = async e => {
+    const item = e.target.closest("[data-skin],#removeSkin,#pearl");
+    if (!item) return;
+    item.disabled = true;
+    if (item.id === "pearl") await redeemPearl();
+    else await equipSkin(selectedRod,item.dataset.skin || null);
+    skinsDialog(selectedRod);
+  };
+}
 export function initTournament(root = document) {
   initUI();
-  const $ = id => root.querySelector("#" + id);
-  const grid = $("tourGrid");
-  const glyphs = { catchRarity:"stars", catchLocation:"geo-alt", catchStatus:"award", multi:"rulers", multiLocationRarity:"map" };
-  let tab = "challenges", data, resetAt;
+  const at = id => root.querySelector("#" + id);
+  const grid = at("tourGrid");
+  let tab = "standings", lastBoardTick = -1, settling = false;
+  const rail = horizontalList(grid, items => { grid.innerHTML = items.join(""); });
 
-  const targetOf = q => q.type === "multiLocationRarity" ? locationList.length : q.target;
-  function challengeCard(q) {
-    const target = targetOf(q);
-    const progress = Math.min(target, q.progress || 0);
-    return `<button class="challenge-card" data-challenge="${esc(q.id)}">
-      <span class="challenge-top"><span class="tile-icon">${icon(q.completed ? "check-circle" : glyphs[q.type] || "bullseye")}</span>
-      <span class="points">+${num(q.rewardPoints)} แต้ม</span></span>
-      <strong>${esc(q.desc)}</strong><span class="challenge-progress">${q.completed ? "สำเร็จแล้ว" : "ความคืบหน้า"} <b>${num(progress)} / ${num(target)}</b></span>
-      <progress max="${target}" value="${progress}" aria-label="ความคืบหน้า"></progress></button>`;
-  }
-  function standings() {
-    const player = { name: window.gameAuth?.profile?.username || "คุณ", points:data.points, self:true };
-    return [player, ...(data.leaderboard || []).filter(p => p.userId !== data.playerUserId)
-      .map(p => ({name:p.username || p.name || "นักตกปลา", points:Number(p.points) || 0}))].sort((a,b) => b.points - a.points);
-  }
-  const pager = horizontalList(grid, items => {
-    grid.innerHTML = tab === "challenges" ? items.map(challengeCard).join("") : items.map((p,i) =>
-      `<article class="standing${p.self ? " self" : ""}"><span class="rank">${num(i+1)}</span><strong>${esc(p.name)}</strong>
-       <span>${num(p.points)} แต้ม</span></article>`).join("");
-  });
-  function refresh(resetPage = false) {
-    data = tournament();
-    const next = new Date();
-    next.setHours(24,0,0,0);
-    resetAt = next.getTime();
-    $("tourPoints").textContent = num(data.points);
-    const challenges = tab === "challenges";
-    $("challengeTab").setAttribute("aria-pressed", String(challenges));
-    $("standingTab").setAttribute("aria-pressed", String(!challenges));
+  function refresh(reset = false) {
+    if (!root.isConnected) return;
+    const now = Date.now(), season = game.season;
+    const { board,place,reward,needed,next,cutoff } = standing(season,now);
+    at("seasonNumber").textContent = seasonLabel(season.id);
+    at("rankName").textContent = reward.name;
+    at("tourPoints").textContent = num(season.rp);
+    at("rankPosition").textContent = (place ? "อันดับจำลอง #" + num(place) : "ยังไม่มีอันดับ") + " · " +
+      (needed ? "อีก " + num(needed) + " RP ถึง " + next : "ครองสิทธิ์ Top 100");
+    at("ticketStock").textContent = riftOpen(game.rift) ? `รอบเดิม · เหลือ ${game.rift.left}/10 ครั้ง` : `ตั๋ว ${num(game.rankWallet.tickets)} / 3 ใบ`;
+    at("skinCount").textContent = num(game.tackle.skins.length) + " ชิ้น";
+    for (const b of root.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed",String(tab === b.dataset.tab));
+    const summary = at("tourSummary");
+    let cards;
+    if (tab === "standings") {
+      summary.textContent = "คู่แข่งจำลอง · เข้า Top 100 " + num(Math.max(5000,cutoff+1)) + " RP";
+      cards = board.map((p,i) => `<article class="standing${p.self ? " self" : ""}"><span class="rank">${i+1}</span><strong>${p.self && game.rankWallet.pearl ? "✦ " : ""}${esc(p.name)}</strong><span>${num(p.rp)} RP</span></article>`);
+      if (!cards.length) cards.push('<article class="standing">จับปลาตัวแรกเพื่อเริ่มฤดูกาล</article>');
+    } else if (tab === "missions") {
+      summary.textContent = "ตลอดฤดูกาล · รวม 1,200 RP";
+      cards = missions.map((m,i) => {
+        const n = Math.min(m.target,missionCount(season,m));
+        return `<button class="challenge-card" data-mission="${i}"><span class="challenge-top"><span class="tile-icon">${icon(n===m.target ? "check-circle" : "bullseye")}</span><span class="points">+${m.rp} RP</span></span>
+          <strong>${m.name}</strong><span class="challenge-progress">${n===m.target ? "รับแล้ว" : "ความคืบหน้า"} <b>${n} / ${m.target}</b></span><progress value="${n}" max="${m.target}" aria-label="${m.name}"></progress></button>`;
+      });
+    } else if (tab === "rewards") {
+      summary.textContent = "รับหนึ่งชุดตามอันดับเมื่อปิดฤดูกาล";
+      cards = [...tiers,...podium].map(r => `<article class="rank-reward">${r.skin ? `<img src="${skinArt({tier:r.skin})}" style="filter:hue-rotate(${skinHue(season.id)}deg)" alt="">` : icon("trophy")}<div><strong>${r.name} ${r.label || ""}</strong><small>${r.label ? "Top " + r.label : num(r.min) + " RP"}</small><p>${rewardText(r)}</p></div></article>`);
+    } else {
+      summary.textContent = "ผลปิดฤดูกาลบนเครื่องนี้";
+      cards = game.rankWallet.history.map(h => `<article class="rank-reward"><div><small>${seasonLabel(h.id)} · #${num(h.place)}</small><strong>${esc(h.rank)} · ${num(h.rp)} RP</strong><p>รับแล้ว · ${rewardText(rewardFor(h.rp,h.place))}</p></div></article>`);
+      if (!cards.length) cards.push('<article class="rank-reward"><div><strong>ฤดูกาลแรกของคุณ</strong><p>ผลอันดับและรางวัลจะบันทึกที่นี่เมื่อปิดฤดูกาล</p></div></article>');
+    }
     grid.dataset.list = tab;
-    const players = standings();
-    $("tourSummary").textContent = challenges ? `สำเร็จ ${data.quests.filter(q => q.completed).length} / ${data.quests.length}` : `${num(players.length)} ผู้เล่น`;
-    pager.update(challenges ? data.quests : players, resetPage);
+    rail.update(cards,reset);
   }
   function tick() {
-    if (Date.now() >= resetAt) refresh(true);
-    const seconds = Math.max(0, Math.ceil((resetAt - Date.now())/1000));
-    const time = [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n => String(n).padStart(2,"0")).join(":");
-    $("tourClock").textContent = time;
-    $("tourClock").dateTime = "PT" + seconds + "S";
+    if (!root.isConnected || document.hidden) return;
+    const now = Date.now(), left = seasonEnd(game.season.id) - now;
+    at("tourClock").textContent = countdown(left);
+    if (left <= 0 && !settling) {
+      settling = true;
+      changeSave(() => {}).finally(() => { settling = false; });
+    } else if (tab === "standings" && Math.floor(now/15000) !== lastBoardTick) {
+      lastBoardTick = Math.floor(now/15000);
+      refresh();
+    }
   }
-  function select(next) {
-    if (next === tab) return;
-    tab = next;
-    sound(next === "standings" ? "podium" : "page");
-    refresh(true);
-  }
-  $("challengeTab").onclick = () => select("challenges");
-  $("standingTab").onclick = () => select("standings");
+  for (const b of root.querySelectorAll("[data-tab]")) b.onclick = () => { tab=b.dataset.tab; sound("page"); refresh(true); };
   grid.onclick = e => {
-    const button = e.target.closest("[data-challenge]");
-    if (!button) return;
-    const q = data.quests.find(q => String(q.id) === button.dataset.challenge);
-    if (!q) return;
-    sound("quest");
-    const count = targetOf(q);
-    const locations = q.type === "multiLocationRarity" ? `<dl class="area-progress">${locationList.map(w => `<div><dt>${esc(w.name)}</dt><dd>${num(q.locationProgress?.[w.id])} / ${num(q.targetPerLocation)}</dd></div>`).join("")}</dl>` : "";
-    panel("ภารกิจรายวัน", `<h3>${esc(q.desc)}</h3><p>รางวัล ${num(q.rewardPoints)} แต้ม · ทำได้ ${num(q.progress)} / ${num(count)}</p>${locations}
-      <a class="primary-btn wide-btn" href="#game">ไปตกปลา ${icon("arrow-right")}</a>`);
+    const b = e.target.closest("[data-mission]");
+    if (!b) return;
+    const m = missions[Number(b.dataset.mission)];
+    panel("ภารกิจฤดูกาล",`<h3>${m.name}</h3><p>รางวัล +${m.rp} RP · ${Math.min(m.target,missionCount(game.season,m))} / ${m.target}</p><a class="primary-btn wide-btn" href="#game">ไปตกปลา</a>`);
   };
-  window.addEventListener("storage", e => { if (e.key === "tournamentData" || e.key === null) refresh(); });
-  window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); tick(); } });
-  // In the SPA catches, sales and quests can change without any navigation.
-  document.addEventListener("club-save", () => refresh());
-  document.addEventListener("club-route", event => {
-    if (event.detail.page === "tournament") { refresh(); tick(); }
-  });
+  at("riftDoor").onclick = riftDialog;
+  at("skinDesk").onclick = () => skinsDialog();
+  document.addEventListener("club-save",() => refresh());
+  document.addEventListener("visibilitychange",tick);
+  setInterval(tick,1000);
   refresh(true); tick();
-  setInterval(tick, 1000);
   return { activate() { refresh(); tick(); } };
 }

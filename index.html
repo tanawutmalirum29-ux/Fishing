@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./css/shop.css">
   <link rel="preload" as="image" href="./assets/scenes/river.webp">
   <script type="module" src="./js/spa.js"></script>
+  <link rel="stylesheet" href="./css/season.css">
 </head>
 <body data-page="game">
   <header id="clubHeader" class="site-bar"></header>
@@ -142,17 +143,25 @@
   </template>
 
   <template id="screen-tournament">
-<main class="wrap tournament-screen">
-    <header class="tournament-banner">
-      <div class="cup-title"><h1>ทัวร์นาเมนต์</h1><p><i class="icon i-clock" aria-hidden="true"></i> ภารกิจชุดใหม่ใน <time id="tourClock"></time></p></div>
-      <div class="cup-score"><i class="icon i-trophy" aria-hidden="true"></i><span>คะแนนของคุณ</span><strong id="tourPoints">0</strong></div>
+<main class="wrap tournament-screen rank-screen">
+    <header class="rank-hero">
+      <div class="rank-season-line"><span>FISHING RANKED</span><span id="seasonNumber"></span></div>
+      <div class="rank-title"><h1 id="rankName">Bronze</h1><span><b id="tourPoints">0</b> RP</span></div>
+      <p id="rankPosition"></p>
+      <p class="rank-clock"><i class="icon i-clock" aria-hidden="true"></i> เหลือ <time id="tourClock"></time></p>
     </header>
-    <div class="tour-tabs" role="group" aria-label="ตารางแข่งขัน">
-      <button id="challengeTab" aria-pressed="true"><i class="icon i-bullseye" aria-hidden="true"></i> ภารกิจรายวัน</button>
-      <button id="standingTab" aria-pressed="false"><i class="icon i-award" aria-hidden="true"></i> อันดับบนเครื่อง</button>
+    <div class="rank-actions">
+      <button id="riftDoor" class="rift-door"><span>ห้วงสมุทรต้องห้าม</span><small id="ticketStock"></small></button>
+      <button id="skinDesk" class="skin-desk"><span>สกินเบ็ด</span><small id="skinCount"></small></button>
+    </div>
+    <div class="tour-tabs rank-tabs" role="group" aria-label="ข้อมูลฤดูกาล">
+      <button id="standingTab" data-tab="standings" aria-pressed="true">อันดับ</button>
+      <button id="challengeTab" data-tab="missions" aria-pressed="false">ภารกิจ</button>
+      <button data-tab="rewards" aria-pressed="false">รางวัล</button>
+      <button data-tab="history" aria-pressed="false">ประวัติ</button>
       <span id="tourSummary"></span>
     </div>
-    <section id="tourGrid" class="paged-grid horizontal-grid tour-grid" tabindex="0" aria-label="รายการแข่งขัน"></section>
+    <section id="tourGrid" class="paged-grid horizontal-grid tour-grid" tabindex="0" aria-label="รายการฤดูกาล"></section>
   </main>
   </template>
 </body>

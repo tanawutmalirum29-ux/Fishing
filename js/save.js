@@ -1,3 +1,5 @@
+import { settleSeason, creditCatch } from "./rank-season.js";
+import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
 import { catchXP, priceOf } from "./economy.js";
 import { catalog, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
@@ -92,7 +94,8 @@ export function changeSave(edit) {
     localStorage.removeItem?.("retiredFishQuests");
     const now = Date.now();
     settleBait(game.tackle, game.currentLevel, now);
-    const result = edit(game);
+    settleSeason(game, now);
+    const result = edit(game, now);
     // Spending, purchases and level-ups can start or stop the refill clock.
     settleBait(game.tackle, game.currentLevel, now);
     persist();
@@ -161,14 +164,48 @@ export function claimEmergencyBait() {
     return true;
   });
 }
+export function equipSkin(rodId,key) {
+  return changeSave(({ tackle }) => {
+    if (!tackle.ownedRods.includes(rodId)) return false;
+    if (key && !tackle.skins.some(s => s.key === key)) return false;
+    if (key) tackle.skinByRod[rodId] = key;
+    else delete tackle.skinByRod[rodId];
+    return true;
+  });
+}
+export function redeemPearl() {
+  return changeSave(({ rankWallet }) => {
+    if (rankWallet.pearl || rankWallet.shards < 3) return false;
+    rankWallet.shards -= 3;
+    rankWallet.pearl = true;
+    return true;
+  });
+}
+export function openRift() {
+  return changeSave((state,now) => {
+    if (riftOpen(state.rift,now)) return { ok:true, resumed:true };
+    const { rod,lure } = equipped(state.tackle);
+    if (!fishingPool(riftWater.id,rod,lure,null).total) return { error:"range" };
+    if (state.rankWallet.tickets < RIFT_COST) return { error:"tickets" };
+    state.rankWallet.tickets -= RIFT_COST;
+    state.rift = { expiresAt:now + RIFT_DURATION, left:RIFT_ATTEMPTS, attempt:null };
+    return { ok:true };
+  });
+}
+function resumedAttempt(attempt) {
+  return { ...attempt, rod:attempt.rod, lure:attempt.lure, cost:0 };
+}
 export function beginCast(location, escapedFish = null) {
   return changeSave(state => {
     const { tackle } = state;
     const { rod, lure } = equipped(tackle);
-    const cost = escapedFish ? RETRY_BAIT : castBaitCost(rod);
-    if (tackle.bait < cost) return { error: "bait", cost };
+    const inRift = location === riftWater.id;
     const now = Date.now();
-    const previous = state.pendingFishing[castSession];
+    if (inRift && !riftOpen(state.rift, now)) return { error:"closed" };
+    if (inRift && state.rift.attempt?.phase === "active") return resumedAttempt(state.rift.attempt);
+    const cost = inRift ? 0 : escapedFish ? RETRY_BAIT : castBaitCost(rod);
+    if (tackle.bait < cost) return { error: "bait", cost };
+    const previous = inRift ? state.rift.attempt : state.pendingFishing[castSession];
     let fish, snapshot;
     if (escapedFish) {
       if (escapedFish.weight < rod.min || escapedFish.weight > rod.max) return { error: "range" };
@@ -180,13 +217,13 @@ export function beginCast(location, escapedFish = null) {
       fish = escapedFish; // already validated against the persisted specimen
       snapshot = previous.snapshot;
     } else {
-      const buff = activeBuff(now);
+      const buff = inRift ? null : activeBuff(now);
       const applies = buff?.water.id === location;
       const drawn = drawFish(fishingPool(location, rod, lure, buff));
       if (!drawn) return { error: "range" };
       fish = { ...drawn, castId: makeId() };
       snapshot = { location, rod: rod.id, lure: lure.id, luck: rod.luck + lure.luck,
-        rodLuck: rod.luck, lureLuck: lure.luck, baitCost: cost, buffLevel: applies ? buff.level : 0,
+        skin: rod.skin?.key || null, rodLuck: rod.luck, lureLuck: lure.luck, baitCost: cost, buffLevel: applies ? buff.level : 0,
         buffRound: Math.floor(now / BUFF_ROUND_MS), lureEffect: lure.effect, lureBonus: lure.bonus,
         startedAt: now };
     }
@@ -196,14 +233,22 @@ export function beginCast(location, escapedFish = null) {
     for (const [key, entry] of Object.entries(state.pendingFishing)) {
       if (!entry || now - entry.updatedAt > 7 * 86400000) delete state.pendingFishing[key];
     }
-    state.pendingFishing[castSession] = attempt;
+    if (inRift) {
+      state.rift.left--;
+      state.rift.attempt = { ...attempt,rod,lure };
+    } else state.pendingFishing[castSession] = attempt;
     tackle.bait -= cost;
     return { id: attempt.id, fish, rod, lure, snapshot, cost };
   });
 }
+function attemptFor(state,id,now) {
+  if (state.pendingFishing[castSession]?.id === id) return state.pendingFishing[castSession];
+  if (riftOpen(state.rift,now) && state.rift.attempt?.id === id) return state.rift.attempt;
+  return null;
+}
 export function escapeCast(id) {
-  return changeSave(state => {
-    const attempt = state.pendingFishing[castSession];
+  return changeSave((state,now) => {
+    const attempt = attemptFor(state,id,now);
     if (!attempt || attempt.id !== id || attempt.phase !== "active") return false;
     attempt.phase = "escaped";
     attempt.updatedAt = Date.now();
@@ -213,15 +258,20 @@ export function escapeCast(id) {
 // Only the currently paid, active attempt can land. The receipt is consumed
 // before applying inventory/XP/quests in the same origin save lock.
 export function finishCast(id, onCatch = () => 0) {
-  return changeSave(state => {
-    const attempt = state.pendingFishing[castSession];
+  return changeSave((state,now) => {
+    const attempt = attemptFor(state,id,now);
     if (!attempt || attempt.id !== id || attempt.phase !== "active") return null;
     const fish = attempt.fish;
     const autoSale = autoSellEligible(state.autoSell, fish.rarity) ? priceOf(fish) : 0;
     const xp = recordCatch(state, { ...fish, fishingSnapshot: { ...attempt.snapshot, finalGear: attempt.gear } });
     const completed = onCatch(state, fish);
-    delete state.pendingFishing[castSession];
-    return { fish, xp, autoSale, completed };
+    let rank = null;
+    if (fish.location === riftWater.id) state.rift.attempt = null;
+    else {
+      rank = creditCatch(state.season,fish,now);
+      delete state.pendingFishing[castSession];
+    }
+    return { fish, xp, autoSale, completed, rank };
   });
 }
 
