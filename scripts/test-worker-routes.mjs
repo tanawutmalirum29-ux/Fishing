@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { fishPortrait } from "../js/portraits.js";
 
 // Exercise actual local Wrangler asset routing, not the Python web server.
@@ -161,8 +162,24 @@ for (const [name, id] of [["ปลาหางจันทร์",638],["ปล�
   assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
   assert.ok((await response.arrayBuffer()).byteLength > 100, name + " must load a real asset");
 }
+// Check all 45 Ancient Clocktower portraits and content-addressed bytes.
+for (const [name, id] of [["ปลากลไก",718],["ปลานาฬิกาทราย",719],["ปลารูปแบบเกียร์",720],["ปลานาฬิกาผลาญเวลา",723],["ปลาตัวจับเวลา",725],["ปลาฟันเฟืองสนิม",728],["ปลากระดิ่งนาฬิกา",730],["ปลาสะสมเวลา",732],["ปลาหมุนเกียร์เล็ก",734],["ปลานาทีสุดท้าย",737],["ปลาฟันเฟืองเรืองแสง",738],["ปลานาฬิกาเร่งรีบ",740],["ปลาตัวจับเวลาเร่ง",742],["ปลาน็อตหมุนไว",744],["ปลาหมุนจักรเวลา",746],["ปลาเกียร์ทอง",747],["ปลากลไกลอย",749],["ปลาวินาทีเดิน",751],["ปลากลไกแห่งชั่วโมง",753],["ปลาตัวจับเวลาโบราณ",755],["ปลากระแสเวลา",756],["ปลานาฬิกาผันผวน",757],["ปลาลูปเวลา",758],["ปลากลไกซ้อนซ่อน",760],["ปลาหลอกเวลา",761],["ปลากลไกเร่งกาล",762],["ปลาเวลา",763],["ปลาหมายเวลา",765],["ปลากลไกย้อนกาล",766],["ปลาหมุนเวลา",767],["ปลาวงล้อกาลนิรันดร์",768],["ปลาวงจรเวลา",770],["ปลาสะสมวินาที",772],["ปลาควบคุมมิติ",773],["ปลาหมุนฟองเวลา",775],["ปลาทรงกลไกเวลา",777],["ผู้พิทักษ์เวลา",778],["ปลากลไกพันปี",782],["ปลาหัวใจแห่งกลไก",785],["ปลาวิญญาณกลไก",789],["มหาปลากลไกนิรันดร์",790],["ปลาจักรนิรันดร",794],["ท่านผู้พิทักษ์แห่งเวลา",798],["จักรกลผู้ข้ามกาล",799],["จักรกลผู้ควบคุมกาลนิรันดร์",800]]) {
+  const slug = fishPortrait({ name, location: "clocktower" });
+  assert.match(slug, new RegExp("^clocktower-" + id + "-[0-9a-f]{12}$"));
+  const response = await fetch(base + "/assets/fish/" + slug + ".webp");
+  assert.equal(response.status, 200, name);
+  assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  assert.ok(bytes.length > 100, name + " must load a real asset");
+  assert.equal(bytes.toString("ascii", 12, 16), "VP8X", name);
+  assert.ok(bytes[20] & 0x10, name + " must have alpha");
+  assert.equal(bytes.readUIntLE(24, 3) + 1, 320, name + " width");
+  assert.equal(bytes.readUIntLE(27, 3) + 1, 256, name + " height");
+  const hash = createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex");
+  assert.equal(hash.slice(0, 12), slug.split("-").at(-1), name + " content-version mismatch");
+}
 // Superseded artwork must not survive as a reachable static asset.
-for (const oldPath of ["/assets/fish/moonfish.webp", "/assets/fish/moonlight-drop.webp", "/assets/fish/little-orbit.webp", "/assets/fish/cosmic-lunar-core.webp", "/assets/fish/cosmic-lunar-spirit.webp", "/assets/fish/icefish.webp", "/assets/fish/block-ice.webp", "/assets/fish/snow-fish.webp", "/assets/fish/cosmic-eternal-ice-river.webp", "/assets/fish/cosmic-eternal-ice-dragon.webp", "/assets/fish/toxic-cyclops.webp", "/assets/fish/venom-tail.webp", "/assets/fish/cosmic-venom-spirit.webp", "/assets/fish/cosmic-eternal-toxin-beast.webp", "/assets/fish/skull-fish.webp", "/assets/fish/tiny-ghost.webp", "/assets/fish/cosmic-eternal-death-king.webp", "/assets/fish/cosmic-death-deity.webp", "/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp", "/assets/fish/wind-wing.webp", "/assets/fish/feather-fish.webp", "/assets/fish/cosmic-celestial-sky-deity.webp", "/assets/fish/cosmic-celestial-sky-bird.webp", "/assets/fish/magma.webp", "/assets/fish/fire-star.webp", "/assets/fish/lava-needletail.webp", "/assets/fish/cosmic-eternal-fire-king.webp", "/assets/fish/cosmic-immortal-flame.webp", "/assets/fish/jelly-fish.webp", "/assets/fish/candy-koi.webp", "/assets/fish/cake-slice.webp", "/assets/fish/cosmic-eternal-candy.webp", "/assets/fish/cosmic-eternal-sweet-spirit.webp", "/assets/fish/fan-tail-fossil.webp", "/assets/fish/mineral-bone.webp", "/assets/fish/cosmic-seabed-ark.webp", "/assets/fish/cosmic-ancient-seabed-ark.webp"]) {
+for (const oldPath of ["/assets/fish/hourglass.webp", "/assets/fish/clockwork.webp", "/assets/fish/alarm-bell.webp", "/assets/fish/cosmic-time-traveler-engine.webp", "/assets/fish/cosmic-eternal-time-engine.webp", "/assets/fish/moonfish.webp", "/assets/fish/moonlight-drop.webp", "/assets/fish/little-orbit.webp", "/assets/fish/cosmic-lunar-core.webp", "/assets/fish/cosmic-lunar-spirit.webp", "/assets/fish/icefish.webp", "/assets/fish/block-ice.webp", "/assets/fish/snow-fish.webp", "/assets/fish/cosmic-eternal-ice-river.webp", "/assets/fish/cosmic-eternal-ice-dragon.webp", "/assets/fish/toxic-cyclops.webp", "/assets/fish/venom-tail.webp", "/assets/fish/cosmic-venom-spirit.webp", "/assets/fish/cosmic-eternal-toxin-beast.webp", "/assets/fish/skull-fish.webp", "/assets/fish/tiny-ghost.webp", "/assets/fish/cosmic-eternal-death-king.webp", "/assets/fish/cosmic-death-deity.webp", "/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp", "/assets/fish/wind-wing.webp", "/assets/fish/feather-fish.webp", "/assets/fish/cosmic-celestial-sky-deity.webp", "/assets/fish/cosmic-celestial-sky-bird.webp", "/assets/fish/magma.webp", "/assets/fish/fire-star.webp", "/assets/fish/lava-needletail.webp", "/assets/fish/cosmic-eternal-fire-king.webp", "/assets/fish/cosmic-immortal-flame.webp", "/assets/fish/jelly-fish.webp", "/assets/fish/candy-koi.webp", "/assets/fish/cake-slice.webp", "/assets/fish/cosmic-eternal-candy.webp", "/assets/fish/cosmic-eternal-sweet-spirit.webp", "/assets/fish/fan-tail-fossil.webp", "/assets/fish/mineral-bone.webp", "/assets/fish/cosmic-seabed-ark.webp", "/assets/fish/cosmic-ancient-seabed-ark.webp"]) {
   const old = await fetch(base + oldPath);
   assert.equal(old.status, 404, oldPath + " must be retired");
 }
