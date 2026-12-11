@@ -62,9 +62,18 @@ Forbidden Sea does not grant additional RP.
 | Diamond | 2,500 | 100,000 G + 350 bait + Rare skin |
 | Master | 3,500 | 200,000 G + 500 bait + Epic skin |
 | Grandmaster | 5,000 | 350,000 G + 750 bait + Legendary skin |
-| Poseidon, places 21–100 | 5,000 and Top 100 | 500,000 G + 1,000 bait + Mythical skin + 1 ticket |
-| Poseidon, places 6–20 | 5,000 and Top 20 | 750,000 G + 1,500 bait + Secret skin + 2 tickets |
-| Poseidon, places 1–5 | 5,000 and Top 5 | 1,000,000 G + 2,000 bait + Cosmic skin + 3 tickets |
+| Poseidon, places 21–100 | 6,000 and Top 100 | 500,000 G + 1,000 bait + Mythical skin + 1 ticket |
+| Poseidon, places 6–20 | 6,000 and Top 20 | 750,000 G + 1,500 bait + Secret skin + 2 tickets |
+| Poseidon, places 1–5 | 6,000 and Top 5 | 1,000,000 G + 2,000 bait + Cosmic skin + 3 tickets |
+
+All ranks from Bronze through Master have three rainbow winged-star steps.
+Grandmaster has five at **5,000 / 5,200 / 5,400 / 5,600 / 5,800 RP**;
+Poseidon is the highest rank with three stars at **6,000 / 6,500 / 7,000 RP**,
+requiring a Top-100 finish to enter. The star sprite is reused from this
+account's ZombiesVsTowers game. The compact rewards overview displays only
+eight rank insignia and their names; the current rank is highlighted. Tap
+a rank to inspect its star thresholds and individual reward brackets. All
+earlier rank minimums and reward amounts remain unchanged.
 
 Players must land at least one regular fish during a season to receive its reward.
 Only the final eligible reward bracket is paid. The guest leaderboard uses 120
@@ -78,11 +87,15 @@ online accounts, authoritative standings and Workers/D1 reward settlement are no
 implemented by this release.
 
 The six rod skins add 2/4/6/8/10/12 percentage points of rod luck for
-Rare/Epic/Legendary/Mythical/Secret/Cosmic respectively. A skin can be equipped on
-an owned rod, survives reload and appears both on the fishing canvas and in the
-fitting room. It does not change that rod's weight limits or bait cost. Themes rotate
-by season. A duplicate skin from the same season converts to one shard; three shards
-can be exchanged once for the decorative pearl beside the player's name.
+Rare/Epic/Legendary/Mythical/Secret/Cosmic respectively. **Each skin is bound
+to one specific rod model:** Rare → Fiber, Epic → Titanium, Legendary → Dragon,
+Mythical → Abyss, Secret → Celestial and Cosmic → Cosmic. No other rod can
+equip that skin. Legacy guest skins without a rod ID migrate to their intended
+rod model, while incompatible equipped mappings are discarded without losing
+skin ownership. Compatible skins survive reload and show on the fishing scene
+and fitting room. They do not change rod weight limits or bait cost. Themes
+rotate by season. A duplicate skin from the same season converts to one shard;
+three shards can be exchanged once for the decorative pearl beside the player's name.
 
 The Forbidden Sea costs **3 accumulated tickets** per round and grants **10 attempts
 within 24 hours**. Every new cast or retry consumes one attempt and no consumable bait.

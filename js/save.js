@@ -202,7 +202,7 @@ export function claimEmergencyBait() {
 export function equipSkin(rodId,key) {
   return changeSave(({ tackle }) => {
     if (!tackle.ownedRods.includes(rodId)) return false;
-    if (key && !tackle.skins.some(s => s.key === key)) return false;
+    if (key && !tackle.skins.some(s => s.key === key && s.rodId === rodId)) return false;
     if (key) tackle.skinByRod[rodId] = key;
     else delete tackle.skinByRod[rodId];
     return true;
