@@ -134,7 +134,7 @@ export function initTournament(root = document) {
   const grid = at("tourGrid");
   let tab = "standings", lastBoardTick = -1, settling = false, selectedRank = null;
   const detail = at("rankDetails");
-  const screen = root.querySelector(".rank-screen");
+  const screen = root.matches?.(".rank-screen") ? root : root.querySelector(".rank-screen");
   const showRank = name => {
     selectedRank = name === selectedRank ? null : (rankNames.includes(name) ? name : null);
     detail.hidden = tab !== "rewards" || !selectedRank;
