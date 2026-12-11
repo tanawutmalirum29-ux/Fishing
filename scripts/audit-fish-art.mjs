@@ -37,7 +37,7 @@ for (const location of locationList) {
     const item = { ...fish, location: location.id };
     const slug = fishPortrait(item);
     const renderedArt = fishArt(item);
-    if (["river", "sea", "deepsea", "skyrealm", "lava", "candyland", "ancientsea"].includes(location.id)) {
+    if (["river", "sea", "deepsea", "skyrealm", "lava", "candyland", "ancientsea", "bonerealm"].includes(location.id)) {
       assert.match(slug ?? "", new RegExp("^" + location.id + "-" + fish.questIndex + "-[0-9a-f]{12}$"),
         fish.name + " must use its versioned " + location.id + " artwork");
     }
@@ -71,12 +71,12 @@ for (const slug of usedArtwork.keys()) {
   assert.ok(data.byteLength > 100, slug + " is unexpectedly empty");
   assert.equal(data.toString("ascii", 0, 4), "RIFF", slug + " is not RIFF");
   assert.equal(data.toString("ascii", 8, 12), "WEBP", slug + " is not WebP");
-  const version = slug.match(/^(?:river|sea|deepsea|skyrealm|lava|candyland|ancientsea)-\d+-([0-9a-f]{12})$/);
+  const version = slug.match(/^(?:river|sea|deepsea|skyrealm|lava|candyland|ancientsea|bonerealm)-\d+-([0-9a-f]{12})$/);
   if (version) {
     const gitBlob = createHash("sha1").update("blob " + data.length + "\0").update(data).digest("hex");
     assert.equal(gitBlob.slice(0, 12), version[1], slug + " must get a new URL whenever its bytes change");
   }
-  if (/^(?:deepsea|skyrealm|lava|candyland|ancientsea)-/.test(slug)) {
+  if (/^(?:deepsea|skyrealm|lava|candyland|ancientsea|bonerealm)-/.test(slug)) {
     assert.equal(data.toString("ascii", 12, 16), "VP8X", slug + " must use extended WebP");
     assert.ok(data[20] & 0x10, slug + " must contain an alpha channel");
     assert.equal(data.readUIntLE(24, 3) + 1, 320, slug + " portrait width");
