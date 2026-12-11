@@ -258,3 +258,37 @@
   }
   .tour-grid[data-list="rewards"] .rank-choice > strong { font-size:10px; }
 }
+
+/* On short phone screens, release hero and tab-summary space while a rank
+   is expanded. All eight crest/name tiles remain visible above inline info. */
+@media(max-width:580px) and (max-height:540px) {
+  .rank-screen.has-rank-detail {
+    grid-template-rows:auto auto auto minmax(0,1.35fr) minmax(0,.65fr);
+  }
+  .rank-screen.has-rank-detail .rank-hero {
+    min-height:58px;
+    padding:4px 8px;
+    grid-template-columns:32px minmax(0,1fr);
+    gap:5px;
+  }
+  .rank-screen.has-rank-detail .rank-hero-crest > .rank-badge { width:30px; }
+  .rank-screen.has-rank-detail .rank-hero-copy { gap:0; }
+  .rank-screen.has-rank-detail .rank-title h1 { font-size:19px; line-height:1; }
+  .rank-screen.has-rank-detail .rank-title span { font-size:12px; }
+  .rank-screen.has-rank-detail :is(.rank-season-line,.rank-clock,#rankPosition) {
+    font-size:10px;
+    line-height:1.1;
+  }
+  .rank-screen.has-rank-detail .rank-tabs #tourSummary { display:none; }
+  .rank-screen.has-rank-detail .rank-actions button { min-height:27px; padding:2px 7px; }
+  .rank-screen.has-rank-detail .rank-tabs button { min-height:27px; padding:2px 4px; }
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] .rank-choice,
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"]:not([data-density="full"]) .rank-choice {
+    gap:0; padding:0 2px;
+  }
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] .rank-choice > .rank-badge,
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"]:not([data-density="full"]) .rank-choice > .rank-badge {
+    width:clamp(12px,3.2vh,25px);
+  }
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] .rank-choice > strong {font-size:9px; line-height:1;}
+}
