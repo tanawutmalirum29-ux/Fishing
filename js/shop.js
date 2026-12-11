@@ -194,8 +194,9 @@ export function initShop(screen) {
     $("#shopEquipped").textContent = kind === "bait"
       ? `ฟื้น +1 ทุก ${refillTime} นาที · ขั้นต่ำ 1:30 นาทีที่ Lv.30`
       : `ชุดที่ใช้ · ${rod.name} / ${lure.name}`;
-    $("#shopBait").textContent = num(game.tackle.bait);
     const limit = baitLimit(game.currentLevel);
+    // The denominator is the regeneration limit, not a hard storage cap.
+    $("#shopBait").textContent = `${num(game.tackle.bait)}/${num(limit)}`;
     $("#baitMeter").max = limit;
     $("#baitMeter").value = Math.min(game.tackle.bait, limit);
     clock();

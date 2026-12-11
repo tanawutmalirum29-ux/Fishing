@@ -131,11 +131,38 @@ class GameVisualQuality(unittest.TestCase):
           await changeSave(s => {s.currentLevel=12;s.tackle.bait=44;});
         }""")
         self.page.locator('#dockBaitLink').click()
-        expect(self.page.locator("#shopBait")).to_have_text("44")
+        expect(self.page.locator("#shopBait")).to_have_text("44/32")
         expect(self.page.locator("#baitClock")).to_have_text("ฟื้นครบแล้ว")
         self.assertEqual(self.page.locator("#shopLimit").count(),0)
         self.assertNotIn("สะสมเกินเพดาน", self.page.locator(".bait-book").inner_text())
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.gameData).tackle.bait"),44)
+        # The ratio and meter must follow level-ups and actual stock, including
+        # purchases larger than the free refill limit.
+        self.page.evaluate("""async () => {
+          const {changeSave} = await import('./js/save.js');
+          await changeSave(s => {s.currentLevel=30;});
+        }""")
+        expect(self.page.locator("#shopBait")).to_have_text("44/68")
+        self.assertEqual(self.page.locator("#baitMeter").evaluate("el => el.value"),44)
+        self.assertEqual(self.page.locator("#baitMeter").evaluate("el => el.max"),68)
+        self.page.evaluate("""async () => {
+          const {changeSave} = await import('./js/save.js');
+          await changeSave(s => {s.tackle.bait=10044;});
+        }""")
+        expect(self.page.locator("#shopBait")).to_have_text("10,044/68")
+        expect(self.page.locator("#baitClock")).to_have_text("ฟื้นครบแล้ว")
+        for width, height in [(320,568),(390,720),(820,680),(320,480)]:
+            with self.subTest(viewport=(width,height)):
+                self.page.set_viewport_size({"width":width,"height":height})
+                expect(self.page.locator("#shopBait")).to_be_visible()
+                self.assertTrue(self.page.locator(".bait-book").evaluate("""el => {
+                  const box = el.getBoundingClientRect();
+                  const range = document.createRange();
+                  range.selectNodeContents(el.querySelector('#shopBait'));
+                  return Array.from(range.getClientRects()).every(r =>
+                    r.left >= box.left - 1 && r.right <= box.right + 1 &&
+                    r.top >= box.top - 1 && r.bottom <= box.bottom + 1);
+                }"""))
 
     def test_hidpi_rod_preserves_scene_geometry_and_touch_coordinates(self):
         for w, h in [(390, 720), (820, 680), (1180, 800)]:
