@@ -44,16 +44,24 @@ check("rank thresholds and the three Top 100 reward brackets", () => {
   assert.equal(rewardFor(POSEIDON_MIN_RP,0).name,"Grandmaster");
 });
 
-check("star milestones use the original rainbow winged insignia progression", () => {
+check("normal ranks have gold RP stars; Poseidon rainbow stars only track placements", () => {
   assert.deepEqual(rankStarMilestones("Bronze"),[0,100,200]);
+  assert.deepEqual(rankStarMilestones("Master"),[3500,3800,4100,4400,4700]);
   assert.deepEqual(rankStarMilestones("Grandmaster"),[5000,5200,5400,5600,5800]);
-  assert.deepEqual(rankStarMilestones("Poseidon"),[6000,6500,7000]);
+  assert.deepEqual(rankStarMilestones("Poseidon"),[]);
   assert.equal(rankStage(5400,0).stars,3);
   assert.equal(rankStage(5800,0).stars,5);
   assert.equal(rankStage(5999,1).name,"Grandmaster");
-  assert.equal(rankStage(6000,1).name,"Poseidon");
-  assert.equal(rankStage(6500,1).stars,2);
-  assert.equal(rankStage(7000,1).stars,3);
+  assert.equal(rankStage(6000,101).name,"Grandmaster");
+  assert.equal(rankStage(6000,100).name,"Poseidon");
+  for (const [place,stars] of [[1,3],[5,3],[6,2],[20,2],[21,1],[100,1]]) {
+    assert.equal(rankStage(6000,place).stars,stars);
+    assert.equal(rankStage(9000,place).stars,stars);
+    assert.equal(rankStage(6000,place).nextRP,null);
+  }
+  assert.equal(rankStage(7500,100).nextPlace,20);
+  assert.equal(rankStage(7500,20).nextPlace,5);
+  assert.equal(rankStage(7500,5).nextPlace,null);
   assert.equal(rankStage(9000,101).name,"Grandmaster");
   assert.deepEqual(Object.values(skinRod),["fiber","titanium","dragon","abyss","celestial","cosmic"]);
 });

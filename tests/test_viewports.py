@@ -180,7 +180,25 @@ class ScreenLayouts(unittest.TestCase):
                 with self.subTest(tab=tab, viewport=(width, height)):
                     self.resize(width, height)
                     self.assert_fits(COMMON + (".rank-tabs button", "#riftDoor", "#skinDesk", "#tourGrid", card))
-                    self.assert_rail(self.page.locator("#tourGrid"))
+                    rail = self.page.locator("#tourGrid")
+                    self.assert_rail(rail, False if tab == "rewards" else None)
+                    if tab == "rewards":
+                        expect(rail).to_have_attribute("data-single-page", "true")
+                        expect(rail.locator(card).last).to_be_in_viewport()
+
+        self.page.locator('[data-tab="rewards"]').click()
+        for width, height in [(320, 480), (568, 320), (1024, 768), (1366, 768)]:
+            with self.subTest(inline_rank_detail=(width,height)):
+                self.resize(width,height)
+                self.page.locator('[data-rank="Poseidon"]').click()
+                expect(self.page.locator("#rankDetails")).to_be_visible()
+                expect(self.page.locator(".rank-detail-inline .rank-star-step")).to_have_count(3)
+                self.assert_fits(COMMON + ("#tourGrid", ".rank-choice", "#rankDetails"))
+                self.assert_rail(self.page.locator("#tourGrid"), False)
+                expect(self.page.locator(".rank-choice").last).to_be_in_viewport()
+                expect(self.page.locator("#clubDialog")).not_to_have_attribute("open", "")
+                self.page.locator('[data-rank="Poseidon"]').click()
+                expect(self.page.locator("#rankDetails")).to_be_hidden()
 
     def assert_rail(self, grid, overflowing=None):
         info = grid.evaluate("""el => ({

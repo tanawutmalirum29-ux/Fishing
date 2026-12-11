@@ -66,14 +66,22 @@ Forbidden Sea does not grant additional RP.
 | Poseidon, places 6–20 | 6,000 and Top 20 | 750,000 G + 1,500 bait + Secret skin + 2 tickets |
 | Poseidon, places 1–5 | 6,000 and Top 5 | 1,000,000 G + 2,000 bait + Cosmic skin + 3 tickets |
 
-All ranks from Bronze through Master have three rainbow winged-star steps.
-Grandmaster has five at **5,000 / 5,200 / 5,400 / 5,600 / 5,800 RP**;
-Poseidon is the highest rank with three stars at **6,000 / 6,500 / 7,000 RP**,
-requiring a Top-100 finish to enter. The star sprite is reused from this
-account's ZombiesVsTowers game. The compact rewards overview displays only
-eight rank insignia and their names; the current rank is highlighted. Tap
-a rank to inspect its star thresholds and individual reward brackets. All
-earlier rank minimums and reward amounts remain unchanged.
+Bronze, Silver, Gold, Platinum and Diamond use **1–3 normal gold stars**
+based on RP between each rank's existing minimum and the next rank.
+Master and Grandmaster use **1–5 gold stars**; Master milestones are
+3,500 / 3,800 / 4,100 / 4,400 / 4,700 RP, and Grandmaster milestones are
+5,000 / 5,200 / 5,400 / 5,600 / 5,800 RP. Only Poseidon uses the
+**rainbow winged-star** sprite from this owner's ZombiesVsTowers game.
+Poseidon requires 6,000 RP and simulated Top 100 to enter, but its stars
+**do not depend on RP after qualifying**: ranks **21–100 = 1 rainbow star**,
+**6–20 = 2 rainbow stars**, and **1–5 = 3 rainbow stars**. The reward
+brackets and skin awards follow these same placement bands.
+
+The rewards overview keeps all eight crests and names in one non-scrolling
+rank grid (4 × 2 on tablets/desktops, 2 × 4 in portrait phones), with the
+current rank highlighted. Selecting a rank reveals its stars and rewards
+in a scrollable inline detail area on the same screen, without a modal.
+All original rank payout amounts remain unchanged.
 
 Players must land at least one regular fish during a season to receive its reward.
 Only the final eligible reward bracket is paid. The guest leaderboard uses 120

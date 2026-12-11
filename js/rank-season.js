@@ -31,11 +31,12 @@ export const tiers = [
 // before Poseidon becomes available at 6,000 RP and a simulated Top-100 finish.
 export const POSEIDON_MIN_RP = 6000;
 export const rankNames = [...tiers.map(t => t.name), "Poseidon"];
-export const rankStarCount = name => name === "Grandmaster" ? 5 : 3;
+export const rankStarCount = name => name === "Master" || name === "Grandmaster" ? 5 : 3;
 export function rankStarMilestones(name) {
   const index = rankNames.indexOf(name);
   if (index < 0) return [];
-  if (name === "Poseidon") return [6000,6500,7000];
+  // Poseidon stars come ONLY from the closing leaderboard position, never RP.
+  if (name === "Poseidon") return [];
   const start = tiers[index].min;
   const finish = tiers[index+1]?.min ?? POSEIDON_MIN_RP;
   const count = rankStarCount(name);
@@ -44,11 +45,15 @@ export function rankStarMilestones(name) {
 export function rankStage(rp,place=0) {
   const name = rewardFor(rp,place).name;
   const milestones = rankStarMilestones(name);
+  if (name === "Poseidon") {
+    const stars = place <= 5 ? 3 : place <= 20 ? 2 : 1;
+    return { name, stars, maxStars:3, nextRP:null,
+      nextPlace:stars === 1 ? 20 : stars === 2 ? 5 : null, milestones:[] };
+  }
   const stars = Math.max(1,milestones.filter(point => rp >= point).length);
   return { name, stars, maxStars:milestones.length,
-    nextRP:milestones[stars] ?? (name === "Poseidon" ? null :
-      name === "Grandmaster" ? POSEIDON_MIN_RP : tiers[rankNames.indexOf(name)+1]?.min),
-    milestones };
+    nextRP:milestones[stars] ?? (name === "Grandmaster" ? POSEIDON_MIN_RP : tiers[rankNames.indexOf(name)+1]?.min),
+    nextPlace:null, milestones };
 }
 export const podium = [
   { name:"Poseidon", maxPlace:5, label:"1–5", gold:1000000, bait:2000, skin:"cosmic", tickets:3 },
@@ -123,7 +128,10 @@ export function standing(season, now) {
   const nextRank = tiers.find(t => t.min > season.rp)?.name || "Poseidon";
   let next = stage.stars < stage.maxStars ? reward.name + " " + (stage.stars + 1) + " ดาว" : nextRank;
   let needed = stage.nextRP === null ? 0 : Math.max(0,stage.nextRP-season.rp);
-  if (reward.name === "Grandmaster" && stage.stars === 5) {
+  if (reward.name === "Poseidon") {
+    next = stage.nextPlace ? "Top " + stage.nextPlace + " เพื่อ " + (stage.stars+1) + " ดาวรุ้ง" : "สูงสุด 3 ดาวรุ้ง";
+    needed = 0;
+  } else if (reward.name === "Grandmaster" && stage.stars === 5) {
     next = "Poseidon Top 100";
     needed = Math.max(0,Math.max(POSEIDON_MIN_RP,cutoff+1)-season.rp);
   }
@@ -164,5 +172,6 @@ export function creditCatch(season, fish, now) {
   season.rp += direct + bonus;
   season.reachedAt = now;
   const current = rankStage(season.rp,standing(season,now).place);
-  return { direct, bonus, promoted:current.name !== previous.name || current.stars > previous.stars ? current.name + " " + current.stars + " ดาวรุ้ง" : null };
+  const label = current.name === "Poseidon" ? " ดาวรุ้งติดปีก" : " ดาวทอง";
+  return { direct, bonus, promoted:current.name !== previous.name || current.stars > previous.stars ? current.name + " " + current.stars + label : null };
 }
