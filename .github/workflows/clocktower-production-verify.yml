@@ -1,0 +1,43 @@
+name: Clocktower production asset verification
+on:
+  push:
+    branches: [qa/clocktower-production-verification]
+permissions:
+  contents: read
+jobs:
+  verify-production:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify 45 live WebP portraits and retired URLs
+        run: |
+          python - <<'PY'
+          import csv, hashlib, pathlib, urllib.request, urllib.error, concurrent.futures
+          base = "https://fishing.tanawutmalirum29.workers.dev"
+          with open("docs/fish-art-coverage.csv", encoding="utf-8-sig", newline="") as f:
+              rows = [r for r in csv.reader(f) if r and r[0] == "clocktower"]
+          assert len(rows) == 45 and all(r[-1] == "illustrated" for r in rows), len(rows)
+          def verify(row):
+              path = row[-2]
+              local = pathlib.Path(path).read_bytes()
+              with urllib.request.urlopen(urllib.request.Request(base + "/" + path, headers={"Cache-Control": "no-cache"}), timeout=20) as r:
+                  data = r.read()
+                  assert r.status == 200 and r.headers.get_content_type() == "image/webp", (path, r.status, r.headers.get_content_type())
+              assert data[:4] == b"RIFF" and data[8:12] == b"WEBP", path
+              assert data == local, (path, "production bytes differ from main")
+              digest = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
+              assert path.endswith("-" + digest[:12] + ".webp"), path
+              print("OK", path, len(data), flush=True)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+              list(pool.map(verify, rows))
+          for name in ["hourglass", "clockwork", "alarm-bell", "cosmic-time-traveler-engine", "cosmic-eternal-time-engine"]:
+              url = base + "/assets/fish/" + name + ".webp"
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, headers={"Cache-Control": "no-cache"}), timeout=20) as r:
+                      assert r.status in (404, 410), (name, r.status, r.headers.get_content_type())
+              except urllib.error.HTTPError as e:
+                  assert e.code in (404, 410), (name, e.code)
+                  print("RETIRED", name, e.code, flush=True)
+          print("PASS: all 45 exact production WebP files and 5 retired URLs")
+          PY
