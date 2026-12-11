@@ -53,7 +53,12 @@ export const specialistRarityWeights = Object.freeze([1, 1, 1, 1, 0.7, 0.025, 0.
 export const rodRarityWeight = (rod, tier) => rod.min > 0 ? specialistRarityWeights[tier] : 1;
 export const RETRY_BAIT = 5;
 export const STARTER_BAIT = 10;
-export const BAIT_INTERVAL = 5 * 60 * 1000;
+export const BAIT_INTERVAL = 5 * 60 * 1000; // Level 1 and legacy saves.
+export const MIN_BAIT_INTERVAL = 90 * 1000;
+export const BAIT_INTERVAL_STEP = 10 * 1000;
+export const EMERGENCY_BAIT_INTERVAL = BAIT_INTERVAL;
+export const baitRefillInterval = level => Math.max(MIN_BAIT_INTERVAL,
+  BAIT_INTERVAL - BAIT_INTERVAL_STEP * (Math.max(1, Math.floor(Number.isFinite(level) ? level : 1)) - 1));
 export const BAIT_PER_LEVEL = 2;
 export const baitLimit = level => STARTER_BAIT + BAIT_PER_LEVEL * (Math.max(1, Math.floor(level)) - 1);
 export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.webp`;
@@ -82,26 +87,45 @@ export function readTackle(raw = {}) {
     lure: ownedLures.includes(raw?.lure) ? raw.lure : ownedLures[0],
     bait: Number.isSafeInteger(raw?.bait) && raw.bait >= 0 ? raw.bait : STARTER_BAIT,
     nextBaitAt: Number.isFinite(raw?.nextBaitAt) ? raw.nextBaitAt : null,
+    // Old saves used the fixed five-minute interval.
+    baitIntervalMs: Number.isSafeInteger(raw?.baitIntervalMs) &&
+      raw.baitIntervalMs >= MIN_BAIT_INTERVAL && raw.baitIntervalMs <= BAIT_INTERVAL
+      ? raw.baitIntervalMs : BAIT_INTERVAL,
     lastEmergencyAt: Number.isFinite(raw?.lastEmergencyAt) ? raw.lastEmergencyAt : null
   };
 }
 // Only regeneration stops at the limit. A full bag stores no elapsed time.
 export function settleBait(tackle, level, now) {
   const limit = baitLimit(level);
+  const interval = baitRefillInterval(level);
+  const previous = tackle.baitIntervalMs ?? BAIT_INTERVAL;
+  tackle.baitIntervalMs = interval;
   if (tackle.bait >= limit) {
     tackle.nextBaitAt = null;
     return;
   }
-  if (tackle.nextBaitAt === null || tackle.nextBaitAt > now + BAIT_INTERVAL) {
-    tackle.nextBaitAt = now + BAIT_INTERVAL;
+  if (tackle.nextBaitAt === null || tackle.nextBaitAt > now + previous) {
+    tackle.nextBaitAt = now + interval;
+    return;
   }
-  if (tackle.nextBaitAt > now) return;
-  const due = 1 + Math.floor((now - tackle.nextBaitAt) / BAIT_INTERVAL);
-  tackle.bait = Math.min(limit, tackle.bait + due);
-  tackle.nextBaitAt = tackle.bait === limit ? null : tackle.nextBaitAt + due * BAIT_INTERVAL;
+  // Settle elapsed time at the saved rate before changing the interval.
+  // This preserves offline earnings and avoids retroactive extra bait on upgrades.
+  if (tackle.nextBaitAt <= now) {
+    const due = 1 + Math.floor((now - tackle.nextBaitAt) / previous);
+    tackle.bait = Math.min(limit, tackle.bait + due);
+    if (tackle.bait === limit) {
+      tackle.nextBaitAt = null;
+      return;
+    }
+    tackle.nextBaitAt += due * previous;
+  }
+  // Keep the earned fraction of the current refill, even across multi-level-ups.
+  if (previous !== interval) {
+    tackle.nextBaitAt = now + Math.ceil((tackle.nextBaitAt - now) * interval / previous);
+  }
 }
 export function canClaimBait(state, now = Date.now()) {
   const t = state.tackle;
   return t.bait === 0 && state.money < baitPacks[0].price
-    && (t.lastEmergencyAt === null || now - t.lastEmergencyAt >= BAIT_INTERVAL);
+    && (t.lastEmergencyAt === null || now - t.lastEmergencyAt >= EMERGENCY_BAIT_INTERVAL);
 }

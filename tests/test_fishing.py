@@ -323,6 +323,24 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#shopBait")).to_have_text("10")
         self.assertIsNone(self.saved()["tackle"]["nextBaitAt"])
 
+    def test_high_level_bait_refill_and_shop_countdown(self):
+        start = datetime(2025, 1, 8, 13, 42, tzinfo=timezone.utc)
+        self.seed({"gameData": {"money": 1000, "currentLevel": 22, "tackle": {"bait": 0}}})
+        self.home()
+        self.page.goto(self.url + "#shop/bait")
+        expect(self.page.locator("#shopEquipped")).to_contain_text("1:30")
+        expect(self.page.locator("#baitClock")).to_have_text("+1 ชิ้นใน 1:30")
+        self.assertEqual(self.saved()["tackle"]["baitIntervalMs"], 90000)
+        self.page.clock.set_fixed_time(start + timedelta(seconds=89))
+        self.page.reload()
+        expect(self.page.locator("#shopBait")).to_have_text("0")
+        expect(self.page.locator("#baitClock")).to_have_text("+1 ชิ้นใน 0:01")
+        self.page.clock.set_fixed_time(start + timedelta(seconds=90))
+        expect(self.page.locator("#shopBait")).to_have_text("1")
+        self.page.clock.set_fixed_time(start + timedelta(seconds=360))
+        self.page.reload()
+        expect(self.page.locator("#shopBait")).to_have_text("4")
+
     def test_mobile_locations_guide_and_settings(self):
         self.page.set_viewport_size({"width": 360, "height": 780})
         self.home()

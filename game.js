@@ -2,7 +2,7 @@ import { fishPortrait } from "./js/portraits.js";
 import { buffSchedule, fishAt, hitsByRarity, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
 import { beginCast, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch } from "./js/progression.js";
-import { BAIT_INTERVAL, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage } from "./js/equipment.js";
+import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage } from "./js/equipment.js";
 import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
 import { initUI, panel, reducedMotion, showFish, toast } from "./js/ui.js";
@@ -392,7 +392,11 @@ window.addEventListener("pagehide", () => {
 function refillIfDue() {
   const at = game.tackle.nextBaitAt;
   const now = Date.now();
-  if (at !== null && (at <= now || at > now + BAIT_INTERVAL)) return changeSave(() => {});
+  const interval = baitRefillInterval(game.currentLevel);
+  if (game.tackle.bait < baitLimit(game.currentLevel) &&
+      (at === null || at <= now || at > now + interval || game.tackle.baitIntervalMs !== interval)) {
+    return changeSave(() => {});
+  }
 }
 setInterval(() => { renderBuff(); updateTimers(); refillIfDue(); }, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderBuff(); updateTimers(); refillIfDue(); } });
