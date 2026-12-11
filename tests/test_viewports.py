@@ -601,6 +601,7 @@ class ScreenLayouts(unittest.TestCase):
           const skyrealmPaths = known.filter(f => f.location === 'skyrealm').map(f => fishPortrait(f));
           const lavaPaths = known.filter(f => f.location === 'lava').map(f => fishPortrait(f));
           const candylandPaths = known.filter(f => f.location === 'candyland').map(f => fishPortrait(f));
+          const ancientseaPaths = known.filter(f => f.location === 'ancientsea').map(f => fishPortrait(f));
           return { count:illustrated.length, distinct:new Set(paths).size,
             riverCount:riverPaths.length, riverVersioned:riverPaths.every(p => /^river-\d+-[0-9a-f]{12}$/.test(p)),
             seaCount:seaPaths.length, seaVersioned:seaPaths.every(p => /^sea-\d+-[0-9a-f]{12}$/.test(p)),
@@ -617,6 +618,9 @@ class ScreenLayouts(unittest.TestCase):
             candylandCount:candylandPaths.length, candylandVersioned:candylandPaths.every(p => /^candyland-\d+-[0-9a-f]{12}$/.test(p)),
             candylandLegacy:fishPortrait({name:'ปลาเยลลี่'}), candylandExact:fishPortrait({name:'ปลาเยลลี่',location:'candyland'}),
             candylandWrong:fishArt({name:'ปลาเยลลี่',location:'sea'}),
+            ancientseaCount:ancientseaPaths.length, ancientseaVersioned:ancientseaPaths.every(p => /^ancientsea-\d+-[0-9a-f]{12}$/.test(p)),
+            ancientseaLegacy:fishPortrait({name:"ปลาฟอสซิลหางพัด"}), ancientseaExact:fishPortrait({name:"ปลาฟอสซิลหางพัด",location:'ancientsea'}),
+            ancientseaWrong:fishArt({name:"ปลาฟอสซิลหางพัด",location:'sea'}),
             unknown:fishArt(closeName), wrongWater:fishArt({name:'ปลานิล',location:'lava'}),
             old:fishPortrait({name:'ปลานิล'}), exact:fishPortrait({name:'ปลานิล',location:'river'}) };
         }""")
@@ -643,6 +647,11 @@ class ScreenLayouts(unittest.TestCase):
         self.assertRegex(result["candylandExact"], r"^candyland-227-[0-9a-f]{12}$")
         self.assertEqual(result["candylandLegacy"], result["candylandExact"])
         self.assertEqual(result["candylandWrong"], "")
+        self.assertEqual(result["ancientseaCount"], 45)
+        self.assertTrue(result["ancientseaVersioned"])
+        self.assertRegex(result["ancientseaExact"], r"^ancientsea-342-[0-9a-f]{12}$")
+        self.assertEqual(result["ancientseaLegacy"], result["ancientseaExact"])
+        self.assertEqual(result["ancientseaWrong"], "")
         self.assertRegex(result["lavaExact"], r"^lava-152-[0-9a-f]{12}$")
         self.assertEqual(result["lavaLegacy"], result["lavaExact"])
         self.assertEqual(result["lavaWrong"], "")
