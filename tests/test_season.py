@@ -47,18 +47,29 @@ class SeasonalFishing(unittest.TestCase):
         self.errors = []
         self.context.on("page", lambda page: page.on("pageerror", lambda error: self.errors.append(str(error))))
         self.page = self.context.new_page()
-        self.page.clock.set_fixed_time(MID_SEASON)
 
     def tearDown(self):
         self.context.close()
         self.assertEqual(self.errors, [])
 
-    def seed(self, data):
+    def seed(self, data, now=MID_SEASON):
         self.context.add_init_script("""(() => {
+          // Keep real requestAnimationFrame/performance/resize behavior;
+          // only the saved season and timed gifts need a fixed wall clock.
+          const NativeDate = Date, fixed = %s;
+          function FixedDate(...args) {
+            if (!new.target) return new NativeDate(fixed).toString();
+            return new NativeDate(...(args.length ? args : [fixed]));
+          }
+          FixedDate.now = () => fixed;
+          FixedDate.parse = NativeDate.parse;
+          FixedDate.UTC = NativeDate.UTC;
+          FixedDate.prototype = NativeDate.prototype;
+          globalThis.Date = FixedDate;
           if (!/^https?:$/.test(location.protocol) || localStorage.getItem('season.test.seed')) return;
           localStorage.setItem('gameData', JSON.stringify(%s));
           localStorage.setItem('season.test.seed', '1');
-        })()""" % json.dumps(data, ensure_ascii=False))
+        })()""" % (int(now.timestamp() * 1000), json.dumps(data, ensure_ascii=False)))
 
     def saved(self):
         return self.page.evaluate("JSON.parse(localStorage.gameData)")
@@ -84,10 +95,9 @@ class SeasonalFishing(unittest.TestCase):
         self.page.wait_for_function("JSON.parse(localStorage.gameData).totalCasts.value === 1")
 
     def test_rollover_pays_once_across_tabs_and_skin_equipment_persists(self):
-        self.page.clock.set_fixed_time(NEXT_SEASON)
         self.seed({"money": 100, "tackle": {"bait": 10, "rod": "fiber", "ownedRods": ["bamboo", "fiber"]},
                    "season": {"id": 0, "rp": 20000, "landed": 500, "rare": 30, "epic": 10,
-                              "species": ["ปลากระดี่"], "reachedAt": int(MID_SEASON.timestamp() * 1000)}})
+                              "species": ["ปลากระดี่"], "reachedAt": int(MID_SEASON.timestamp() * 1000)}}, NEXT_SEASON)
         self.page.goto(self.url + "tournament.html")
         expect(self.page.locator("#tourPoints")).to_have_text("0")
         state = self.saved()
@@ -97,7 +107,6 @@ class SeasonalFishing(unittest.TestCase):
         self.assertEqual(len(state["rankWallet"]["history"]), 1)
         self.assertEqual(state["tackle"]["skins"], [{"key": "0/cosmic", "tier": "cosmic", "season": 0}])
         other = self.context.new_page()
-        other.clock.set_fixed_time(NEXT_SEASON)
         other.goto(self.url + "index.html#tournament")
         expect(other.locator("#tourPoints")).to_have_text("0")
         self.page.reload()

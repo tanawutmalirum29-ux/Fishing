@@ -2,7 +2,6 @@ import csv
 import os
 import threading
 import unittest
-from datetime import datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -56,8 +55,11 @@ class ScreenLayouts(unittest.TestCase):
 
     def setUp(self):
         self.context = self.browser.new_context()
+        # Freeze only season/buff wall time. Playwright's whole-clock shim
+        # replaces performance entries and animation frames, which would stop
+        # these tests from exercising native WebKit viewport/resize timing.
+        self.context.add_init_script("Date.now = () => Date.UTC(2026, 11, 18, 12);")
         self.page = self.context.new_page()
-        self.page.clock.set_fixed_time(datetime(2026, 12, 18, 12, tzinfo=timezone.utc))
         self.errors = []
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
         self.page.goto(self.url + "storage.html")
