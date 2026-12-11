@@ -145,10 +145,13 @@
   <template id="screen-tournament">
 <main class="wrap tournament-screen rank-screen">
     <header class="rank-hero">
+      <span id="rankBadge" class="rank-badge" aria-hidden="true"></span>
+      <div class="rank-hero-copy">
       <div class="rank-season-line"><span>FISHING RANKED</span><span id="seasonNumber"></span></div>
       <div class="rank-title"><h1 id="rankName">Bronze</h1><span><b id="tourPoints">0</b> RP</span></div>
       <p id="rankPosition"></p>
       <p class="rank-clock"><i class="icon i-clock" aria-hidden="true"></i> เหลือ <time id="tourClock"></time></p>
+      </div>
     </header>
     <div class="rank-actions">
       <button id="riftDoor" class="rift-door"><span>ห้วงสมุทรต้องห้าม</span><small id="ticketStock"></small></button>

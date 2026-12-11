@@ -1,6 +1,7 @@
-import { settleSeason, creditCatch } from "./rank-season.js";
+import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-season.js";
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
 import { catchXP, priceOf } from "./economy.js";
+import { fishStatuses } from "./fish-rules.js";
 import { catalog, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
@@ -22,6 +23,37 @@ const valueOf = n => n && typeof n === "object" && "value" in n ? n.value : n;
 const listOf = list => Array.isArray(list) ? list : [];
 const recordOf = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const activeFish = fish => speciesByName.has(fish?.name);
+function readRift(raw) {
+  if (!raw || !Number.isFinite(raw.expiresAt) || raw.expiresAt <= 0
+      || !Number.isInteger(raw.left) || raw.left < 0 || raw.left > RIFT_ATTEMPTS) return null;
+  let attempt = raw.attempt;
+  if (attempt) {
+    const fish = attempt.fish, rod = attempt.rod, lure = attempt.lure;
+    const species = speciesByName.get(fish?.name);
+    const multiplier = fishStatuses.find(([status]) => status === fish?.status)?.[1];
+    const id = value => typeof value === "string" && value.length > 0;
+    const valid = id(attempt.id) && ["active","escaped"].includes(attempt.phase)
+      && Number.isFinite(attempt.updatedAt) && species?.location === riftWater.id
+      && fish?.location === riftWater.id && fish.rarity === species.rarity && id(fish.castId)
+      && Number.isFinite(fish.weight) && multiplier
+      && fish.weight >= species.minWeight * multiplier - 0.005
+      && fish.weight <= species.maxWeight * multiplier + 0.005
+      && Number.isFinite(fish.barSpeed) && fish.barSpeed > 0
+      && catalog.rod.some(item => item.id === rod?.id) && catalog.lure.some(item => item.id === lure?.id)
+      && [rod.min,rod.max,rod.luck,rod.tipY,lure.luck,lure.bonus].every(Number.isFinite)
+      && rod.min >= 0 && rod.max >= rod.min && rod.luck >= 0 && lure.luck >= 0
+      && (!rod.skin || readTackle({skins:[rod.skin]}).skins.length === 1)
+      && fish.weight >= rod.min - 0.005 && fish.weight <= rod.max + 0.005
+      && attempt.snapshot?.location === riftWater.id && Number.isFinite(attempt.snapshot.startedAt)
+      && catalog.rod.some(item => item.id === attempt.snapshot.rod)
+      && catalog.lure.some(item => item.id === attempt.snapshot.lure)
+      && attempt.gear?.rod === rod.id && attempt.gear?.lure === lure.id;
+    if (!valid) attempt = null;
+  }
+  // An invalid receipt cannot be resumed, but the other paid opportunities
+  // still belong to this run. Never refund or charge a ticket while loading.
+  return { expiresAt:raw.expiresAt, left:raw.left, attempt:attempt || null };
+}
 // Aggregate weight cannot be reconstructed: the old museum only stored count
 // and maximum per species, and some old fish have already been sold.
 const FISH_STATS_VERSION = 1;
@@ -33,6 +65,9 @@ function load() {
     playerId: raw.playerId || "P" + Math.floor(Math.random() * 1e8).toString().padStart(8, "0"),
     money: finite(raw.money, 1500),
     tackle: readTackle(raw.tackle),
+    season: readSeason(raw.season),
+    rankWallet: readRankWallet(raw.rankWallet),
+    rift: readRift(raw.rift),
     fishStatsVersion: FISH_STATS_VERSION,
     totalCasts: { value: resetStats ? 0 : finite(valueOf(raw.totalCasts)) },
     totalWeight: { value: resetStats ? 0 : finite(valueOf(raw.totalWeight)) },

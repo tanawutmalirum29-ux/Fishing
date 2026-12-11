@@ -7,7 +7,8 @@ import { fishData, catalogLimits } from "../js/fish-data.js";
 import { retiredFish } from "../js/retired-fish.js";
 import { fishPortrait } from "../js/portraits.js";
 import { fishArt } from "../js/art.js";
-import { locationList } from "../js/locations.js";
+import { fishAt, locationList } from "../js/locations.js";
+import { riftWater, riftSpecies } from "../js/rift.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const imageDir = join(root, "assets/fish");
@@ -22,11 +23,13 @@ const usedArtwork = new Map();
 const records = [];
 const statistics = [];
 const csvCell = value => '"' + String(value ?? "").replaceAll('"', '""') + '"';
-for (const location of locationList) {
+for (const location of [...locationList, riftWater]) {
   let complete = 0;
-  const fishList = fishData[location.id];
-  assert.equal(fishList.length, 45, location.id + ": expected 45 fish");
-  for (const [rarity, count] of Object.entries(catalogLimits)) {
+  const fishList = fishAt(location.id);
+  const limits = location.id === riftWater.id
+    ? { common:0, rare:0, epic:2, legendary:1, mythical:1, secret:1, cosmic:1 } : catalogLimits;
+  assert.equal(fishList.length, location.id === riftWater.id ? 6 : 45, location.id + ": unexpected fish count");
+  for (const [rarity, count] of Object.entries(limits)) {
     assert.equal(fishList.filter(f => f.rarity === rarity).length, count, location.id + "/" + rarity);
   }
   for (const fish of fishList) {
@@ -37,6 +40,7 @@ for (const location of locationList) {
     const item = { ...fish, location: location.id };
     const slug = fishPortrait(item);
     const renderedArt = fishArt(item);
+    if (location.id === riftWater.id) assert.equal(slug, fish.portrait, fish.name + " must use its own registered rift artwork");
     if (["river", "sea", "deepsea", "skyrealm", "lava", "candyland", "ancientsea", "bonerealm", "toxicmarsh", "frostlake", "mooncrater", "clocktower", "dreamgrove"].includes(location.id)) {
       assert.match(slug ?? "", new RegExp("^" + location.id + "-" + fish.questIndex + "-[0-9a-f]{12}$"),
         fish.name + " must use its versioned " + location.id + " artwork");
@@ -57,10 +61,11 @@ for (const location of locationList) {
       slug ? "assets/fish/" + slug + ".webp" : "",
       slug ? "illustrated" : "needs_art"]);
   }
-  statistics.push({ id: location.id, location: location.name, total: fishData[location.id].length, complete });
+  statistics.push({ id: location.id, location: location.name, total: fishList.length, complete });
 }
 
-assert.equal(activeNames.size, 585, "Expected 585 active species");
+assert.equal(riftSpecies.length, 6, "Expected six ticket-only species");
+assert.equal(activeNames.size, 591, "Expected 585 regular and 6 ticket-only species");
 assert.equal(retiredNames.size, retiredFish.length, "Duplicate retired fish");
 const actualAssets = (await readdir(imageDir)).filter(name => name.endsWith(".webp")).sort();
 assert.deepEqual(actualAssets, [...usedArtwork.keys()].map(slug => slug + ".webp").sort(),
@@ -76,7 +81,7 @@ for (const slug of usedArtwork.keys()) {
     const gitBlob = createHash("sha1").update("blob " + data.length + "\0").update(data).digest("hex");
     assert.equal(gitBlob.slice(0, 12), version[1], slug + " must get a new URL whenever its bytes change");
   }
-  if (/^(?:deepsea|skyrealm|lava|candyland|ancientsea|bonerealm|toxicmarsh|frostlake|mooncrater|clocktower|dreamgrove)-/.test(slug)) {
+  if (/^(?:deepsea|skyrealm|lava|candyland|ancientsea|bonerealm|toxicmarsh|frostlake|mooncrater|clocktower|dreamgrove|rift)-/.test(slug)) {
     assert.equal(data.toString("ascii", 12, 16), "VP8X", slug + " must use extended WebP");
     assert.ok(data[20] & 0x10, slug + " must contain an alpha channel");
     assert.equal(data.readUIntLE(24, 3) + 1, 320, slug + " portrait width");

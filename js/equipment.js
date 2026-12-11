@@ -73,7 +73,7 @@ export const skinTheme = season => ["คลื่นหยก","จันทร�
 export const skinHue = season => ((season % 4 + 4) % 4) * 35;
 export function equipped(tackle) {
   let rod = rods.find(item => item.id === tackle.rod);
-  const skin = tackle.skins?.find(s => s.key === tackle.skinByRod?.[rod?.id]);
+  const skin = tackle.skins?.find(s => s.key === tackle.skinByRod?.[rod?.id] && Object.hasOwn(skinLuck,s.tier));
   if (rod && skin) rod = { ...rod, luck:rod.luck + skinLuck[skin.tier], skin, tipY:0.05 };
   return { rod, lure:lures.find(item => item.id === tackle.lure) };
 }
@@ -93,10 +93,15 @@ function ownedIds(items, ids) {
 export function readTackle(raw = {}) {
   const ownedRods = ownedIds(rods, raw?.ownedRods);
   const ownedLures = ownedIds(lures, raw?.ownedLures);
+  const skins = [...new Map((Array.isArray(raw?.skins) ? raw.skins : [])
+    .filter(s => s && Object.hasOwn(skinLuck,s.tier) && Number.isSafeInteger(s.season) && s.key === s.season + "/" + s.tier)
+    .map(({key,tier,season}) => [key,{key,tier,season}])).values()];
+  const skinKeys = new Set(skins.map(s => s.key));
   return {
     ownedRods, ownedLures,
-    skins: Array.isArray(raw?.skins) ? raw.skins.filter(s => s && Object.hasOwn(skinLuck,s.tier) && Number.isSafeInteger(s.season) && s.key === s.season + "/" + s.tier) : [],
-    skinByRod: Object.fromEntries(Object.entries(raw?.skinByRod || {}).filter(([id]) => ownedRods.includes(id))),
+    skins,
+    skinByRod: Object.fromEntries(Object.entries(raw?.skinByRod || {})
+      .filter(([id,key]) => ownedRods.includes(id) && skinKeys.has(key))),
     rod: ownedRods.includes(raw?.rod) ? raw.rod : ownedRods[0],
     lure: ownedLures.includes(raw?.lure) ? raw.lure : ownedLures[0],
     bait: Number.isSafeInteger(raw?.bait) && raw.bait >= 0 ? raw.bait : STARTER_BAIT,

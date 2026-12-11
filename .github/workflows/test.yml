@@ -71,6 +71,9 @@ jobs:
       - name: Verify Retina rod, scene fallback and UI controls
         if: matrix.browser != 'chromium'
         run: python -m unittest discover -s tests -p test_ui_audit.py -v
+      - name: Verify season rollover, skins and ticketed sea reloads
+        if: matrix.browser != 'chromium'
+        run: python -m unittest discover -s tests -p test_season.py -v
 
 
   workers-routes:
@@ -88,6 +91,8 @@ jobs:
         run: node scripts/test-catalog.mjs
       - name: Check tackle, bait regeneration and catch ranges
         run: node scripts/test-tackle.mjs
+      - name: Check season rewards, tickets and resumable catches
+        run: node scripts/test-season.mjs
       - name: Compare buff economy with paired seeded samples
         run: node scripts/simulate-buffs.mjs --samples=64
       - name: Build Workers static assets

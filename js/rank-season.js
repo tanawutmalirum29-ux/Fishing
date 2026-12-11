@@ -35,6 +35,31 @@ export function rewardFor(rp, place) {
   if (rp >= 5000 && place > 0 && place <= 100) return podium.find(p => place <= p.maxPlace);
   return tiers.filter(t => rp >= t.min).at(-1);
 }
+const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+const validSeasonId = id => Number.isSafeInteger(id) && Number.isFinite(new Date(seasonStart(id)).getTime());
+// Old guest saves have none of these fields. Partial/invalid local records
+// must not turn a missing ticket balance into NaN and allow a free entry.
+export function readRankWallet(raw) {
+  const seen = new Set();
+  const history = (Array.isArray(raw?.history) ? raw.history : []).filter(entry => {
+    if (!entry || !validSeasonId(entry.id) || seen.has(entry.id)) return false;
+    seen.add(entry.id);
+    return true;
+  }).map(entry => {
+    const rp = count(entry.rp), place = count(entry.place);
+    return { id:entry.id, rp, place, rank:rewardFor(rp,place).name };
+  });
+  return { tickets:count(raw?.tickets), shards:count(raw?.shards), pearl:raw?.pearl === true, history };
+}
+export function readSeason(raw) {
+  if (!raw || !validSeasonId(raw.id)) return null;
+  const landed = count(raw.landed), rare = Math.min(landed,count(raw.rare));
+  return {
+    id:raw.id, rp:count(raw.rp), landed, rare, epic:Math.min(rare,count(raw.epic)),
+    species:[...new Set((Array.isArray(raw.species) ? raw.species : []).filter(name => typeof name === "string" && name))].slice(0,5),
+    reachedAt:Number.isFinite(raw.reachedAt) ? raw.reachedAt : seasonEnd(raw.id)-1
+  };
+}
 function newSeason(id) {
   return { id, rp:0, landed:0, rare:0, epic:0, species:[], reachedAt:0 };
 }
@@ -69,11 +94,13 @@ export function standing(season, now) {
 }
 export function settleSeason(state, now) {
   const id = seasonId(now);
-  state.rankWallet ||= { tickets:0, shards:0, history:[] };
+  state.rankWallet ||= readRankWallet();
   const season = state.season;
   if (!season) { state.season = newSeason(id); return; }
   if (season.id >= id) return;
-  if (season.landed) {
+  // History is the payout receipt. Keeping it in the same saved state as the
+  // reward also protects against reprocessing an already settled season.
+  if (season.landed && !state.rankWallet.history.some(entry => entry.id === season.id)) {
     const { place,reward } = standing(season,seasonEnd(season.id)-1);
     const wallet = state.rankWallet;
     wallet.history.unshift({ id:season.id, rp:season.rp, place, rank:reward.name });

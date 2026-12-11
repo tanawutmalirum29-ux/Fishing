@@ -1,6 +1,6 @@
 # Cast Club
 
-Cast Club is a Thai-language fishing game with 13 fishing locations. Cast with the action button or Space, then reel when the needle crosses the striped zone. Landed fish go into storage and their records appear in the museum.
+Cast Club is a Thai-language fishing game with 13 regular fishing locations and the ticketed Forbidden Sea. Cast with the action button or Space, then reel when the needle crosses the striped zone. Landed fish go into storage and their records appear in the museum.
 
 ## Play locally
 
@@ -12,7 +12,7 @@ Start `python3 -m http.server 3000` in the repository and open `http://localhost
 | Tackle shop and fitting room | `index.html#shop` |
 | Fish storage and sales | `storage.html` |
 | Species museum | `museum.html` |
-| Daily tournament and local standings | `tournament.html` |
+| Rank seasons, missions, rewards and history | `index.html#tournament` |
 
 On short screens the dock keeps casting and reeling in view. The field guide, quests, and recent catches have their own buttons. The location picker, fish guide, shop (rods/lures), storage, museum, and tournament challenges/standings use local horizontal scrolling, with no scrollbar or page controls. The guide restores its search, rarity and scroll position when returning from fish details. All four consumable bait packs fit on one screen. Headers, navigation, filters and the document remain fixed. A bulk sale applies to all entries matching the current filter. The confirmation shows the quantity and price.
 
@@ -42,7 +42,72 @@ Run `node scripts/test-tackle.mjs` to validate all 13 × 12 × 13 × 4 = 8,112 l
 
 Run `node scripts/simulate-tackle.mjs` for a seeded simulation of 2,028,000 landed fish across every rod, lure and location. Use `--all` for all gear pairs. This sample visits the 13 locations equally, lands every cast, sells the catch and pays 100 G per bait (1–5 per cast). Gifts, retries, buffs and quest rewards are excluded.
 
-The earlier numerical sample used the previous status multipliers and equipment caps; rerun the simulation for the current balance instead of treating those historical figures as current. XP above 2,000 kg still follows its gentler curve. The daily 50,000 kg tournament target and its rewards are unchanged, and completion times depend on reeling success, location and buffs.
+The earlier numerical sample used the previous status multipliers and equipment caps; rerun the simulation for the current balance instead of treating those historical figures as current. XP above 2,000 kg still follows its gentler curve. Rank seasons replace the former daily tournament; completion times depend on reeling success, location and buffs.
+
+## Rank seasons and the Forbidden Sea
+
+The seasonal screen is playable in Guest mode with four tabs: standings, missions,
+rewards and history. Each season lasts 14 days from **11 December 2026 at 00:00 UTC**
+(07:00 in Thailand). Regular catches earn RP from rarity plus status, including
+automatically sold catches. Six season missions add a total of 1,200 RP once per
+season. Selling an existing fish, retrying a settled receipt, or fishing in the
+Forbidden Sea does not grant additional RP.
+
+| Rank | Minimum RP | Season reward |
+| --- | ---: | --- |
+| Bronze | 0 | 5,000 G + 25 bait |
+| Silver | 300 | 10,000 G + 50 bait |
+| Gold | 800 | 25,000 G + 100 bait |
+| Platinum | 1,500 | 50,000 G + 200 bait |
+| Diamond | 2,500 | 100,000 G + 350 bait + Rare skin |
+| Master | 3,500 | 200,000 G + 500 bait + Epic skin |
+| Grandmaster | 5,000 | 350,000 G + 750 bait + Legendary skin |
+| Poseidon, places 21–100 | 5,000 and Top 100 | 500,000 G + 1,000 bait + Mythical skin + 1 ticket |
+| Poseidon, places 6–20 | 5,000 and Top 20 | 750,000 G + 1,500 bait + Secret skin + 2 tickets |
+| Poseidon, places 1–5 | 5,000 and Top 5 | 1,000,000 G + 2,000 bait + Cosmic skin + 3 tickets |
+
+Players must land at least one regular fish during a season to receive its reward.
+Only the final eligible reward bracket is paid. The guest leaderboard uses 120
+deterministic **simulated rivals**, labeled in the UI. Equal scores favor the player
+who reached that score first. The closing standings are calculated at the season's
+cutoff even when the player returns several seasons later. Inactive skipped seasons
+do not pay rewards. Payout history, currency, bait, tickets and skins are written
+together under the existing save lock; the receipt prevents paying a closed season
+twice across tabs or reloads. These are browser-local saves and a practice competition;
+online accounts, authoritative standings and Workers/D1 reward settlement are not
+implemented by this release.
+
+The six rod skins add 2/4/6/8/10/12 percentage points of rod luck for
+Rare/Epic/Legendary/Mythical/Secret/Cosmic respectively. A skin can be equipped on
+an owned rod, survives reload and appears both on the fishing canvas and in the
+fitting room. It does not change that rod's weight limits or bait cost. Themes rotate
+by season. A duplicate skin from the same season converts to one shard; three shards
+can be exchanged once for the decorative pearl beside the player's name.
+
+The Forbidden Sea costs **3 accumulated tickets** per round and grants **10 attempts
+within 24 hours**. Every new cast or retry consumes one attempt and no consumable bait.
+Re-entering or reloading an open round does not charge another ticket, and an active
+cast resumes the same fish, equipment and receipt, including the tenth cast at zero
+remaining attempts. Expired or already settled receipts cannot land another fish.
+An eligible loadout must support some weight in every available rarity tier; the
+Fiber rod is one eligible starting option. The fixed rarity probabilities are
+Epic 75%, Legendary 20%, Mythical 4%, Secret 0.9% and Cosmic 0.1%. Regular location
+buffs do not apply; equipment affects the eligible specimens/statuses within each
+tier. The fitting room includes a separate Forbidden Sea preview with the same odds.
+The six exclusive fish count toward storage, sales, XP and museum discovery, but
+they do not advance seasonal RP or its missions.
+
+All season scene art, six fish portraits and six rod skin images are included in
+the static build. `assets/season/rank-badges.png` is a transparent 4×2 sprite sheet
+restored from the supplied badge reference using the built-in image generation tool.
+Its eight cells are Bronze, Silver, Gold, Platinum, Diamond, Master, Grandmaster and
+Poseidon. The extraction prompt preserves those eight designs and their order,
+removes the surrounding screenshot and text, and centers each badge on transparency.
+
+Run `node scripts/test-season.mjs` for seasonal settlement, missions, skin ownership,
+tickets, concurrent saves and resumable receipt regressions. `tests/test_season.py`
+exercises these features through the browser; GitHub Actions runs it in Chromium,
+Firefox and WebKit along with all four season tabs at compact/mobile/tablet sizes.
 
 ## Save data
 
@@ -111,9 +176,10 @@ a local Wrangler Worker and verifies GET and HEAD requests, content types,
 normal page routes, and the absence of attachment responses. A live
 Cloudflare deployment still needs to be checked after merging.
 
-The active catalog has **585 distinct fish across 13 locations**, exactly 45 per location (10 Common, 10 Rare, 10 Epic, 6 Legendary, 4 Mythical, 3 Secret, 2 Cosmic).
-The game includes **342 unique WebP portraits**, including all 45 fish in each of River, Sea, Deep Sea, Sky Realm, Lava, Candyland and Ancient Sea, and all 26 Cosmic fish across the game. The other **243 active fish**
-must display without a picture until their own illustrated assets are made.
+The regular catalog has **585 distinct fish across 13 locations**, exactly 45 per location (10 Common, 10 Rare, 10 Epic, 6 Legendary, 4 Mythical, 3 Secret, 2 Cosmic).
+The Forbidden Sea adds **six exclusive fish**, bringing the museum catalog and
+one-to-one WebP portrait coverage to **591 species**. Its ticketed pool is excluded
+from the regular location buff rotation and normal species quest catalog.
 The old name/rarity-based fallback art was removed by PR #1; do not
 reintroduce it to disguise missing artwork. The trim retires 296 unillustrated species, adds eight distinct variants using existing same-location/tier weight ranges, and preserves the previous aggregate rarity probabilities. Retired and unknown fish are permanently removed from saved inventory, museum, recent catches and pending receipts. A versioned migration resets aggregate catch count, total weight and heaviest catch once for every pre-migration save (old sold catches cannot be separated accurately); valid species records, player XP, money, tackle and other account progress remain. New catches accumulate normally across reloads. Saved species quests that can no longer be completed are replaced individually, obsolete quest archives are deleted, and surviving quest IDs and other saved progress remain intact. See
 `docs/fish-art-coverage.csv` for all species and their exact art status.

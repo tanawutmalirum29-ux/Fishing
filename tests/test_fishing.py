@@ -45,7 +45,7 @@ class FishingFlows(unittest.TestCase):
         self.errors = []
         self.context.on("page", lambda p: p.on("pageerror", lambda e: self.errors.append(str(e))))
         self.page = self.context.new_page()
-        self.page.clock.set_fixed_time(datetime(2025, 1, 8, 13, 42, tzinfo=timezone.utc))
+        self.page.clock.set_fixed_time(datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc))
 
     def tearDown(self):
         self.context.close()
@@ -107,8 +107,9 @@ class FishingFlows(unittest.TestCase):
         fish = state["inventory"][0]
         self.assertGreater(fish["weight"], 0)
         self.assertEqual(state["museum"][fish["name"]]["count"], 1)
-        tour = self.page.evaluate("JSON.parse(localStorage.getItem('tournamentData'))")
-        self.assertEqual(next(q["progress"] for q in tour["quests"] if q["id"] == 3), 1)
+        self.assertEqual(state["season"]["landed"], 1)
+        self.assertEqual(state["season"]["species"], [fish["name"]])
+        self.assertGreaterEqual(state["season"]["rp"], 5)
         self.page.locator("#recentButton").click()
         expect(self.page.locator("#recentList")).to_contain_text(fish["name"])
         self.page.keyboard.press("Escape")
@@ -303,7 +304,7 @@ class FishingFlows(unittest.TestCase):
         self.assertEqual(self.saved()["tackle"]["bait"], 3)
 
     def test_empty_bait_emergency_and_offline_refill(self):
-        start = datetime(2025, 1, 8, 13, 42, tzinfo=timezone.utc)
+        start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
         due = int((start + timedelta(minutes=5)).timestamp()*1000)
         self.seed({"gameData": {"money": 0, "tackle": {"bait": 0, "nextBaitAt": due}}})
         self.home()
@@ -353,7 +354,7 @@ class FishingFlows(unittest.TestCase):
         self.assertEqual(self.saved()["fishStatsVersion"], 1)
 
     def test_high_level_bait_refill_and_shop_countdown(self):
-        start = datetime(2025, 1, 8, 13, 42, tzinfo=timezone.utc)
+        start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
         self.seed({"gameData": {"money": 1000, "currentLevel": 30, "tackle": {"bait": 0}}})
         self.home()
         self.page.goto(self.url + "#shop/bait")

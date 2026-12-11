@@ -1,4 +1,4 @@
-import { riftOpen, riftWater } from "./js/rift.js";
+import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
 import { buffSchedule, fishAt, hitsByRarity, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
 import { beginCast, openRift, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
@@ -90,7 +90,9 @@ function setPhase(next) {
   $("phaseHint").innerHTML = hint;
   $("liveCast").textContent = next === "caught" ? `${title} ${hooked.name} ${num(hooked.weight)} กก.` : title;
   if (idle()) {
-    button.innerHTML = `${icon("water")} เหวี่ยงเบ็ด <span class="cast-price">${castPrice(equipped(game.tackle).rod)}</span>`;
+    const closed = inRift() && !riftOpen(game.rift);
+    button.dataset.riftClosed = String(closed);
+    button.innerHTML = `${icon(closed ? "trophy" : "water")} ${closed ? "กลับหน้าฤดูกาล" : "เหวี่ยงเบ็ด"} <span class="cast-price">${castPrice(equipped(game.tackle).rod)}</span>`;
   } else if (next === "reeling") {
     button.innerHTML = `${icon("bullseye")} เย่อปลา <kbd>Space</kbd>`;
   } else {
@@ -266,6 +268,7 @@ async function changeLocation(id) {
     localStorage.setItem("lastLocation", locationId);
     setPhase("ready");
     renderWater();
+    restoreRiftAttempt();
     sound("travel");
   } catch (error) {
     if (sequence === sceneSelection) toast("โหลดภาพสถานที่ไม่สำเร็จ กรุณาลองอีกครั้ง");
@@ -280,12 +283,12 @@ async function changeLocation(id) {
   }
 }
 function restoreRiftAttempt() {
-  if (!inRift() || !riftOpen(game.rift) || !game.rift.attempt) return;
+  if (!idle() || !inRift() || !riftOpen(game.rift) || !game.rift.attempt) return;
   castAttempt = game.rift.attempt;
   hooked = castAttempt.fish;
   castGear = { rod:castAttempt.rod, lure:castAttempt.lure };
   if (castAttempt.phase === "active") bite();
-  else setPhase("escaped");
+  else if (castAttempt.phase === "escaped") setPhase("escaped");
 }
 export async function enterRift() {
   if (inRift() && !idle()) {
@@ -294,6 +297,8 @@ export async function enterRift() {
   }
   if (!idle() || changingScene) { toast("จบรอบที่ท่าตกปลาก่อนเข้าห้วงสมุทร"); return; }
   changingScene = true;
+  button.disabled = true;
+  $("locationButton").disabled = true;
   try {
     await preloadScene(riftWater.id);
     const result = await openRift();
@@ -312,11 +317,27 @@ export async function enterRift() {
   } finally {
     changingScene = false;
     $("locationButton").disabled = !idle();
+    button.disabled = !idle() && phase !== "reeling";
+    renderBuff();
   }
 }
 function castPrice(rod) {
-  if (inRift()) return riftOpen(game.rift) ? `เหลือ ${game.rift.left}/10 ครั้ง` : "รอบสิ้นสุดแล้ว";
+  if (inRift()) return riftOpen(game.rift) ? `เหลือ ${game.rift.left}/${RIFT_ATTEMPTS} ครั้ง` : "รอบสิ้นสุดแล้ว";
   return `${castBaitCost(rod)} เหยื่อ`;
+}
+function refreshRiftStatus() {
+  if (!inRift()) return;
+  const closed = !riftOpen(game.rift);
+  if (closed && ["casting","waiting","reeling"].includes(phase)) {
+    castLifecycle++;
+    clearTimeout(stageTimer);
+    cancelAnimationFrame(frame);
+    setPhase("ready");
+    toast("รอบห้วงสมุทรสิ้นสุดแล้ว");
+  } else if (idle() && button.dataset.riftClosed !== String(closed)) {
+    setPhase(phase);
+  }
+  if (phase === "escaped") renderRetry();
 }
 function renderWater() {
   setHabitat(locationId);
@@ -420,6 +441,10 @@ function renderBuff() {
 
 initUI();
 await saveReady;
+if (inRift() && !riftOpen(game.rift)) {
+  locationId = "river";
+  localStorage.setItem("lastLocation",locationId);
+}
 // Purge impossible saved species quests during startup, not only when opened.
 if (localStorage.getItem("quests")) await changeSave(() => quests());
 // If the player last visited a location other than the river, keep the river
@@ -466,9 +491,12 @@ function refillIfDue() {
     return changeSave(() => {});
   }
 }
-setInterval(() => { renderBuff(); updateTimers(); refillIfDue(); }, 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderBuff(); updateTimers(); refillIfDue(); } });
-window.addEventListener("pageshow", () => { renderBuff(); updateTimers(); refillIfDue(); });
+setInterval(() => { renderBuff(); updateTimers(); refreshRiftStatus(); refillIfDue(); }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderBuff(); updateTimers(); refreshRiftStatus(); refillIfDue(); } });
+window.addEventListener("pageshow", event => {
+  renderBuff(); updateTimers(); refreshRiftStatus(); refillIfDue();
+  if (event.persisted) restoreRiftAttempt();
+});
 const initialGift = await claimTimeBonus();
 if (initialGift > 0) $("walletAmount").parentElement.title = `รวมโบนัสเวลา ${num(initialGift)} G`;
 setInterval(async () => { const amount = await claimTimeBonus(); if (amount) toast(`ได้รับโบนัสเวลา ${num(amount)} G`); }, 60000);

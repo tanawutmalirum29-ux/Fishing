@@ -2,6 +2,7 @@ import csv
 import os
 import threading
 import unittest
+from datetime import datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,7 +25,7 @@ CONTROLS = {
     "shop.html": ("#tryLoadout", ".shop-tabs button", "#shopGrid", ".shop-action", ".item-display"),
     "storage.html": ("#search", "#rarityFilter + .club-select-trigger", "#sellBatch", "#collectionGrid", ".specimen", ".sell-btn"),
     "museum.html": ("#search", "#rarityFilter + .club-select-trigger", "#sort + .club-select-trigger", "#collectionGrid", ".specimen"),
-    "tournament.html": ("#challengeTab", "#standingTab", "#tourGrid", ".challenge-card"),
+    "tournament.html": (".rank-tabs button", "#riftDoor", "#skinDesk", "#tourGrid", ".standing"),
 }
 
 
@@ -56,6 +57,7 @@ class ScreenLayouts(unittest.TestCase):
     def setUp(self):
         self.context = self.browser.new_context()
         self.page = self.context.new_page()
+        self.page.clock.set_fixed_time(datetime(2026, 12, 18, 12, tzinfo=timezone.utc))
         self.errors = []
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
         self.page.goto(self.url + "storage.html")
@@ -162,6 +164,22 @@ class ScreenLayouts(unittest.TestCase):
                     self.resize(width, height)
                     self.assert_fits(COMMON + selectors)
 
+    def test_each_season_tab_fits_mobile_tablet_and_desktop(self):
+        self.page.goto(self.url + "tournament.html")
+        for tab, card, count in [("standings", ".standing", 120),
+                                 ("missions", ".challenge-card", 6),
+                                 ("rewards", ".rank-reward", 10),
+                                 ("history", ".rank-reward", 1)]:
+            self.page.locator(f'.rank-tabs [data-tab="{tab}"]').click()
+            expect(self.page.locator("#tourGrid")).to_have_attribute("data-list", tab)
+            expect(self.page.locator("#tourGrid " + card)).to_have_count(count)
+            for width, height in [(280, 653), (320, 480), (568, 320), (760, 679),
+                                  (768, 1024), (1024, 768), (1366, 768), (2560, 1440)]:
+                with self.subTest(tab=tab, viewport=(width, height)):
+                    self.resize(width, height)
+                    self.assert_fits(COMMON + (".rank-tabs button", "#riftDoor", "#skinDesk", "#tourGrid", card))
+                    self.assert_rail(self.page.locator("#tourGrid"))
+
     def assert_rail(self, grid, overflowing=None):
         info = grid.evaluate("""el => ({
           width: el.clientWidth, scrollWidth: el.scrollWidth,
@@ -206,11 +224,6 @@ class ScreenLayouts(unittest.TestCase):
 
     def test_local_drag_wheel_and_clicks_do_not_move_document(self):
         self.resize(320, 568)
-        self.page.evaluate("""() => localStorage.setItem('tournamentData', JSON.stringify({
-          points: 1, leaderboard: Array.from({length: 40}, (_, i) => ({
-            userId: 'p'+i, username: 'Player '+i, points: 100-i
-          }))
-        }))""")
         for route, grid_id, cards in [
             ("shop", "#shopGrid", "[data-preview]"),
             ("storage", "#collectionGrid", ".specimen"),
@@ -220,8 +233,8 @@ class ScreenLayouts(unittest.TestCase):
         ]:
             with self.subTest(route=route):
                 self.page.goto(self.url + ("tournament" if route == "standings" else route) + ".html")
-                if route == "standings":
-                    self.page.locator("#standingTab").click()
+                if route in ("tournament", "standings"):
+                    self.page.locator("#challengeTab" if route == "tournament" else "#standingTab").click()
                 grid = self.page.locator(grid_id)
                 expect(grid.locator(cards).first).to_be_visible()
                 self.assert_rail(grid, True)
@@ -582,9 +595,10 @@ class ScreenLayouts(unittest.TestCase):
     def test_registered_art_is_one_to_one_and_unknown_species_are_text_only(self):
         result = self.page.evaluate("""async () => {
           const {locationList,fishAt} = await import('./js/locations.js');
+          const {riftWater} = await import('./js/rift.js');
           const {fishArt} = await import('./js/art.js');
           const {fishPortrait} = await import('./js/portraits.js');
-          const known = locationList.flatMap(w => fishAt(w.id).map(f => ({...f,location:w.id})));
+          const known = [...locationList,riftWater].flatMap(w => fishAt(w.id).map(f => ({...f,location:w.id})));
           const illustrated = known.filter(f => fishPortrait(f));
           const paths = illustrated.map(f => fishPortrait(f));
           await Promise.all([...new Set(paths)].map(name => {
@@ -678,15 +692,19 @@ class ScreenLayouts(unittest.TestCase):
             unknown.click()
             expect(self.page.locator("#dialogBody img.fish-art")).to_have_count(0)
 
-    def test_tournament_is_a_bookmarkable_page_with_local_scores(self):
-        self.page.evaluate("""() => localStorage.setItem('tournamentData', JSON.stringify({
-          points:240,leaderboard:[{userId:'r',username:'Rin',points:370}]
-        }))""")
+    def test_season_is_a_bookmarkable_page_with_saved_local_scores(self):
+        self.page.evaluate("""async () => {
+          const {seasonId} = await import('./js/rank-season.js');
+          const data = JSON.parse(localStorage.gameData);
+          data.season = {id:seasonId(Date.now()),rp:240,landed:40,rare:0,epic:0,
+            species:['ปลากระดี่'],reachedAt:Date.now()};
+          localStorage.setItem('gameData',JSON.stringify(data));
+        }""")
         self.page.goto(self.url + "tournament.html")
         expect(self.page.locator("#tourPoints")).to_have_text("240")
         expect(self.page.locator("#tourButton")).to_have_attribute("aria-current","page")
         self.page.locator("#standingTab").click()
-        expect(self.page.locator(".standing").first).to_contain_text("Rin")
+        expect(self.page.locator("#tourSummary")).to_contain_text("จำลอง")
         expect(self.page.locator(".standing.self")).to_contain_text("240")
         self.page.locator("#challengeTab").click()
         self.page.locator(".challenge-card").first.click()
@@ -694,3 +712,4 @@ class ScreenLayouts(unittest.TestCase):
         self.page.keyboard.press("Escape")
         self.page.reload()
         expect(self.page.locator("#tourClock")).to_be_visible()
+        expect(self.page.locator("#tourPoints")).to_have_text("240")
