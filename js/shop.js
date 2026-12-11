@@ -1,5 +1,5 @@
 import { coin, esc, icon, num } from "./art.js";
-import { BAIT_INTERVAL, BAIT_PER_LEVEL, castBaitCost, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote } from "./equipment.js";
+import { baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote } from "./equipment.js";
 import { buyItem, claimEmergencyBait, equipItems, game, purchaseLoadout } from "./save.js";
 import { horizontalList } from "./horizontal-list.js";
 import { closePanel, panel, toast } from "./ui.js";
@@ -188,8 +188,11 @@ export function initShop(screen) {
   function render(reset = false) {
     if (!screen.isConnected) return;
     const { rod, lure } = equipped(game.tackle);
+    const refillSeconds = baitRefillInterval(game.currentLevel) / 1000;
+    const refillTime = `${Math.floor(refillSeconds / 60)}:${String(refillSeconds % 60).padStart(2, "0")}`;
+    $(".bait-book").title = `ฟื้น 1 ชิ้นทุก ${refillTime} นาทีเมื่อมีเหยื่อต่ำกว่าเพดาน · ขั้นต่ำ 1:30 นาทีที่ Lv.30 · เพดานเพิ่ม ${BAIT_PER_LEVEL} ชิ้นต่อเลเวล ซื้อสะสมเกินได้`;
     $("#shopEquipped").textContent = kind === "bait"
-      ? `ฟื้น 1 ชิ้นทุก ${BAIT_INTERVAL/60000} นาที · เพดานเพิ่ม ${BAIT_PER_LEVEL} ชิ้นต่อเลเวล`
+      ? `ฟื้น +1 ทุก ${refillTime} นาที · ขั้นต่ำ 1:30 นาทีที่ Lv.30`
       : `ชุดที่ใช้ · ${rod.name} / ${lure.name}`;
     $("#shopBait").textContent = num(game.tackle.bait);
     const limit = baitLimit(game.currentLevel);
@@ -236,7 +239,6 @@ export function initShop(screen) {
   $("#emergencyBait").onclick = async () => {
     if (await claimEmergencyBait()) toast("ได้รับเหยื่อฉุกเฉิน 1 ชิ้น");
   };
-  $(".bait-book").title = `ฟื้น 1 ชิ้นทุก ${BAIT_INTERVAL/60000} นาทีเมื่อมีเหยื่อต่ำกว่าเพดาน เพดานเพิ่ม ${BAIT_PER_LEVEL} ชิ้นต่อเลเวล ซื้อสะสมเกินได้`;
   document.addEventListener("club-save", () => render());
   setInterval(clock, 1000);
   return { activate };

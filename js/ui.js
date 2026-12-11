@@ -4,7 +4,7 @@ import { closeStyledSelect, installStyledControls, syncStyledSelect } from "./co
 import { paginate } from "./pagination.js";
 import { horizontalList } from "./horizontal-list.js";
 import { museumDiscoveryCounts, game, xpForLevel } from "./save.js";
-import { rarityKeys, speciesByName, retiredSpeciesByName, waterById } from "./locations.js";
+import { rarityKeys, speciesByName, waterById } from "./locations.js";
 import { coin, esc, fishArt, icon, num, rarityLabel } from "./art.js";
 import { settings, setAudio, sound } from "./audio.js";
 
@@ -152,13 +152,13 @@ function dismissPanel() {
   }
 }
 export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
+  const species = speciesByName.get(fish?.name);
+  if (!species) return;
   sound("inspect", Math.max(0, rarityKeys.indexOf(fish.rarity)));
-  const species = speciesByName.get(fish.name) || retiredSpeciesByName.get(fish.name) || {};
   const water = waterById(fish.location || species.location);
   const entry = game.museum[fish.name];
   const rows = [
     ["แหล่งน้ำ",water.name],
-    ...(retiredSpeciesByName.has(fish.name) ? [["การตก", "ปลารุ่นเก่า · ตกใหม่ไม่ได้"]] : []),
     ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"]] : []),
     ...(species.minWeight != null ? [["น้ำหนักพื้นฐาน",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`]] : []),
     ["จับได้แล้ว",num(entry?.count) + " ตัว"],
@@ -179,7 +179,7 @@ function profile() {
     <div><h3 id="profileName">${esc(name)}</h3><small class="mono">${esc(game.playerId)}</small></div></div>
     <div class="level-line"><b>เลเวล ${num(game.currentLevel)}</b><small>${num(game.currentXP)} / ${num(xpForLevel(game.currentLevel))} XP</small></div>
     <progress value="${game.currentXP}" max="${xpForLevel(game.currentLevel)}" aria-label="ประสบการณ์"></progress>
-    <dl class="detail-list"><div><dt>เงินในเกม</dt><dd>${num(game.money)} G</dd></div><div><dt>ชนิดที่ค้นพบ</dt><dd>${num(museumDiscoveryCounts().active)} / ${num(speciesByName.size)}${museumDiscoveryCounts().archived ? " · เก่า " + num(museumDiscoveryCounts().archived) : ""}</dd></div>
+    <dl class="detail-list"><div><dt>เงินในเกม</dt><dd>${num(game.money)} G</dd></div><div><dt>ชนิดที่ค้นพบ</dt><dd>${num(museumDiscoveryCounts().active)} / ${num(speciesByName.size)}</dd></div>
     <div><dt>จำนวนปลาที่จับได้</dt><dd>${num(game.totalCasts.value)} ตัว</dd></div><div><dt>น้ำหนักรวม</dt><dd>${num(game.totalWeight.value)} กก.</dd></div><div><dt>ตัวที่หนักที่สุด</dt><dd>${game.heaviestFish.value ? esc(game.heaviestFish.value.name) + " · " + num(game.heaviestFish.value.weight) + " กก." : "—"}</dd></div></dl>
     <h3 class="subhead">เสียงและเอฟเฟกต์</h3>
     <label class="setting">เสียงเกม<input type="checkbox" id="settingSound" ${enabled ? "checked" : ""}></label>

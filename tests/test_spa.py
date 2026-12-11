@@ -151,7 +151,7 @@ class SinglePageNavigation(unittest.TestCase):
         # completes. The screenshot regression had five fish in the summary
         # while the card grid was empty, plus seven hidden challenge cards.
         fish = [
-            {"id": f"cached-{i}", "name": f"ทดสอบปลาชนิด {i}",
+            {"id": f"cached-{i}", "name": ["ปลากระดี่", "ปลากราย", "ปลาปักเป้าธารา", "ปลานิล", "ปลาเทวดาแม่น้ำ"][i],
              "rarity": ["common", "rare", "epic"][i % 3],
              "location": "river", "weight": 2 + i, "status": "ธรรมดา"}
             for i in range(5)

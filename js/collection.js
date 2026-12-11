@@ -18,7 +18,7 @@ export async function collection(museum, root = document) {
   function render(reset = false) {
     const all = museum ? museumFish() : game.inventory;
     const discovery = museum ? museumDiscoveryCounts() : null;
-    $("collectionCount").textContent = museum ? `ค้นพบ ${num(discovery.active)} จาก ${num(speciesByName.size)} ชนิด${discovery.archived ? " · เก่า " + num(discovery.archived) : ""}` : `เก็บไว้ ${num(all.length)} ตัว`;
+    $("collectionCount").textContent = museum ? `ค้นพบ ${num(discovery.active)} จาก ${num(speciesByName.size)} ชนิด` : `เก็บไว้ ${num(all.length)} ตัว`;
     const total = all.reduce((sum, f) => sum + (museum ? f.count : priceOf(f)), 0);
     $("collectionValue").innerHTML = museum ? `${num(total)} <small>ตัวที่เคยจับ</small>` : `${coin} ${num(total)} <small>G</small>`;
     shown = all.filter(f => (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim()));

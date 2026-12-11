@@ -177,12 +177,12 @@ class FishingFlows(unittest.TestCase):
         state = self.saved()
         self.assertEqual([f["name"] for f in state["inventory"]], [large["name"]])
         self.assertEqual(state["money"], 16)
-        self.assertEqual(state["totalCasts"]["value"], 2)
+        self.assertEqual(state["totalCasts"]["value"], 0)  # One-time aggregate reset.
         self.assertEqual(state["customField"], 27)
         self.assertEqual(state["playerId"], "P-legacy")
         self.page.goto(self.url + "index.html")
-        expect(self.page.locator("#statRecord")).to_have_text("9 กก.")
-        expect(self.page.locator("#statWeight")).to_have_text("10 กก.")
+        expect(self.page.locator("#statRecord")).to_have_text("—")
+        expect(self.page.locator("#statWeight")).to_have_text("0 กก.")
         self.page.locator("#actionButton").click()
         expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling")
         self.assertEqual(self.saved()["tackle"]["bait"], 9)
@@ -322,6 +322,53 @@ class FishingFlows(unittest.TestCase):
         self.page.reload()
         expect(self.page.locator("#shopBait")).to_have_text("10")
         self.assertIsNone(self.saved()["tackle"]["nextBaitAt"])
+
+    def test_retired_fish_are_removed_from_saved_collections_and_totals(self):
+        old = {"id": "removed", "name": "ปลากริม", "rarity": "common", "location": "river", "weight": 1}
+        active = {"id": "active", "name": "ปลานิล", "rarity": "common", "location": "river", "weight": 2}
+        self.seed({"gameData": {"money": 2000, "currentLevel": 10, "currentXP": 11,
+            "totalCasts": 12, "totalWeight": 99, "heaviestFish": old,
+            "inventory": [old, active], "recentCatches": [old, active],
+            "museum": {old["name"]: {"count": 5, "heaviest": 1}, active["name"]: {"count": 1, "heaviest": 2}},
+            "pendingFishing": {"old": {"fish": old}}}})
+        self.home()
+        state = self.saved()
+        self.assertEqual([f["name"] for f in state["inventory"]], [active["name"]])
+        self.assertEqual([f["name"] for f in state["recentCatches"]], [active["name"]])
+        self.assertEqual(list(state["museum"]), [active["name"]])
+        self.assertEqual(state["pendingFishing"], {})
+        self.assertEqual(state["currentLevel"], 10)
+        self.assertEqual(state["currentXP"], 11)
+        expect(self.page.locator("#statCaught")).to_have_text("0 ตัว")
+        expect(self.page.locator("#statWeight")).to_have_text("0 กก.")
+        expect(self.page.locator("#statRecord")).to_have_text("—")
+        self.page.locator('nav a[href="#museum"]').click()
+        expect(self.page.locator("#collectionGrid .fish-card")).to_have_count(1)
+        expect(self.page.locator("#collectionGrid")).not_to_contain_text(old["name"])
+        expect(self.page.locator("#collectionCount")).not_to_contain_text("เก่า")
+        self.page.locator("#collectionGrid [data-species]").first.click()
+        expect(self.page.locator("#dialogBody")).not_to_contain_text("ตกใหม่ไม่ได้")
+        self.page.reload()
+        expect(self.page.locator("#collectionGrid .fish-card")).to_have_count(1)
+        self.assertEqual(self.saved()["fishStatsVersion"], 1)
+
+    def test_high_level_bait_refill_and_shop_countdown(self):
+        start = datetime(2025, 1, 8, 13, 42, tzinfo=timezone.utc)
+        self.seed({"gameData": {"money": 1000, "currentLevel": 30, "tackle": {"bait": 0}}})
+        self.home()
+        self.page.goto(self.url + "#shop/bait")
+        expect(self.page.locator("#shopEquipped")).to_contain_text("1:30")
+        expect(self.page.locator("#baitClock")).to_have_text("+1 ชิ้นใน 1:30")
+        self.assertEqual(self.saved()["tackle"]["baitIntervalMs"], 90000)
+        self.page.clock.set_fixed_time(start + timedelta(seconds=89))
+        self.page.reload()
+        expect(self.page.locator("#shopBait")).to_have_text("0")
+        expect(self.page.locator("#baitClock")).to_have_text("+1 ชิ้นใน 0:01")
+        self.page.clock.set_fixed_time(start + timedelta(seconds=90))
+        expect(self.page.locator("#shopBait")).to_have_text("1")
+        self.page.clock.set_fixed_time(start + timedelta(seconds=360))
+        self.page.reload()
+        expect(self.page.locator("#shopBait")).to_have_text("4")
 
     def test_mobile_locations_guide_and_settings(self):
         self.page.set_viewport_size({"width": 360, "height": 780})

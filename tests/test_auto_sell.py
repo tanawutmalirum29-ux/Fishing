@@ -121,7 +121,7 @@ class CanvasAndAutoSale(unittest.TestCase):
         self.page.evaluate("""async () => {
           const { changeSave, recordCatch } = await import('./js/save.js');
           await changeSave(s => recordCatch(s, {
-            name:'old common',rarity:'common',location:'river',weight:4,status:'ธรรมดา'
+            name:'ปลานิล',rarity:'common',location:'river',weight:4,status:'ธรรมดา'
           }));
         }""")
         self.assertEqual(len(self.saved()["inventory"]), 1)
@@ -152,9 +152,9 @@ class CanvasAndAutoSale(unittest.TestCase):
         outcome = self.page.evaluate("""async () => {
           const { changeSave, recordCatch, priceOf } = await import('./js/save.js');
           const fish = [
-            {name:'auto common',rarity:'common',location:'sea',weight:12,status:'ธรรมดา'},
-            {name:'auto rare',rarity:'rare',location:'sea',weight:25,status:'ธรรมดา'},
-            {name:'kept epic',rarity:'epic',location:'sea',weight:33,status:'ธรรมดา'}
+            {name:'ปลาทู',rarity:'common',location:'sea',weight:12,status:'ธรรมดา'},
+            {name:'ปลาการ์ตูน',rarity:'rare',location:'sea',weight:25,status:'ธรรมดา'},
+            {name:'ปลาน้ำวนสีเงิน',rarity:'epic',location:'sea',weight:33,status:'ธรรมดา'}
           ];
           const expected = priceOf(fish[0]) + priceOf(fish[1]);
           await changeSave(s => { for (const f of fish) recordCatch(s,f); });
@@ -166,10 +166,10 @@ class CanvasAndAutoSale(unittest.TestCase):
         self.assertEqual(len(next_state["inventory"]), 2)
         self.assertEqual(
             set(f["name"] for f in next_state["inventory"]),
-            {"old common", "kept epic"}
+            {"ปลานิล", "ปลาน้ำวนสีเงิน"}
         )
         self.assertAlmostEqual(next_state["money"] - state["money"], outcome["expected"], delta=0.02)
-        for name in ("old common", "auto common", "auto rare", "kept epic"):
+        for name in ("ปลานิล", "ปลาทู", "ปลาการ์ตูน", "ปลาน้ำวนสีเงิน"):
             self.assertEqual(next_state["museum"][name]["count"], 1)
         # XP rolls over at each new level, so compare lifetime earned XP.
         def lifetime_xp(saved):
