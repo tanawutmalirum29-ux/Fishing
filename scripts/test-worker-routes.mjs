@@ -116,8 +116,17 @@ for (const [name, id] of [["ปลาเยลลี่",227],["ปลาทอ�
   assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
   assert.ok((await response.arrayBuffer()).byteLength > 100, name + " must load a real asset");
 }
+// Check Ancient Sea portraits and their content-versioned URLs.
+for (const [name, id] of [["ปลาฟอสซิลหางพัด",342],["ปลากระดูกแร่",343],["ปลาปีกหิน",344],["ปลาก้างหินยุคต้น",345],["ปลาหินชีวภาพ",347],["ปลาวงศ์โบราณ",348],["ปลาก้างยุคหิน",350],["ปลาหินซากดึก",351],["ปลาหางหินดึก",353],["ปลากะโหลกโบราณ",354],["ปลากระดูกโบราณ",355],["ปลาหัวเหล็ก",356],["ปลาหินผิวน้ำ",357],["ปลาฟอสซิลยังมีชีวิต",358],["ปลาครีบโบราณ",359],["ปลาซากยักษ์",360],["ปลาหนามแกรนิต",361],["ปลาครีบแร่",362],["ปลากระดูกวิญญาณ",363],["ปลาหัวหินเรืองแสง",364],["ปลาผีดึกดำบรรพ์",365],["งูทะเลโบราณ",366],["ปลาหุ้มเกราะหิน",367],["ปลาวาฬยุคแรก",368],["ปลาหนามกลายพันธุ์",369],["ปลากระเบนหินยุคโบราณ",370],["ปลาผีแร่โบราณ",371],["ปลามังกรหิน",372],["ปลาเกราะดำยุคแรก",373],["ปลากะโหลกเรืองแสง",374],["ฉลามหินอายุพันปี",375],["ปลามหายุคแรก",377],["สัตว์ทะเลยุคกำเนิด",378],["ปลาหัวภูผา",380],["อสูรทะเลฟอสซิล",381],["ปลาสูงสุดยุคอาร์คี",383],["อสูรโบราณใต้สมุทร",384],["เทพปลาฟอสซิล",387],["ปลาวิญญาณยุคแรก",389],["จักรพรรดิเกล็ดแร่",392],["ราชันย์แห่งคลื่นนิรันดร์",393],["ผู้เฝ้าประตูฟอสซิล",395],["มารทะเลดึกดำบรรพ์",397],["อาร์คแห่งก้นสมุทร",398],["อาร์คโบราณแห่งก้นสมุทร",399]]) {
+  const slug = fishPortrait({ name, location: "ancientsea" });
+  assert.match(slug, new RegExp("^ancientsea-" + id + "-[0-9a-f]{12}$"));
+  const response = await fetch(base + "/assets/fish/" + slug + ".webp");
+  assert.equal(response.status, 200, name);
+  assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
+  assert.ok((await response.arrayBuffer()).byteLength > 100, name + " must load a real asset");
+}
 // Superseded artwork must not survive as a reachable static asset.
-for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp", "/assets/fish/wind-wing.webp", "/assets/fish/feather-fish.webp", "/assets/fish/cosmic-celestial-sky-deity.webp", "/assets/fish/cosmic-celestial-sky-bird.webp", "/assets/fish/magma.webp", "/assets/fish/fire-star.webp", "/assets/fish/lava-needletail.webp", "/assets/fish/cosmic-eternal-fire-king.webp", "/assets/fish/cosmic-immortal-flame.webp", "/assets/fish/jelly-fish.webp", "/assets/fish/candy-koi.webp", "/assets/fish/cake-slice.webp", "/assets/fish/cosmic-eternal-candy.webp", "/assets/fish/cosmic-eternal-sweet-spirit.webp"]) {
+for (const oldPath of ["/assets/fish/tilapia.webp", "/assets/fish/lionfish.webp", "/assets/fish/luminous-eye.webp", "/assets/fish/barreleye.webp", "/assets/fish/cosmic-abyssal-black-hole-beast.webp", "/assets/fish/cosmic-dormant-abyss-beast.webp", "/assets/fish/wind-wing.webp", "/assets/fish/feather-fish.webp", "/assets/fish/cosmic-celestial-sky-deity.webp", "/assets/fish/cosmic-celestial-sky-bird.webp", "/assets/fish/magma.webp", "/assets/fish/fire-star.webp", "/assets/fish/lava-needletail.webp", "/assets/fish/cosmic-eternal-fire-king.webp", "/assets/fish/cosmic-immortal-flame.webp", "/assets/fish/jelly-fish.webp", "/assets/fish/candy-koi.webp", "/assets/fish/cake-slice.webp", "/assets/fish/cosmic-eternal-candy.webp", "/assets/fish/cosmic-eternal-sweet-spirit.webp", "/assets/fish/fan-tail-fossil.webp", "/assets/fish/mineral-bone.webp", "/assets/fish/cosmic-seabed-ark.webp", "/assets/fish/cosmic-ancient-seabed-ark.webp"]) {
   const old = await fetch(base + oldPath);
   assert.equal(old.status, 404, oldPath + " must be retired");
 }
