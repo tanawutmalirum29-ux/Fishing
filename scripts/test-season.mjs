@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import {
-  SEASON_MS, creditCatch, missions, podium, practiceBoard, readRankWallet,
-  readSeason, rewardFor, seasonEnd, seasonId, seasonLabel, seasonStart,
+  SEASON_MS, creditCatch, missions, podium, POSEIDON_MIN_RP, practiceBoard, rankStage, rankStarMilestones, readRankWallet,
+  readSeason, rewardFor, historyReward, seasonEnd, seasonId, seasonLabel, seasonStart,
   settleSeason, standing, tiers
 } from "../js/rank-season.js";
-import { equipped, readTackle } from "../js/equipment.js";
+import { equipped, readTackle, skinRod } from "../js/equipment.js";
 import { riftOpen, RIFT_ATTEMPTS, RIFT_COST, RIFT_DURATION } from "../js/rift.js";
 import { priceOf } from "../js/economy.js";
 
@@ -37,10 +37,25 @@ check("rank thresholds and the three Top 100 reward brackets", () => {
     if (i) assert.equal(rewardFor(tiers[i].min-1,0),tiers[i-1]);
   }
   for (const [place,index] of [[1,0],[5,0],[6,1],[20,1],[21,2],[100,2]])
-    assert.equal(rewardFor(5000,place),podium[index]);
+    assert.equal(rewardFor(POSEIDON_MIN_RP,place),podium[index]);
   assert.equal(rewardFor(4999,1).name,"Master");
-  assert.equal(rewardFor(5000,101).name,"Grandmaster");
-  assert.equal(rewardFor(5000,0).name,"Grandmaster");
+  assert.equal(rewardFor(5000,1).name,"Grandmaster");
+  assert.equal(rewardFor(POSEIDON_MIN_RP,101).name,"Grandmaster");
+  assert.equal(rewardFor(POSEIDON_MIN_RP,0).name,"Grandmaster");
+});
+
+check("star milestones use the original rainbow winged insignia progression", () => {
+  assert.deepEqual(rankStarMilestones("Bronze"),[0,100,200]);
+  assert.deepEqual(rankStarMilestones("Grandmaster"),[5000,5200,5400,5600,5800]);
+  assert.deepEqual(rankStarMilestones("Poseidon"),[6000,6500,7000]);
+  assert.equal(rankStage(5400,0).stars,3);
+  assert.equal(rankStage(5800,0).stars,5);
+  assert.equal(rankStage(5999,1).name,"Grandmaster");
+  assert.equal(rankStage(6000,1).name,"Poseidon");
+  assert.equal(rankStage(6500,1).stars,2);
+  assert.equal(rankStage(7000,1).stars,3);
+  assert.equal(rankStage(9000,101).name,"Grandmaster");
+  assert.deepEqual(Object.values(skinRod),["fiber","titanium","dragon","abyss","celestial","cosmic"]);
 });
 
 check("ties at position 100 favor the earlier earned score", () => {
@@ -50,11 +65,13 @@ check("ties at position 100 favor the earlier earned score", () => {
   assert.ok(cutoff.rp >= 5000);
   Object.assign(season,{landed:1,rp:cutoff.rp,reachedAt:cutoff.reachedAt-1});
   assert.equal(standing(season,deadline).place,100);
-  assert.equal(standing(season,deadline).reward.name,"Poseidon");
+  assert.equal(standing(season,deadline).reward.name,cutoff.rp>=POSEIDON_MIN_RP ? "Poseidon" : "Grandmaster");
   season.reachedAt = cutoff.reachedAt+1;
   assert.equal(standing(season,deadline).place,101);
   assert.equal(standing(season,deadline).reward.name,"Grandmaster");
-  assert.equal(standing(season,deadline).needed,1);
+  assert.ok(standing(season,deadline).needed>=0);
+  Object.assign(season,{rp:POSEIDON_MIN_RP,reachedAt:deadline});
+  assert.equal(standing(season,deadline).reward.name,"Poseidon");
   const atCutoff = practiceBoard(season,deadline);
   assert.deepEqual(practiceBoard(season,seasonEnd(10)),atCutoff);
 });
@@ -94,7 +111,7 @@ check("season cutoff awards once, preserves accrued tickets and skips inactive s
   assert.equal(state.rankWallet.tickets,5);
   assert.equal(state.rankWallet.history.length,1);
   assert.equal(state.rankWallet.history[0].place,1);
-  assert.deepEqual(state.tackle.skins,[{key:"0/cosmic",tier:"cosmic",season:0}]);
+  assert.deepEqual(state.tackle.skins,[{key:"0/cosmic",tier:"cosmic",season:0,rodId:"cosmic"}]);
   const settled=structuredClone(state);
   settleSeason(state,seasonEnd(0));
   assert.deepEqual(state,settled);
@@ -145,16 +162,25 @@ check("partial guest save fields cannot create invalid balances or crash ranking
   assert.equal(history.length,1);
 });
 
+check("legacy Poseidon receipts keep their actual payout after the new 6,000 RP gate", () => {
+  const old = {id:0,rp:5500,place:5,rank:"Poseidon"};
+  const record = readRankWallet({history:[old]}).history[0];
+  assert.equal(record.rank,"Poseidon");
+  assert.equal(historyReward(record).skin,"cosmic");
+  assert.equal(rewardFor(5500,5).name,"Grandmaster");
+});
+
 check("skin normalization deduplicates ownership and removes invalid rod mappings", () => {
   const skin={key:"0/rare",tier:"rare",season:0};
   const tackle=readTackle({
     skins:[skin,{...skin},{key:"0/unknown",tier:"unknown",season:0},{key:"wrong",tier:"cosmic",season:0}],
-    skinByRod:{bamboo:"0/rare",cosmic:"0/rare",fiber:"missing"},ownedRods:["bamboo","fiber"]
+    skinByRod:{bamboo:"0/rare",cosmic:"0/rare",fiber:"0/rare"},ownedRods:["bamboo","fiber"]
   });
-  assert.deepEqual(tackle.skins,[skin]);
-  assert.deepEqual(tackle.skinByRod,{bamboo:"0/rare"});
-  assert.equal(equipped(tackle).rod.luck,2);
-  assert.equal(equipped({...tackle,rod:"fiber"}).rod.skin,undefined);
+  assert.deepEqual(tackle.skins,[{...skin,rodId:"fiber"}]);
+  assert.deepEqual(tackle.skinByRod,{fiber:"0/rare"});
+  assert.equal(equipped(tackle).rod.luck,0);
+  assert.equal(equipped({...tackle,rod:"fiber"}).rod.luck,7);
+  assert.equal(equipped({...tackle,rod:"cosmic"}).rod.skin,undefined);
 });
 
 // The real save module, two document sessions, and a shared serial lock.
@@ -335,7 +361,7 @@ await asyncCheck("partial rift saves preserve paid chances and discard unusable 
 await asyncCheck("a skinned rift receipt retains its original gear after reload and a gear change",async()=>{
   await reset(state=>{
     readyRift(state);
-    state.tackle.skins=[{key:"0/cosmic",tier:"cosmic",season:0}];
+    state.tackle.skins=[{key:"0/cosmic",tier:"cosmic",season:0,rodId:"cosmic"}];
     state.tackle.skinByRod={cosmic:"0/cosmic"};
   });
   await save.openRift();
@@ -411,15 +437,18 @@ await asyncCheck("the last escaped attempt closes the run and expiry rejects a p
 
 await asyncCheck("skin ownership and pearl exchange preserve single reward semantics",async()=>{
   await reset(state=>{
-    state.tackle.skins=[{key:"0/rare",tier:"rare",season:0}];
+    state.tackle.ownedRods=["bamboo","fiber","cosmic"];
+    state.tackle.rod="fiber";
+    state.tackle.skins=[{key:"0/rare",tier:"rare",season:0,rodId:"fiber"}];
     state.rankWallet.shards=3;
   });
   assert.equal(await save.equipSkin("cosmic","0/rare"),false);
   assert.equal(await save.equipSkin("bamboo","0/cosmic"),false);
-  assert.equal(await save.equipSkin("bamboo","0/rare"),true);
-  assert.equal(save.game.tackle.skinByRod.bamboo,"0/rare");
-  assert.equal(await save.equipSkin("bamboo",null),true);
-  assert.equal(save.game.tackle.skinByRod.bamboo,undefined);
+  assert.equal(await save.equipSkin("bamboo","0/rare"),false);
+  assert.equal(await save.equipSkin("fiber","0/rare"),true);
+  assert.equal(save.game.tackle.skinByRod.fiber,"0/rare");
+  assert.equal(await save.equipSkin("fiber",null),true);
+  assert.equal(save.game.tackle.skinByRod.fiber,undefined);
   assert.deepEqual(await Promise.all([save.redeemPearl(),other.redeemPearl()]),[true,false]);
   assert.equal(other.game.rankWallet.shards,0);
   assert.equal(other.game.rankWallet.pearl,true);

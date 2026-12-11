@@ -1,15 +1,14 @@
 import { esc, icon, num } from "./js/art.js";
 import { sound } from "./js/audio.js";
-import { equipped, skinArt, skinHue, skinLuck, skinTheme, rods } from "./js/equipment.js";
+import { equipped, skinArt, skinHue, skinLuck, skinTheme, skinRod, rods } from "./js/equipment.js";
 import { fishingPool, rarities } from "./js/locations.js";
 import { riftOpen, riftWater, riftRates, RIFT_COST } from "./js/rift.js";
-import { missions, missionCount, podium, rewardFor, seasonEnd, seasonLabel, standing, tiers } from "./js/rank-season.js";
+import { missions, missionCount, podium, POSEIDON_MIN_RP, rankNames, rankStage, rankStarMilestones, historyReward, seasonEnd, seasonLabel, standing, tiers } from "./js/rank-season.js";
 import { changeSave, equipSkin, game, redeemPearl } from "./js/save.js";
 import { horizontalList } from "./js/horizontal-list.js";
 import { closePanel, initUI, panel, toast } from "./js/ui.js";
 import { enterRift } from "./game.js";
 
-const rankNames = [...tiers.map(t => t.name), "Poseidon"];
 function badgePosition(name) {
   const index = Math.max(0, rankNames.indexOf(name));
   return `${(index % 4) * 100 / 3}% ${index < 4 ? 0 : 100}%`;
@@ -17,9 +16,16 @@ function badgePosition(name) {
 function rankBadge(name) {
   return `<span class="rank-badge" aria-hidden="true" style="background-position:${badgePosition(name)}"></span>`;
 }
+function wingedStars(n) {
+  // Original pixel-art sprite from ZombiesVsTowers. Its last three rows
+  // contain the one-, two- and three-star rainbow-with-wings insignia.
+  if (n <= 3) return `<span class="winged-stars" style="--star-count:${n}" role="img" aria-label="${n} ดาวรุ้งติดปีก"></span>`;
+  return `<span class="winged-stars-five" role="img" aria-label="5 ดาวรุ้งติดปีก">${Array.from({length:5},() =>
+    `<span class="winged-stars" style="--star-count:1" aria-hidden="true"></span>`).join("")}</span>`;
+}
 function rewardText(r) {
   const items = [num(r.gold) + " G", "เหยื่อ " + num(r.bait)];
-  if (r.skin) items.push("สกิน" + rarities[r.skin]);
+  if (r.skin) items.push("สกิน" + rarities[r.skin] + " (เฉพาะเบ็ด" + rods.find(rod => rod.id === skinRod[r.skin])?.name + ")");
   if (r.tickets) items.push("ตั๋ว " + r.tickets + " ใบ");
   return items.join(" · ");
 }
@@ -50,11 +56,20 @@ function riftDialog() {
 function skinsDialog(selectedRod = game.tackle.rod) {
   const { tackle,rankWallet } = game;
   const worn = tackle.skinByRod[selectedRod];
-  const body = panel("สกินเบ็ดประจำฤดูกาล", `<label class="setting">ติดตั้งบนเบ็ด<select id="skinRod">${rods.filter(r => tackle.ownedRods.includes(r.id)).map(r =>
+  const body = panel("สกินเฉพาะรุ่นเบ็ด", `<label class="setting">เลือกเบ็ดที่มีอยู่<select id="skinRod">${rods.filter(r => tackle.ownedRods.includes(r.id)).map(r =>
     `<option value="${r.id}" ${r.id === selectedRod ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
-    ${tackle.skins.length ? tackle.skins.map(s => `<button class="skin-option soft-btn" data-skin="${esc(s.key)}" aria-pressed="${s.key === worn}">
-      <img src="${skinArt(s)}" style="filter:hue-rotate(${skinHue(s.season)}deg)" alt=""><span>${skinTheme(s.season)} · ${rarities[s.tier]}<small>${seasonLabel(s.season)} · โชค +${skinLuck[s.tier]}%</small></span></button>`).join("") :
-    `<div class="skin-empty"><img src="./assets/season/rod-rare.webp" alt=""><p>จบฤดูกาลที่ Diamond ขึ้นไปเพื่อรับสกินชิ้นแรก</p></div>`}
+    <p class="rank-note">สกินแต่ละแบบออกแบบให้ใช้กับเบ็ดเพียงรุ่นเดียว ไม่สามารถย้ายไปเบ็ดอื่นได้</p>
+    ${tackle.skins.length ? tackle.skins.map(s => {
+      const target = rods.find(r => r.id === skinRod[s.tier]);
+      const compatible = target?.id === selectedRod;
+      return `<button type="button" class="skin-option soft-btn${compatible ? "" : " incompatible"}" data-skin="${esc(s.key)}"
+        aria-pressed="${compatible && s.key === worn}" ${compatible ? "" : 'disabled aria-disabled="true"'}>
+        <img src="${skinArt(s)}" style="filter:hue-rotate(${skinHue(s.season)}deg)" alt="">
+        <span>${skinTheme(s.season)} · ${rarities[s.tier]}
+          <small>เฉพาะเบ็ด${esc(target?.name || "")} · ${seasonLabel(s.season)} · โชค +${skinLuck[s.tier]}%${compatible ? "" : " · ใช้กับเบ็ดนี้ไม่ได้"}</small>
+        </span></button>`;
+    }).join("") : `<div class="skin-empty"><img src="./assets/season/rod-rare.webp" alt="">
+       <p>จบฤดูกาลที่ Diamond ขึ้นไปเพื่อรับสกินชิ้นแรก</p></div>`}
     <div class="dialog-actions"><button class="soft-btn" id="removeSkin" ${worn ? "" : "disabled"}>ถอดสกิน</button></div>
     <p class="rank-note">เศษสกิน ${num(rankWallet.shards)} ชิ้น · 3 ชิ้นแลกตรามุกประดับชื่อ</p>
     <button class="soft-btn" id="pearl" ${rankWallet.pearl || rankWallet.shards < 3 ? "disabled" : ""}>${rankWallet.pearl ? "ติดตรามุกแล้ว" : "แลกตรามุก"}</button>`);
@@ -68,16 +83,43 @@ function skinsDialog(selectedRod = game.tackle.rod) {
     body.querySelectorAll("[data-skin],#removeSkin,#pearl").forEach(button => { button.disabled = true; });
     try {
       const applied = item.id === "pearl" ? await redeemPearl() : await equipSkin(selectedRod,item.dataset.skin || null);
-      if (!applied) toast("รายการเปลี่ยนไปแล้ว กรุณาเลือกอีกครั้ง");
+      if (!applied) toast("สกินนี้ไม่ใช่ของเบ็ดที่เลือก หรือรายการเปลี่ยนไปแล้ว");
       else if (item.id === "pearl") toast("ติดตรามุกข้างชื่อในอันดับแล้ว");
-      else toast(item.dataset.skin ? "ติดตั้งสกินเบ็ดแล้ว" : "ถอดสกินเบ็ดแล้ว");
+      else toast(item.dataset.skin ? "ติดตั้งสกินประจำรุ่นแล้ว" : "ถอดสกินเบ็ดแล้ว");
     } catch {
       toast("บันทึกการเปลี่ยนแปลงไม่สำเร็จ กรุณาลองอีกครั้ง");
     } finally {
-      // A pending save must not reopen a dialog that the player has left.
       if (body.querySelector("#pearl") === view && body.closest("dialog").open) skinsDialog(selectedRod);
     }
   };
+}
+function rankRewardDialog(name) {
+  const isPoseidon = name === "Poseidon";
+  const band = tiers.find(t => t.name === name);
+  if (!isPoseidon && !band) return;
+  const { reward,place } = standing(game.season,Date.now());
+  const current = reward.name === name;
+  const stage = rankStage(game.season.rp,place);
+  const milestones = rankStarMilestones(name);
+  const payouts = isPoseidon ? podium : [band];
+  const requirement = isPoseidon
+    ? `${num(POSEIDON_MIN_RP)} RP ขึ้นไป และติด Top 100 ในอันดับจำลอง`
+    : `${num(band.min)} RP ขึ้นไป`;
+  const body = `<div class="rank-detail-crest">${rankBadge(name)}<div><strong>${name}</strong>
+      <p class="rank-note">${requirement}</p>${current ? `<p class="rank-detail-own">แรงค์ปัจจุบันของคุณ · ${stage.stars}/${stage.maxStars} ดาว</p>` : ""}</div></div>
+    <h3>ระดับดาวรุ้งติดปีก</h3>
+    <div class="rank-star-steps">${milestones.map((points,i) => {
+      const owned = current && stage.stars >= i+1;
+      return `<div class="rank-star-step${owned ? " earned" : ""}">${wingedStars(i+1)}
+        <strong>${i+1} ดาว</strong><small>${num(points)} RP</small></div>`;
+    }).join("")}</div>
+    <h3>รางวัลเมื่อปิดฤดูกาล</h3>
+    <div class="rank-payouts">${payouts.map(p => `<div class="rank-payout">
+      <strong>${p.label ? "อันดับ " + p.label : name}</strong>
+      ${p.skin ? `<img src="${skinArt({tier:p.skin})}" style="filter:hue-rotate(${skinHue(game.season.id)}deg)" alt="สกินเบ็ดประจำรางวัล">` : ""}
+      <p>${rewardText(p)}</p></div>`).join("")}</div>
+    <p class="rank-note">รับเฉพาะชุดรางวัลของอันดับสุดท้ายเมื่อฤดูกาลจบ และต้องจับปลาสำเร็จอย่างน้อย 1 ตัว</p>`;
+  panel("รายละเอียดแรงค์ " + name,body,{wide:true});
 }
 export function initTournament(root = document) {
   initUI();
@@ -89,20 +131,22 @@ export function initTournament(root = document) {
   function refresh(reset = false) {
     if (!root.isConnected) return;
     const now = Date.now(), season = game.season;
-    const { board,place,reward,needed,next,cutoff } = standing(season,now);
+    const { board,place,reward,needed,next,cutoff,stage } = standing(season,now);
     at("seasonNumber").textContent = seasonLabel(season.id) + " · คู่แข่งจำลอง";
     at("rankName").textContent = reward.name;
     at("rankBadge").style.backgroundPosition = badgePosition(reward.name);
+    at("rankStars").innerHTML = wingedStars(stage.stars);
+    at("rankStars").setAttribute("aria-label",stage.stars + " จาก " + stage.maxStars + " ดาวรุ้งติดปีก");
     at("tourPoints").textContent = num(season.rp);
     at("rankPosition").textContent = (place ? "อันดับจำลอง #" + num(place) : "ยังไม่มีอันดับ") + " · " +
-      (needed ? "อีก " + num(needed) + " RP ถึง " + next : "ครองสิทธิ์ Top 100");
+      (needed ? "อีก " + num(needed) + " RP ถึง " + next : reward.name === "Poseidon" && stage.stars === 3 ? "ระดับสูงสุด" : "ครบระดับดาวปัจจุบัน");
     at("ticketStock").textContent = riftOpen(game.rift) ? `รอบเดิม · เหลือ ${game.rift.left}/10 ครั้ง` : `ตั๋ว ${num(game.rankWallet.tickets)} / 3 ใบ`;
     at("skinCount").textContent = num(game.tackle.skins.length) + " ชิ้น";
     for (const b of root.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed",String(tab === b.dataset.tab));
     const summary = at("tourSummary");
     let cards;
     if (tab === "standings") {
-      summary.textContent = "คู่แข่งจำลอง · เข้า Top 100 " + num(Math.max(5000,cutoff+1)) + " RP";
+      summary.textContent = "คู่แข่งจำลอง · เข้า Top 100 " + num(Math.max(POSEIDON_MIN_RP,cutoff+1)) + " RP";
       cards = board.map((p,i) => `<article class="standing${p.self ? " self" : ""}"><span class="rank">${i+1}</span><strong>${p.self && game.rankWallet.pearl ? "✦ " : ""}${esc(p.name)}</strong><span>${num(p.rp)} RP</span></article>`);
       if (!cards.length) cards.push('<article class="standing">จับปลาตัวแรกเพื่อเริ่มฤดูกาล</article>');
     } else if (tab === "missions") {
@@ -114,10 +158,10 @@ export function initTournament(root = document) {
       });
     } else if (tab === "rewards") {
       summary.textContent = season.landed ? "รับหนึ่งชุดตามอันดับเมื่อปิดฤดูกาล" : "จับปลาสำเร็จอย่างน้อย 1 ตัวเพื่อรับรางวัลปิดฤดูกาล";
-      cards = [...tiers,...podium].map(r => `<article class="rank-reward${season.landed && r === reward ? " current-reward" : ""}"><div class="reward-art">${rankBadge(r.name)}${r.skin ? `<img src="${skinArt({tier:r.skin})}" style="filter:hue-rotate(${skinHue(season.id)}deg)" alt="">` : ""}</div><div><strong>${r.name} ${r.label || ""}</strong><small>${r.label ? "Top " + r.label + " · 5,000 RP ขึ้นไป" : num(r.min) + " RP"}</small><p>${rewardText(r)}</p></div></article>`);
+      cards = rankNames.map(name => `<button type="button" class="rank-reward rank-choice${name === reward.name ? " current-reward" : ""}" data-rank="${name}" aria-current="${name === reward.name ? "true" : "false"}" aria-label="ดูรายละเอียดและรางวัลแรงค์ ${name}">${rankBadge(name)}<strong>${name}</strong></button>`);
     } else {
       summary.textContent = "ผลปิดฤดูกาลบนเครื่องนี้";
-      cards = game.rankWallet.history.map(h => `<article class="rank-reward">${rankBadge(h.rank)}<div><small>${seasonLabel(h.id)} · #${num(h.place)}</small><strong>${esc(h.rank)} · ${num(h.rp)} RP</strong><p>รับแล้ว · ${rewardText(rewardFor(h.rp,h.place))}</p></div></article>`);
+      cards = game.rankWallet.history.map(h => `<article class="rank-reward">${rankBadge(h.rank)}<div><small>${seasonLabel(h.id)} · #${num(h.place)}</small><strong>${esc(h.rank)} · ${num(h.rp)} RP</strong><p>รับแล้ว · ${rewardText(historyReward(h))}</p></div></article>`);
       if (!cards.length) cards.push('<article class="rank-reward"><div><strong>ฤดูกาลแรกของคุณ</strong><p>ผลอันดับและรางวัลจะบันทึกที่นี่เมื่อปิดฤดูกาล</p></div></article>');
     }
     grid.dataset.list = tab;
@@ -137,6 +181,8 @@ export function initTournament(root = document) {
   }
   for (const b of root.querySelectorAll("[data-tab]")) b.onclick = () => { tab=b.dataset.tab; sound("page"); refresh(true); };
   grid.onclick = e => {
+    const rank = e.target.closest("[data-rank]");
+    if (rank) { sound("page"); rankRewardDialog(rank.dataset.rank); return; }
     const b = e.target.closest("[data-mission]");
     if (!b) return;
     const m = missions[Number(b.dataset.mission)];

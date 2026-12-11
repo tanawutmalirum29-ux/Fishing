@@ -170,7 +170,7 @@ class ScreenLayouts(unittest.TestCase):
         self.page.goto(self.url + "tournament.html")
         for tab, card, count in [("standings", ".standing", 120),
                                  ("missions", ".challenge-card", 6),
-                                 ("rewards", ".rank-reward", 10),
+                                 ("rewards", ".rank-choice", 8),
                                  ("history", ".rank-reward", 1)]:
             self.page.locator(f'.rank-tabs [data-tab="{tab}"]').click()
             expect(self.page.locator("#tourGrid")).to_have_attribute("data-list", tab)

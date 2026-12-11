@@ -95,7 +95,7 @@ class SeasonalFishing(unittest.TestCase):
         self.page.wait_for_function("JSON.parse(localStorage.gameData).totalCasts.value === 1")
 
     def test_rollover_pays_once_across_tabs_and_skin_equipment_persists(self):
-        self.seed({"money": 100, "tackle": {"bait": 10, "rod": "fiber", "ownedRods": ["bamboo", "fiber"]},
+        self.seed({"money": 100, "tackle": {"bait": 10, "rod": "cosmic", "ownedRods": ["bamboo", "fiber", "cosmic"]},
                    "season": {"id": 0, "rp": 20000, "landed": 500, "rare": 30, "epic": 10,
                               "species": ["ปลากระดี่"], "reachedAt": int(MID_SEASON.timestamp() * 1000)}}, NEXT_SEASON)
         self.page.goto(self.url + "tournament.html")
@@ -105,7 +105,7 @@ class SeasonalFishing(unittest.TestCase):
         self.assertEqual(state["tackle"]["bait"], 2010)
         self.assertEqual(state["rankWallet"]["tickets"], 3)
         self.assertEqual(len(state["rankWallet"]["history"]), 1)
-        self.assertEqual(state["tackle"]["skins"], [{"key": "0/cosmic", "tier": "cosmic", "season": 0}])
+        self.assertEqual(state["tackle"]["skins"], [{"key": "0/cosmic", "tier": "cosmic", "season": 0, "rodId": "cosmic"}])
         other = self.context.new_page()
         other.goto(self.url + "index.html#tournament")
         expect(other.locator("#tourPoints")).to_have_text("0")
@@ -122,12 +122,56 @@ class SeasonalFishing(unittest.TestCase):
         self.page.keyboard.press("Escape")
         self.page.locator('nav a[href="#shop"]').click()
         self.page.locator("#tryLoadout").click()
-        expect(self.page.locator("#fitStats")).to_contain_text("+17%")
+        expect(self.page.locator("#fitStats")).to_contain_text("+1,012%")
         expect(self.page.locator('[data-fit-art="rod"] img')).to_have_attribute("src", "./assets/season/rod-cosmic.webp")
         self.page.keyboard.press("Escape")
         self.page.reload()
         expect(self.page.locator("#tryLoadout")).to_be_visible()
-        self.assertEqual(self.saved()["tackle"]["skinByRod"], {"fiber": "0/cosmic"})
+        self.assertEqual(self.saved()["tackle"]["skinByRod"], {"cosmic": "0/cosmic"})
+
+    def test_rank_cards_show_details_and_rod_locked_cosmetics(self):
+        self.seed({"money": 1200,
+                   "season": {"id": 0, "rp": 5500, "landed": 1, "rare": 1,
+                              "epic": 0, "species": ["ปลากระดี่"],
+                              "reachedAt": int(MID_SEASON.timestamp() * 1000)},
+                   "tackle": {"bait": 10, "rod": "fiber",
+                              "ownedRods": ["bamboo", "fiber", "cosmic"],
+                              "skins": [{"key": "0/rare", "tier": "rare", "season": 0},
+                                        {"key": "0/cosmic", "tier": "cosmic", "season": 0}],
+                              "skinByRod": {"fiber": "0/cosmic"}}})
+        self.page.goto(self.url + "tournament.html")
+        expect(self.page.locator("#rankName")).to_have_text("Grandmaster")
+        expect(self.page.locator("#rankStars [role=img]")).to_have_attribute("aria-label", "3 ดาวรุ้งติดปีก")
+        self.page.evaluate("async () => { const m = await import('./js/save.js'); await m.changeSave(()=>{}); }")
+        self.assertEqual(self.saved()["tackle"]["skinByRod"], {})
+        self.page.locator('[data-tab="rewards"]').click()
+        expect(self.page.locator(".rank-choice")).to_have_count(8)
+        expect(self.page.locator('.rank-choice[aria-current="true"]')).to_have_count(1)
+        expect(self.page.locator('[data-rank="Grandmaster"]')).to_have_attribute("aria-current", "true")
+        self.page.locator('[data-rank="Grandmaster"]').click()
+        expect(self.page.locator("#dialogTitle")).to_have_text("รายละเอียดแรงค์ Grandmaster")
+        expect(self.page.locator(".rank-star-step")).to_have_count(5)
+        expect(self.page.locator(".rank-payout")).to_have_count(1)
+        expect(self.page.locator("#dialogBody")).to_contain_text("เฉพาะเบ็ดดราก้อน")
+        self.page.keyboard.press("Escape")
+        self.page.locator('[data-rank="Poseidon"]').click()
+        expect(self.page.locator(".rank-star-step")).to_have_count(3)
+        expect(self.page.locator(".rank-payout")).to_have_count(3)
+        expect(self.page.locator("#dialogBody")).to_contain_text("6,000 RP")
+        self.page.keyboard.press("Escape")
+        self.page.locator("#skinDesk").click()
+        expect(self.page.locator('[data-skin="0/rare"]')).to_be_enabled()
+        expect(self.page.locator('[data-skin="0/cosmic"]')).to_be_disabled()
+        self.page.locator('[data-skin="0/rare"]').click()
+        expect(self.page.locator('[data-skin="0/rare"]')).to_have_attribute("aria-pressed", "true")
+        self.assertEqual(self.saved()["tackle"]["skinByRod"], {"fiber": "0/rare"})
+        self.page.locator("#skinRod").select_option("cosmic")
+        expect(self.page.locator('[data-skin="0/rare"]')).to_be_disabled()
+        expect(self.page.locator('[data-skin="0/cosmic"]')).to_be_enabled()
+        self.page.locator('[data-skin="0/cosmic"]').click()
+        expect(self.page.locator('[data-skin="0/cosmic"]')).to_have_attribute("aria-pressed", "true")
+        self.assertEqual(self.saved()["tackle"]["skinByRod"],
+                         {"fiber": "0/rare", "cosmic": "0/cosmic"})
 
     def test_rift_reload_keeps_paid_attempt_and_awards_no_rank_points(self):
         self.seed({"money": 1500, "tackle": {"bait": 10, "rod": "fiber", "ownedRods": ["bamboo", "fiber"]},
