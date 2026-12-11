@@ -190,9 +190,9 @@ export function initShop(screen) {
     const { rod, lure } = equipped(game.tackle);
     const refillSeconds = baitRefillInterval(game.currentLevel) / 1000;
     const refillTime = `${Math.floor(refillSeconds / 60)}:${String(refillSeconds % 60).padStart(2, "0")}`;
-    $(".bait-book").title = `ฟื้น 1 ชิ้นทุก ${refillTime} นาทีเมื่อมีเหยื่อต่ำกว่าเพดาน · ขั้นต่ำ 1:30 นาที · เพดานเพิ่ม ${BAIT_PER_LEVEL} ชิ้นต่อเลเวล ซื้อสะสมเกินได้`;
+    $(".bait-book").title = `ฟื้น 1 ชิ้นทุก ${refillTime} นาทีเมื่อมีเหยื่อต่ำกว่าเพดาน · ขั้นต่ำ 1:30 นาทีที่ Lv.30 · เพดานเพิ่ม ${BAIT_PER_LEVEL} ชิ้นต่อเลเวล ซื้อสะสมเกินได้`;
     $("#shopEquipped").textContent = kind === "bait"
-      ? `ฟื้น +1 ทุก ${refillTime} นาที · ขั้นต่ำ 1:30 นาที`
+      ? `ฟื้น +1 ทุก ${refillTime} นาที · ขั้นต่ำ 1:30 นาทีที่ Lv.30`
       : `ชุดที่ใช้ · ${rod.name} / ${lure.name}`;
     $("#shopBait").textContent = num(game.tackle.bait);
     const limit = baitLimit(game.currentLevel);

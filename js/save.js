@@ -1,6 +1,6 @@
 import { catchXP, priceOf } from "./economy.js";
 import { catalog, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
-import { rarityKeys, speciesByName, retiredSpeciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
+import { rarityKeys, speciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
 export { priceOf };
 
@@ -18,21 +18,28 @@ const castSession = makeId();
 const finite = (n, fallback = 0) => Number.isFinite(n) ? n : fallback;
 const valueOf = n => n && typeof n === "object" && "value" in n ? n.value : n;
 const listOf = list => Array.isArray(list) ? list : [];
+const recordOf = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+const activeFish = fish => speciesByName.has(fish?.name);
+// Aggregate weight cannot be reconstructed: the old museum only stored count
+// and maximum per species, and some old fish have already been sold.
+const FISH_STATS_VERSION = 1;
 function load() {
   const raw = stored("gameData", {});
+  const resetStats = raw.fishStatsVersion !== FISH_STATS_VERSION;
   return {
     ...raw,
     playerId: raw.playerId || "P" + Math.floor(Math.random() * 1e8).toString().padStart(8, "0"),
     money: finite(raw.money, 1500),
     tackle: readTackle(raw.tackle),
-    totalCasts: { value: finite(valueOf(raw.totalCasts)) },
-    totalWeight: { value: finite(valueOf(raw.totalWeight)) },
-    heaviestFish: { value: valueOf(raw.heaviestFish) || null },
+    fishStatsVersion: FISH_STATS_VERSION,
+    totalCasts: { value: resetStats ? 0 : finite(valueOf(raw.totalCasts)) },
+    totalWeight: { value: resetStats ? 0 : finite(valueOf(raw.totalWeight)) },
+    heaviestFish: { value: !resetStats && activeFish(valueOf(raw.heaviestFish)) ? valueOf(raw.heaviestFish) : null },
     currentXP: finite(raw.currentXP), currentLevel: Math.max(1, finite(raw.currentLevel, 1)),
-    inventory: listOf(raw.inventory).map(fish => fish.id ? fish : { ...fish, id: makeId() }),
-    recentCatches: listOf(raw.recentCatches),
-    museum: raw.museum || {},
-    pendingFishing: raw.pendingFishing && typeof raw.pendingFishing === "object" && !Array.isArray(raw.pendingFishing) ? raw.pendingFishing : {},
+    inventory: listOf(raw.inventory).filter(activeFish).map(fish => fish.id ? fish : { ...fish, id: makeId() }),
+    recentCatches: listOf(raw.recentCatches).filter(activeFish).slice(0, 3),
+    museum: Object.fromEntries(Object.entries(recordOf(raw.museum)).filter(([name]) => speciesByName.has(name))),
+    pendingFishing: Object.fromEntries(Object.entries(recordOf(raw.pendingFishing)).filter(([, attempt]) => activeFish(attempt?.fish))),
     // This opt-in preference is saved with the account; old saves start OFF.
     autoSell: {
       enabled: raw.autoSell?.enabled === true,
@@ -81,6 +88,8 @@ function withSaveLock(change) {
 export function changeSave(edit) {
   function change() {
     game = load();
+    // Delete the obsolete archive rather than silently retaining inaccessible quests.
+    localStorage.removeItem?.("retiredFishQuests");
     const now = Date.now();
     settleBait(game.tackle, game.currentLevel, now);
     const result = edit(game);
@@ -231,6 +240,7 @@ export function configureAutoSell(next) {
   });
 }
 export function recordCatch(state, fish) {
+  if (!activeFish(fish)) throw new Error("Cannot record an unavailable fish");
   const { barSpeed, castId, ...specimen } = fish;
   const catchItem = { ...specimen, id: makeId() };
   if (autoSellEligible(state.autoSell, catchItem.rarity)) {
@@ -269,15 +279,12 @@ export function sellFish(ids) {
   });
 }
 export function museumDiscoveryCounts() {
-  const names = Object.keys(game.museum);
-  const active = names.filter(name => speciesByName.has(name)).length;
-  return { active, archived: names.length - active };
+  return { active: Object.keys(game.museum).filter(name => speciesByName.has(name)).length };
 }
 export function museumFish() {
-  return Object.entries(game.museum).map(([name, record]) => {
-    const species = speciesByName.get(name) || retiredSpeciesByName.get(name);
-    return { ...species, ...record, name, rarity: species?.rarity || record.rarity || "common",
-      retired: !speciesByName.has(name) };
+  return Object.entries(game.museum).filter(([name]) => speciesByName.has(name)).map(([name, record]) => {
+    const species = speciesByName.get(name);
+    return { ...species, ...record, name, rarity: species.rarity, location: species.location };
   });
 }
 

@@ -55,10 +55,15 @@ export const RETRY_BAIT = 5;
 export const STARTER_BAIT = 10;
 export const BAIT_INTERVAL = 5 * 60 * 1000; // Level 1 and legacy saves.
 export const MIN_BAIT_INTERVAL = 90 * 1000;
-export const BAIT_INTERVAL_STEP = 10 * 1000;
+export const BAIT_MIN_INTERVAL_LEVEL = 30;
 export const EMERGENCY_BAIT_INTERVAL = BAIT_INTERVAL;
-export const baitRefillInterval = level => Math.max(MIN_BAIT_INTERVAL,
-  BAIT_INTERVAL - BAIT_INTERVAL_STEP * (Math.max(1, Math.floor(Number.isFinite(level) ? level : 1)) - 1));
+export function baitRefillInterval(level) {
+  const steps = Math.min(BAIT_MIN_INTERVAL_LEVEL - 1,
+    Math.max(0, Math.floor(Number.isFinite(level) ? level : 1) - 1));
+  // Spread 210 seconds of reduction across 29 level-ups; round to whole seconds.
+  return BAIT_INTERVAL - 1000 * Math.floor(
+    ((BAIT_INTERVAL - MIN_BAIT_INTERVAL) / 1000) * steps / (BAIT_MIN_INTERVAL_LEVEL - 1));
+}
 export const BAIT_PER_LEVEL = 2;
 export const baitLimit = level => STARTER_BAIT + BAIT_PER_LEVEL * (Math.max(1, Math.floor(level)) - 1);
 export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.webp`;

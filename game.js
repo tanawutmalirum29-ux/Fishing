@@ -1,7 +1,7 @@
 import { fishPortrait } from "./js/portraits.js";
 import { buffSchedule, fishAt, hitsByRarity, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
 import { beginCast, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
-import { progressCatch } from "./js/progression.js";
+import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage } from "./js/equipment.js";
 import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
@@ -354,6 +354,8 @@ function renderBuff() {
 
 initUI();
 await saveReady;
+// Purge impossible saved species quests during startup, not only when opened.
+if (localStorage.getItem("quests")) await changeSave(() => quests());
 // If the player last visited a location other than the river, keep the river
 // splash art until the real saved scene is decoded instead of flashing blank.
 if (locationId !== "river") {

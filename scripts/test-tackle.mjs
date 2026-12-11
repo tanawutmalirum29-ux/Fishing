@@ -11,7 +11,7 @@ globalThis.localStorage = { getItem: key => saved.get(key) ?? null, setItem: (ke
 globalThis.window = { addEventListener() {} };
 globalThis.document = { dispatchEvent() {} };
 if (!globalThis.navigator) globalThis.navigator = {};
-const legacy = { money: 100000, inventory: [{ id: "old", name: "ปลาเดิม", weight: 3 }, { id: "old-rainbow", name: "จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์", rarity: "cosmic", location: "river", status: "สายรุ้ง", weight: 333300 }], custom: 73 };
+const legacy = { money: 100000, inventory: [{ id: "old", name: "ปลากระดี่", weight: 3 }, { id: "old-rainbow", name: "จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์", rarity: "cosmic", location: "river", status: "สายรุ้ง", weight: 333300 }], custom: 73 };
 localStorage.setItem("gameData", JSON.stringify(legacy));
 const save = await import("../js/save.js");
 await save.saveReady;
@@ -48,35 +48,37 @@ assert.equal(baitLimit(2), 12);
 assert.equal(next(), null);
 // Refill speed is monotonic and never drops below 90 seconds.
 for (let level = 1; level <= 1000; level++) {
-  assert.equal(baitRefillInterval(level), Math.max(90000, 300000 - 10000 * (level - 1)));
+  assert.equal(baitRefillInterval(level), 300000 - 1000 * Math.floor(210 * Math.min(29, level - 1) / 29));
 }
 assert.equal(baitRefillInterval(0), BAIT_INTERVAL);
 assert.equal(baitRefillInterval(NaN), BAIT_INTERVAL);
-assert.equal(baitRefillInterval(22), MIN_BAIT_INTERVAL);
+assert.equal(baitRefillInterval(29), 98000);
+assert.equal(baitRefillInterval(30), MIN_BAIT_INTERVAL);
+assert.equal(baitRefillInterval(31), MIN_BAIT_INTERVAL);
 const t0 = now;
 const legacyTimer = readTackle({bait: 0, nextBaitAt: t0 - BAIT_INTERVAL * 1.5});
-settleBait(legacyTimer, 22, t0);
+settleBait(legacyTimer, 30, t0);
 assert.equal(legacyTimer.bait, 2);
 assert.equal(legacyTimer.baitIntervalMs, 90000);
 assert.equal(legacyTimer.nextBaitAt, t0 + 45000);
-settleBait(legacyTimer, 22, t0 + 44999);
+settleBait(legacyTimer, 30, t0 + 44999);
 assert.equal(legacyTimer.bait, 2);
-settleBait(legacyTimer, 22, t0 + 45000 + 2 * 90000);
+settleBait(legacyTimer, 30, t0 + 45000 + 2 * 90000);
 assert.equal(legacyTimer.bait, 5);
 assert.equal(legacyTimer.nextBaitAt, t0 + 45000 + 3 * 90000);
-settleBait(legacyTimer, 22, t0 + 1000 * 90000);
-assert.equal(legacyTimer.bait, baitLimit(22));
+settleBait(legacyTimer, 30, t0 + 1000 * 90000);
+assert.equal(legacyTimer.bait, baitLimit(30));
 assert.equal(legacyTimer.nextBaitAt, null);
 const overflow = readTackle({bait: 100, nextBaitAt: t0});
-settleBait(overflow, 22, t0);
+settleBait(overflow, 30, t0);
 assert.equal(overflow.bait, 100);
 assert.equal(overflow.nextBaitAt, null);
 // A real save mutation awards multiple levels with an active timer, keeping progress.
 const beforeUpgrade = JSON.parse(localStorage.getItem("gameData"));
 await save.changeSave(s => { s.tackle.bait = 9; });
 now += BAIT_INTERVAL / 2;
-await save.changeSave(s => save.awardXP(s, Array.from({length:21}, (_, i) => save.xpForLevel(i + 1)).reduce((a,b) => a+b,0)));
-assert.equal(save.game.currentLevel, 22);
+await save.changeSave(s => save.awardXP(s, Array.from({length:29}, (_, i) => save.xpForLevel(i + 1)).reduce((a,b) => a+b,0)));
+assert.equal(save.game.currentLevel, 30);
 assert.equal(stock(), 9);
 assert.equal(next(), now + 45000);
 now += 44999;
