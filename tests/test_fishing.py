@@ -279,6 +279,9 @@ class FishingFlows(unittest.TestCase):
         expect(page.locator("#scene")).to_have_attribute("data-state", "ready")
         self.assertEqual(self.saved()["tackle"]["bait"], 10)
         page.locator("#actionButton").click(force=True)
+        # Network and save locks run outside the paused animation clock.
+        # Start advancing the cast only after bait has been charged.
+        expect(page.locator("#scene")).to_have_attribute("data-state", "casting")
         page.clock.run_for(1700)
         expect(page.locator("#scene")).to_have_attribute("data-state", "reeling")
         scene = page.locator("#scene").bounding_box()
