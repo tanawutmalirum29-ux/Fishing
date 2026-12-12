@@ -32,7 +32,7 @@ let castLifecycle = 0;
 let changingScene = false;
 let missingBait = 0, missingBaitRod = null;
 let battle, renderBattle;
-let pointer = null, key = null;
+let pointer = null, key = null, captureSurface = null;
 let escapeReason = "";
 let frame = 0, lastTick = 0;
 let landedRank = null;
@@ -59,18 +59,30 @@ function preloadScene(id) {
   return promise;
 }
 const idle = () => ["ready","caught","escaped"].includes(phase);
+let phaseChangedAt = performance.now();
+export function canReloadGame() {
+  return idle() && !changingScene && !checkingGift && pointer === null && key === null
+    && performance.now() - phaseChangedAt >= 1800;
+}
 
 function setPhase(next) {
   if (phase === "reeling" && next !== phase) {
     cancelAnimationFrame(frame);
     resetBattleView();
+    releaseControls();
     battle = renderBattle = null;
-    pointer = key = null;
   }
+  if (phase !== next) phaseChangedAt = performance.now();
   phase = next;
   missingBait = 0;
   missingBaitRod = null;
   scene.dataset.state = next;
+  const dockNav = document.querySelector('#clubHeader nav a[href="#game"]');
+  if (dockNav) {
+    dockNav.dataset.fishing = next;
+    dockNav.title = next === "reeling" ? "ปลากินเบ็ดแล้ว · กลับไปเย่อ" : "ท่าตกปลา";
+  }
+  $("fishBattleHud").hidden = next !== "reeling";
   renderOutfit();
   poseRod(next);
   $("locationButton").disabled = !idle() || changingScene;
@@ -139,7 +151,9 @@ function battleActive() {
   return phase === "reeling" && document.body.dataset.page === "game" && !$("clubDialog").open && !document.hidden;
 }
 function releaseControls() {
-  pointer = key = null;
+  const captured = pointer, surface = captureSurface;
+  pointer = key = captureSurface = null;
+  if (captured !== null && surface?.hasPointerCapture(captured)) surface.releasePointerCapture(captured);
   if (battle) {
     setPull(battle, false, true);
   }
@@ -155,7 +169,7 @@ function animate(t) {
       settleBattle(battle.outcome);
       return;
     }
-  } else if (battle.holding) releaseControls();
+  } else if (battle.holding || pointer !== null || key) releaseControls();
   frame = requestAnimationFrame(animate);
 }
 function bite() {
@@ -166,6 +180,7 @@ function bite() {
   renderBattle();
   splash();
   sound("bite");
+  if (!battleActive()) toast("ปลากินเบ็ดแล้ว · กลับไปท่าตกปลาเพื่อเย่อ");
   lastTick = performance.now();
   frame = requestAnimationFrame(animate);
 }
@@ -544,34 +559,45 @@ if (locationId !== "river") {
   }
 }
 renderWater(); renderBook(); renderBuff(); setPhase("ready"); restoreRiftAttempt();
-// Ignore the click synthesized on release, even when landing has already
-// restored the cast button under a finger that is still down.
+// While a fish is on the line, every noninteractive area on the dock can
+// be held to reel. Explicit buttons/links keep their normal jobs.
 let battlePress = false;
-// Cancel WebKit's long-press preview while retaining the native click to cast.
-// Pointer events still deliver the pull and its release, even off the button.
-button.addEventListener("touchstart", event => {
-  if (battleActive() && event.cancelable) event.preventDefault();
-}, {passive:false});
-button.addEventListener("pointerdown", event => {
-  if (event.button !== 0 || !event.isPrimary) return;
-  battlePress = battleActive();
+const interactive = 'a,button,input,select,textarea,label,summary,[contenteditable],[role="button"],[role="link"],[role="slider"],[role="combobox"],[role="tab"],dialog';
+function reelTarget(target) {
+  return target instanceof Element && battleActive() &&
+    (button.contains(target) || target.closest("#fishBattleHud") || !target.closest(interactive));
+}
+// Prevent WebKit long-press callouts only on reel targets.
+document.addEventListener("touchstart", event => {
+  if (reelTarget(event.target) && event.cancelable) event.preventDefault();
+}, {passive:false,capture:true});
+document.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || !event.isPrimary || pointer !== null) return;
+  battlePress = reelTarget(event.target);
   if (!battlePress) return;
-  if (event.pointerType === "touch" && event.cancelable) event.preventDefault();
+  if (event.cancelable) event.preventDefault();
+  unlockAudio();
   pointer = event.pointerId;
-  button.setPointerCapture(pointer);
+  captureSurface = button.contains(event.target) ? button : scene;
+  captureSurface.setPointerCapture(pointer);
   setPull(battle, true);
-});
+}, {capture:true});
 function pointerEnd(event) {
   if (pointer !== event.pointerId) return;
-  pointer = null;
-  if (battle && !key) {
-    setPull(battle, false, event.type !== "pointerup");
-  }
+  pointer = captureSurface = null;
+  if (battle && !key) setPull(battle, false, event.type !== "pointerup");
 }
-for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, pointerEnd);
-button.onclick = event => {
-  if (!event.detail || !battlePress) act();
-};
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+  document.addEventListener(type, pointerEnd, {capture:true});
+// A completed fight may restore the cast button before the finger lifts.
+// Never treat the synthesized click from that reel gesture as a new cast.
+document.addEventListener("click", event => {
+  if (!battlePress || !event.detail) return;
+  battlePress = false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, {capture:true});
+button.onclick = () => act();
 $("retryButton").onclick = () => cast(true);
 $("helpButton").onclick = showHelp;
 $("locationButton").onclick = () => chooseLocation(locationId, changeLocation);

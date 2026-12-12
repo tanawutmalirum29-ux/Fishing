@@ -45,6 +45,7 @@
       }, options);
     })();
   </script>
+  <meta name="game-build" content="dev">
   <meta name="theme-color" content="#0a1f30">
   <title>ท่าตกปลา · Cast Club</title>
   <link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
@@ -79,11 +80,25 @@
           <div id="lineEnd">
             <div class="float-anchor" id="floatAnchor" aria-hidden="true"><div class="ripples"></div><img class="bobber" src="./assets/ui/bobber.png" alt=""></div>
             <div id="splashLayer" class="splash-layer"></div>
+          </div>
+          <div id="fishBattleHud" role="group" aria-label="มินิเกมเย่อปลา" hidden>
+            <div class="catch-progress" id="catchProgress" hidden>
+              <span class="progress-caption"><label for="catchBar">ดึงได้</label><span class="battle-flash" id="battleFlash" aria-hidden="true" hidden></span></span>
+              <progress id="catchBar" max="100" value="0"></progress>
+              <b id="catchPercent">0%</b>
+            </div>
+            <div id="meter" class="tension" hidden>
+              <span>แรงตึง</span>
+              <div id="tensionBar" class="tension-track" role="meter" aria-label="แรงตึงสายเบ็ด" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42">
+                <span class="tension-marker" id="tensionMarker"></span>
+                <span class="danger-timer" id="dangerTimer"></span>
+              </div>
+              <b id="tensionPercent">42%</b>
+            </div>
             <div id="fishHealth" role="meter" aria-label="เลือดปลา" aria-valuemin="0" aria-valuemax="100" hidden>
               <strong id="fishHealthCue"></strong><i aria-hidden="true"></i><b id="fishHealthValue"></b>
             </div>
           </div>
-          <div class="battle-flash" id="battleFlash" aria-hidden="true" hidden></div>
           <div class="dock-overlays">
             <a href="#bag" id="dockBoosts" hidden></a>
             <div id="catchReveal" class="catch-reveal" hidden></div>
@@ -99,21 +114,6 @@
         <div class="play-console">
           <div class="session-line">
             <div class="session-state"><span class="state-dot"></span><strong id="phaseTitle">พร้อมเหวี่ยงเบ็ด</strong></div>
-            <div class="catch-progress" id="catchProgress" hidden>
-              <label for="catchBar">ดึงได้</label>
-              <progress id="catchBar" max="100" value="0"></progress>
-              <b id="catchPercent">0%</b>
-            </div>
-          </div>
-          <div class="meter-slot" aria-label="พื้นที่มินิเกมตกปลา">
-            <div id="meter" class="tension" hidden>
-              <span>แรงตึง</span>
-              <div id="tensionBar" class="tension-track" role="meter" aria-label="แรงตึงสายเบ็ด" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42">
-                <span class="tension-marker" id="tensionMarker"></span>
-                <span class="danger-timer" id="dangerTimer"></span>
-              </div>
-              <b id="tensionPercent">42%</b>
-            </div>
             <button id="retryButton" class="text-btn retry" hidden></button>
           </div>
           <p class="hint" id="phaseHint">กด <kbd>Space</kbd> หรือแตะปุ่มเพื่อเหวี่ยงเบ็ด</p>

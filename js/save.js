@@ -129,6 +129,8 @@ function withSaveLock(change) {
   }));
 }
 // Serialize wallet/inventory changes across tabs and always read the latest balance.
+let pendingWrites = 0;
+export const saveWritesPending = () => pendingWrites > 0;
 export function changeSave(edit) {
   function change() {
     game = load();
@@ -144,7 +146,10 @@ export function changeSave(edit) {
     document.dispatchEvent(new Event("club-save"));
     return result;
   }
-  return withSaveLock(change);
+  pendingWrites++;
+  // Preserve the existing save-lock acquisition order.
+  try { return withSaveLock(change).finally(() => { pendingWrites--; }); }
+  catch (error) { pendingWrites--; throw error; }
 }
 export const saveReady = changeSave(() => {});
 window.addEventListener("storage", event => {
