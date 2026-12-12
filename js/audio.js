@@ -127,8 +127,13 @@ export function sound(cue, rank = 0) {
     case "cast": swish(0, 0.28, 660, 2900, 0.65); break;
     case "splash": swish(0, 0.27, 1600, 330, 0.58); tone(280, 85, 0.015, 0.19, 0.29); break;
     case "bite": tone(640, 860, 0, 0.12, 0.23); tone(850, 1040, 0.13, 0.12, 0.18); break;
-    case "reel":
-      for (let i = 0; i < 4; i++) tone(230 + 30 * i + Math.min(9,rank)*22, 160, i * 0.036, 0.035, 0.13, "triangle");
+    case "reel": tone(330 + 470*rank, 160, 0, .044, .115, "triangle"); break;
+    case "warning":
+      tone(390, 620, 0, .12, .17, "triangle");
+      tone(480, 810, .14, .12, .17, "triangle");
+      break;
+    case "perfect":
+      [880, 1175, 1760].forEach((hz, i) => tone(hz, hz*1.02, i*.06, .28, .21));
       break;
     case "catch":
       [523, 659, 784, 1047].slice(0, rank > 1 ? 4 : 3).forEach((hz, i) => tone(hz, hz * 1.01, i * 0.085, 0.32, 0.23, "triangle"));

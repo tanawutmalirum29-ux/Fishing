@@ -9,6 +9,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from play_battle import land_fish
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -73,26 +75,7 @@ class FishingFlows(unittest.TestCase):
         return self.page.evaluate("JSON.parse(localStorage.getItem('gameData'))")
 
     def land_fish(self):
-        self.page.wait_for_selector('#scene[data-state="reeling"]')
-        # Use the visible meter and actual action button even when CI frames arrive late.
-        self.page.evaluate("""() => new Promise((resolve, reject) => {
-          const deadline = performance.now() + 30000;
-          function hit() {
-            const phase = document.querySelector('#scene').dataset.state;
-            if (phase === 'caught') return resolve();
-            if (phase === 'escaped' || performance.now() > deadline) return reject(Error(phase));
-            if (phase === 'reeling') {
-              const zone = document.querySelector('#zone').getBoundingClientRect();
-              const needle = document.querySelector('#needle').getBoundingClientRect();
-              const x = needle.x + needle.width / 2;
-              if (x > zone.left + 3 && x < zone.right - 3) {
-                document.querySelector('#actionButton').click();
-              }
-            }
-            requestAnimationFrame(hit);
-          }
-          hit();
-        })""")
+        land_fish(self.page)
 
     def test_cast_catch_quest_museum_and_sale(self):
         self.seed({"quests": [{"id": 0, "description": "จับปลา 1 ตัว", "type": "catchCount",
@@ -128,24 +111,66 @@ class FishingFlows(unittest.TestCase):
         self.page.reload()
         expect(self.page.locator("#collectionCount")).to_contain_text("ค้นพบ 1")
 
+    def test_touch_drag_release_counter_and_no_accidental_recast(self):
+        # Advance rAF deterministically, including through the counter window.
+        page = self.page
+        start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.clock.pause_at(start + timedelta(seconds=5))
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.home()
+        touch = self.context.new_cdp_session(page)
+        touch.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+
+        def finger(action, target="#actionButton"):
+            rect = page.locator(target).bounding_box()
+            center = {"x": rect["x"] + rect["width"]/2, "y": rect["y"] + rect["height"]/2}
+            touch.send("Input.dispatchTouchEvent", {
+                "type": "touch" + action,
+                "touchPoints": [] if action == "End" else [center],
+            })
+
+        # The first river species is a dasher. Lock its opening swim duration.
+        page.evaluate("window.originalRandom = Math.random; Math.random = () => 0.00001")
+        page.locator("#actionButton").click(force=True)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "casting")
+        page.clock.run_for(1200)
+        page.evaluate("Math.random = window.originalRandom")
+        expect(page.locator("#phaseTitle")).to_contain_text("พุ่งกระชาก")
+        finger("Start")
+        page.clock.run_for(700)
+        finger("Move", "#scene")
+        finger("End")
+        page.clock.run_for(400)
+        expect(page.locator("#actionButton")).to_have_attribute("aria-pressed", "false")
+        finger("Start")
+        page.clock.run_for(450)
+        expect(page.locator("#scene")).to_have_attribute("data-move", "warning")
+        finger("End")
+        page.clock.run_for(1150)
+        expect(page.locator("#scene")).to_have_attribute("data-move", "rest")
+        before = page.locator("#catchBar").evaluate("el => el.value")
+        finger("Start")
+        page.clock.run_for(50)
+        expect(page.locator("#battleFlash")).to_have_text("PERFECT!")
+        self.assertGreater(page.locator("#catchBar").evaluate("el => el.value"), before + 10)
+        page.clock.run_for(1000)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "caught")
+        finger("End")
+        page.clock.run_for(300)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "caught")
+        self.assertEqual(self.saved()["tackle"]["bait"], 9)
+        self.assertEqual(self.saved()["totalCasts"]["value"], 1)
+
     def test_escape_and_retry_charge_once(self):
         self.seed({"gameData": {"money": 5000}})
         self.home()
         self.page.locator("#actionButton").click()
         self.page.wait_for_selector('#scene[data-state="reeling"]')
         expect(self.page.locator("#locationButton")).to_be_disabled()
-        self.page.evaluate("""() => new Promise(resolve => {
-          function miss() {
-            const z = document.querySelector('#zone').getBoundingClientRect();
-            const n = document.querySelector('#needle').getBoundingClientRect();
-            if (n.right < z.left - 20 || n.left > z.right + 20) {
-              document.querySelector('#actionButton').click();
-              return resolve();
-            }
-            requestAnimationFrame(miss);
-          }
-          miss();
-        })""")
+        self.page.keyboard.down("Space")
+        expect(self.page.locator("#phaseTitle")).to_have_text("สายเบ็ดขาด!")
+        self.page.keyboard.up("Space")
         expect(self.page.locator("#retryButton")).to_be_visible()
         escaped_name = self.page.locator("#phaseHint").inner_text().split(" หลุด")[0]
         self.assertEqual(self.saved()["money"], 5000)

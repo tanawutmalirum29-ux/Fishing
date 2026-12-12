@@ -40,8 +40,8 @@
   padding:8px clamp(10px,1.5vw,22px); min-height:44px; border:0; border-radius:10px; font-weight:700; }
 .rank-actions small { font-size:12px; }
 .rift-door { background:linear-gradient(90deg,#0f273be8,#132b5180),url("../assets/scenes/rift.webp") center 61% / cover; color:#f0f9ff; }
-.skin-desk { background:#efe7d1 url("../assets/season/rod-legendary.webp") 64% 50% / auto 118% no-repeat; color:#352816; }
-.skin-desk span,.skin-desk small { background:#f8efdaea; padding:0 4px; border-radius:4px; }
+.skin-desk { background:#18394d url("../assets/season/rod-legendary.webp") 64% 50% / auto 118% no-repeat; color:var(--ink); }
+.skin-desk span,.skin-desk small { background:#091d2ddd; padding:0 4px; border-radius:4px; }
 .rank-tabs { flex-wrap:wrap; gap:4px; }
 .rank-tabs button { flex:1 1 0; min-width:0; justify-content:center; padding-inline:6px; }
 .rank-tabs #tourSummary { flex-basis:100%; margin:0; font-size:clamp(10px,1vw,13px); line-height:1.3; }
@@ -49,7 +49,7 @@
 .tour-grid[data-list="history"] { --tile-height:174px; }
 .rank-reward { display:flex; flex-direction:column; justify-content:center; min-width:0; gap:5px;
   padding:clamp(8px,1.2vw,18px); border:1px solid var(--line); background:var(--card); border-radius:12px; }
-.rank-reward.current-reward { border-color:#b99549; background:#faf0d6; }
+.rank-reward.current-reward { border-color:#b99549; background:#483923; }
 .rank-reward > div { min-width:0; }
 .reward-art { display:flex; flex:none; align-items:center; justify-content:center; gap:4px; }
 .reward-art .rank-badge { width:clamp(32px,5vh,58px); }
@@ -107,21 +107,21 @@
 .rank-choice > strong { font-size:clamp(12px,1.4vw,17px); letter-spacing:.01em; line-height:1.2; }
 .tour-grid .rank-choice.current-reward,.tour-grid:not([data-density="full"]) .rank-choice.current-reward {
   border-color:#c99b36; outline:2px solid #ffe6a1; outline-offset:-5px;
-  background:linear-gradient(150deg,#fff4c8,#e1f3e9);
+  background:linear-gradient(150deg,#483923,#154348);
   box-shadow:inset 0 0 0 1px #b68d48,0 0 12px #dfc36b77;
 }
 .rank-choice:hover,.rank-choice:focus-visible { border-color:#4f9b98; }
 .rank-detail-crest { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
 .rank-detail-crest .rank-badge { width:clamp(64px,15vw,94px); }
 .rank-detail-crest strong { font-size:clamp(20px,4vw,28px); }
-.rank-detail-own { margin:5px 0; color:#2c7d69; font-weight:700; }
+.rank-detail-own { margin:5px 0; color:var(--green); font-weight:700; }
 .rank-star-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:6px; margin:8px 0 17px; }
 .rank-star-step { display:grid; place-items:center; align-content:center; gap:5px; padding:8px 3px; min-width:0;
-  border:1px solid var(--line); border-radius:9px; background:#f3f0e7; --rank-star-size:12px; }
+  border:1px solid var(--line); border-radius:9px; background:var(--raised); --rank-star-size:12px; }
 .rank-star-step .winged-stars-five { --rank-star-size:10px; }
 .rank-star-step strong { font-size:12px; }
 .rank-star-step small { font:11px var(--mono,monospace); color:var(--muted); white-space:nowrap; }
-.rank-star-step.earned { border-color:#b99549; background:#fff0c9; }
+.rank-star-step.earned { border-color:#b99549; background:#483923; }
 .rank-payouts { display:grid; gap:7px; margin:10px 0 12px; }
 .rank-payout { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; }
 .rank-payout strong { font-size:14px; flex:0 0 80px; }

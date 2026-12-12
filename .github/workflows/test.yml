@@ -91,6 +91,8 @@ jobs:
         run: node scripts/test-catalog.mjs
       - name: Check tackle, bait regeneration and catch ranges
         run: node scripts/test-tackle.mjs
+      - name: Check Fish Battle controls, counters and tier durations
+        run: node scripts/test-battle.mjs
       - name: Check season rewards, tickets and resumable catches
         run: node scripts/test-season.mjs
       - name: Compare buff economy with paired seeded samples

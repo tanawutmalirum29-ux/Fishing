@@ -89,29 +89,9 @@ class CanvasAndAutoSale(unittest.TestCase):
                     "data-state", "reeling", timeout=15000
                 )
                 self.assert_static_layout(original)
-                # Deliberately miss the needle to display the retry control.
-                # The retry button shares the permanent meter slot.
-                self.page.evaluate("""() => new Promise((resolve, reject) => {
-                  const deadline = performance.now() + 8000;
-                  const tryMiss = () => {
-                    const phase = document.querySelector('#scene').dataset.state;
-                    if (phase === 'escaped') return resolve();
-                    if (phase === 'caught' || performance.now() > deadline)
-                      return reject(Error('failed to miss: ' + phase));
-                    const needle = parseFloat(document.querySelector('#needle').style.left);
-                    const zone = document.querySelector('#zone');
-                    const begin = parseFloat(zone.style.left);
-                    const end = begin + parseFloat(zone.style.width);
-                    // reel() accepts a tolerance of 0.8% on either side;
-                    // a >=3% gap avoids rAF timing differences in Firefox.
-                    if (needle < begin - 3 || needle > end + 3) {
-                      document.querySelector('#actionButton').click();
-                    }
-                    requestAnimationFrame(tryMiss);
-                  };
-                  tryMiss();
-                })""")
-                expect(self.page.locator("#scene")).to_have_attribute("data-state", "escaped")
+                # Leave the line slack until the fish slips off.
+                expect(self.page.locator("#scene")).to_have_attribute("data-state", "escaped", timeout=12000)
+                expect(self.page.locator("#phaseTitle")).to_contain_text("สายหย่อน")
                 expect(self.page.locator("#retryButton")).to_be_visible()
                 self.assert_static_layout(original)
                 self.assertEqual(self.page.evaluate("window.scrollY"), 0)

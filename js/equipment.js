@@ -20,6 +20,28 @@ export const rods = [
   rod("leviathan", "Leviathan", 1500, maxWeight["ธรรมดา"], 30, 25000000, "#59c0b9", 0.16, 4),
   rod("sovereign", "Sovereign", 3000, maxWeight["มรกต"], 40, 100000000, "#caa2d9", 0.1, 5)
 ];
+// Percentage bonuses bundled with each rod, including its fitted reel.
+// Specialised rods favour lifting power over shock absorption.
+const battleStats = {
+  //          power, flex, strength, reel
+  bamboo:       [0,  0,  0,  0],
+  fiber:        [3,  7,  4,  3],
+  carbon:       [6, 10,  7,  6],
+  titanium:     [9, 12, 12,  8],
+  dragon:      [12, 14, 16, 10],
+  abyss:       [15, 18, 20, 12],
+  celestial:   [18, 21, 24, 14],
+  cosmic:      [21, 25, 28, 16],
+  hunter:      [10,  5,  8,  6],
+  titan:       [14,  8, 14,  8],
+  leviathan:   [18, 11, 19, 10],
+  sovereign:   [23, 14, 24, 12]
+};
+export function rodStats(rod) {
+  const [power, flex, strength, reel] = battleStats[rod.id];
+  return { power, flex, strength, reel };
+}
+
 function lure(id, name, luck, price, effect = "", bonus = 0) {
   return { id, name, luck, price, effect, bonus };
 }
@@ -36,7 +58,7 @@ export const lures = [
   lure("mutant", "เหยื่อกลายพันธุ์", 0, 1250000, "เพิ่มน้ำหนักสุ่มสถานะพิเศษ ×2", 2),
   lure("eclipse", "เหยื่อจักรวาลลึกลับ", 0, 35000000, "เพิ่มน้ำหนักสุ่ม Secret / Cosmic ×3", 3),
   lure("swift", "เหยื่อความเร็ว", 0, 120000, "ลดเวลารอปลากินเบ็ด 35%", 0.35),
-  lure("control", "เหยื่อควบคุม", 0, 200000, "ขยายช่องเย่อ 6% ของแถบ", 0.06)
+  lure("control", "เหยื่อควบคุม", 0, 200000, "ขยายช่วงแรงตึงสีเขียวอีก 6%", 0.06)
 ];
 export const baitPacks = [
   { id: "pocket", name: "ซองพกพา", quantity: 10, price: 1000 },

@@ -1,6 +1,6 @@
 # Cast Club
 
-Cast Club is a Thai-language fishing game with 13 regular fishing locations and the ticketed Forbidden Sea. Cast with the action button or Space, then reel when the needle crosses the striped zone. Landed fish go into storage and their records appear in the museum.
+Cast Club is a Thai-language fishing game with 13 regular fishing locations and the ticketed Forbidden Sea. Cast with the action button or Space. Once a fish bites, hold to reel in and release to ease the line. Landed fish go into storage and their records appear in the museum.
 
 ## Play locally
 
@@ -20,13 +20,23 @@ Each illustrated species has its own entry in `js/portraits.js`. The game shows 
 
 Use the speaker to mute the game. The angler profile contains volume, habitat ambience and motion settings. Synthesized sound starts after an interaction. Optional Google sign-in uses the Firebase configuration in `auth.js`. That configuration is empty by default.
 
+## Fish Battle
+
+Hold the action button or Space to pull. Release to reduce tension and let the fish swim back. Progress reaches 100% for a catch. The right side of the striped green band gives the fastest pull. Above 90% tension the line can break, and below 12% the fish can slip off. A red bar shows how much of the grace period has elapsed. Open a dialog or another game screen to pause the fight. The ticketed sea's real-time expiry still applies.
+
+The fish guide shows each species’ fighting style. Dashers give a brief warning before a surge. Power fish resist steadily and give longer openings when tired. A feint looks like a rest, but pulling hard during it increases the next surge. Cosmic bosses cycle through all three patterns and fight harder near shore. For a **Perfect Counter**, release during the warning, stay released through the surge and pull as soon as the fish rests. The extra progress has no direct effect on season scores.
+
+Each rod includes a reel. The fitting room shows four percentage bonuses relative to bamboo. Power increases progress, flexibility reduces sudden pulls, strength extends the line's breaking grace period and reel efficiency improves both tension control and release. The Control lure expands the green range by six percentage points. The saved `barSpeed` field is retained for legacy receipt validation only.
+
+Run `node scripts/test-battle.mjs` for input, gear and timing regressions. The seeded simulation samples the HUD every 100 ms across all species with standardised bamboo stats, independent of weight eligibility. The tier 1–7 targets are 3–5, 4–7, 6–10, 8–14, 12–20, 18–30 and 25–45 seconds of active fighting. The engine allows faster catches with good equipment and technique.
+
 ## Tackle and bait
 
 The shop has 12 permanent rods, 13 permanent lures and four packs of the same consumable bait. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the chosen pair in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts; Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
 
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes at level 1, decreasing by approximately 7–8 seconds per level to a minimum of 90 seconds at level 30. Offline refills use the interval saved with the timer. Legacy five-minute timers settle elapsed time at the old rate before converting the remaining fraction to the current level's interval; level-ups also preserve that fraction. The shop displays actual bait stock / automatic refill limit (for example, 44/32), including when players buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 
-Rod limits apply to the natural species and status weight ranges. Status weight multipliers are normal ×5, gold ×7, emerald ×10, diamond ×14, crystal ×19 and rainbow ×25; their relative roll weights are unchanged. The maximum active base weight is 6,666 kg, so the new maximum catch is 166,650 kg. The four late-game standard rods (Dragon, Abyss, Celestial, Cosmic) derive their caps from the maximum active species at normal, emerald, crystal and rainbow respectively. Specialist rods guarantee 100, 500, 1,500 and 3,000 kg respectively and retain their lower caps. They target farming rather than rare collections: relative mythical, secret and cosmic draw weights are multiplied by 0.7, 0.025 and 0.005 before normalization. Dragon/Abyss/Celestial/Cosmic luck is +100/+250/+500/+1000% to the relative tier-weight formula, not a direct catch probability. Prices and historical catches are unchanged. Existing catches and records retain their original weight; only new casts use the updated rules. Luck adjusts the relative draw weights by rarity. The five specialist lures target heavier fish, special statuses, Secret/Cosmic fish, bite time or reel-zone width. All catch records, sales, quests and tournament progress use the landed weight.
+Rod limits apply to the natural species and status weight ranges. Status weight multipliers are normal ×5, gold ×7, emerald ×10, diamond ×14, crystal ×19 and rainbow ×25; their relative roll weights are unchanged. The maximum active base weight is 6,666 kg, so the new maximum catch is 166,650 kg. The four late-game standard rods (Dragon, Abyss, Celestial, Cosmic) derive their caps from the maximum active species at normal, emerald, crystal and rainbow respectively. Specialist rods guarantee 100, 500, 1,500 and 3,000 kg respectively and retain their lower caps. They target farming rather than rare collections: relative mythical, secret and cosmic draw weights are multiplied by 0.7, 0.025 and 0.005 before normalization. Dragon/Abyss/Celestial/Cosmic luck is +100/+250/+500/+1000% to the relative tier-weight formula, not a direct catch probability. Prices and historical catches are unchanged. Existing catches and records retain their original weight; only new casts use the updated rules. Luck adjusts the relative draw weights by rarity. The five specialist lures target heavier fish, special statuses, Secret/Cosmic fish, bite time or green tension range. All catch records, sales, quests and tournament progress use the landed weight.
 
 ### Location buffs and live odds
 
@@ -237,7 +247,7 @@ an Apple touch icon; all are included in the Workers/Pages `dist/` build.
 
 ## Stable fishing view and automatic sale
 
-The reel meter and retry button occupy the same permanent slot in the fishing
+The tension meter and retry button occupy the same permanent slot in the fishing
 console. The scene image and rod canvas do not resize when moving between
 ready, casting, waiting, reeling, caught and escaped phases, including iPad
 Safari and small landscape viewports. Touch taps do not retain an orange
