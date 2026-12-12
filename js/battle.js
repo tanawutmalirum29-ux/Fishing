@@ -58,7 +58,8 @@ function nextMove(b) {
   if (!b.hp) {
     b.move = "dead";
     b.counter = false;
-    b.duration = Infinity;
+    b.reaction = 0;
+    b.danger = 0;
     return;
   }
   const boss = b.style === "boss";
@@ -119,6 +120,14 @@ function step(b, dt) {
     return;
   }
   b.time += dt;
+  // Freeze the fight at the point of death. Only holding advances the catch.
+  if (b.move === "dead") {
+    if (b.holding) {
+      b.progress = clamp(b.progress + dt / .8);
+      if (b.progress === 1) b.outcome = "caught";
+    }
+    return;
+  }
   b.elapsed += dt;
   if (b.elapsed >= b.duration) nextMove(b);
 
@@ -143,10 +152,10 @@ function step(b, dt) {
   const impulse = rush ? recoil + (b.holding ? 1.45*b.shock*(1 + .38*heat) : .52) : 0;
   b.tension = clamp(b.tension + (rate + impulse)*dt);
   const tight = b.tension >= overload, loose = b.tension <= slack;
-  if (b.hp > 0 && b.holding) {
+  if (b.holding) {
     const injury = tight ? 32 : rush ? 19 : b.tension > b.greenEnd ? 12 : 2.5;
     b.hp = Math.max(0, b.hp - injury * b.stress * dt);
-    if (!b.hp) nextMove(b);
+    if (!b.hp) return nextMove(b);
   }
   b.danger = tight || loose ? b.danger + dt/(tight ? b.breakTime : b.slipTime) : 0;
   if (b.danger >= 1) {
@@ -157,12 +166,12 @@ function step(b, dt) {
   const green = b.tension >= b.greenStart && b.tension <= b.greenEnd;
   const leverage = green ? 1 + .46*(b.tension - b.greenStart)/(b.greenEnd - b.greenStart) : .44;
   const gain = strain ? .42 : b.move === "rest" ? 1.35 : b.move === "feint" ? .35 : 1;
-  const retreat = !b.hp ? 0 : rush ? .22 : strain ? .11 : .065;
+  const retreat = rush ? .22 : strain ? .11 : .065;
   const speed = b.holding ? (rush || tight || loose ? 0 : gain*leverage) : -retreat;
   b.progress = clamp(b.progress + b.speed*speed*dt);
   if (b.progress === 1) b.outcome = "caught";
 
-  const target = !b.hp ? 0 : b.move === "feint" ? b.offset : b.direction * (rush ? 1 : b.move === "rest" ? .16 : .48);
+  const target = b.move === "feint" ? b.offset : b.direction * (rush ? 1 : b.move === "rest" ? .16 : .48);
   b.offset += (target - b.offset) * dt * (rush ? 5 : 1.6);
 }
 

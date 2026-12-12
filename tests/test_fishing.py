@@ -191,7 +191,12 @@ class FishingFlows(unittest.TestCase):
         page.clock.install(time=start)
         page.clock.pause_at(start + timedelta(seconds=5))
         page.set_viewport_size({"width": 390, "height": 844})
+        expires = int((start.timestamp() + 300) * 1000)
+        self.seed({"gameData": {"bag": {"expiresAt": dict.fromkeys(["money","xp","weight","luck"],expires)}}})
         self.home()
+        timers = page.locator("#dockBoosts")
+        expect(timers.locator("time")).to_have_count(4)
+        initial_timers = timers.bounding_box()
         touch = self.context.new_cdp_session(page)
         touch.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
 
@@ -212,6 +217,7 @@ class FishingFlows(unittest.TestCase):
         expect(page.locator("#phaseTitle")).to_contain_text("พุ่งกระชาก")
         health = page.locator("#fishHealth")
         expect(health).to_have_attribute("aria-valuenow", "100")
+        self.assertEqual(timers.bounding_box(), initial_timers)
         first = page.locator("#tensionBar").evaluate("el => parseFloat(el.style.getPropertyValue('--start'))")
         finger("Start")
         page.clock.run_for(700)
@@ -240,6 +246,7 @@ class FishingFlows(unittest.TestCase):
         self.assertEqual(self.saved()["tackle"]["bait"], 9)
         self.assertEqual(self.saved()["totalCasts"]["value"], 1)
         expect(health).to_be_hidden()
+        self.assertEqual(timers.bounding_box(), initial_timers)
         hp = self.saved()["inventory"][0]["hp"]
         self.assertTrue(0 < hp < 100)
         expect(page.locator("#catchReveal")).to_contain_text(f"ปลาเป็น · {hp} HP")
@@ -266,6 +273,52 @@ class FishingFlows(unittest.TestCase):
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 4)
         self.assertEqual(self.saved()["inventory"][0]["name"], escaped_name)
+
+    def test_dead_fish_freezes_the_meter_until_pulled_ashore(self):
+        page = self.page
+        start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.clock.pause_at(start + timedelta(seconds=5))
+        self.seed({"gameData": {"tackle": {"bait": 80}}})
+        self.home()
+        # Keep the same fish on paid retries and pull against it until it dies.
+        page.evaluate("Math.random = () => 0.00001")
+        scene = page.locator("#scene")
+        for attempt in range(8):
+            page.locator("#retryButton" if attempt else "#actionButton").click(force=True)
+            expect(scene).to_have_attribute("data-state", "casting")
+            page.clock.run_for(1200)
+            expect(scene).to_have_attribute("data-state", "reeling")
+            page.keyboard.down("Space")
+            for _ in range(25):
+                page.clock.run_for(100)
+                if scene.get_attribute("data-move") == "dead" or scene.get_attribute("data-state") != "reeling":
+                    break
+            page.keyboard.up("Space")
+            if scene.get_attribute("data-move") == "dead":
+                break
+            expect(scene).to_have_attribute("data-state", "escaped")
+        expect(scene).to_have_attribute("data-move", "dead")
+        expect(page.locator("#fishHealth")).to_have_attribute("aria-valuenow", "0")
+        expect(page.locator("#battleFlash")).to_be_hidden()
+        expect(page.locator("#phaseHint")).to_have_text("กดค้างเพื่อดึงขึ้นฝั่ง")
+        meter = """() => [tensionBar.style.cssText, tensionMarker.style.left,
+                            lineEnd.style.transform, tensionPercent.textContent]"""
+        frozen = page.evaluate(meter)
+        progress = page.locator("#catchBar").evaluate("bar => bar.value")
+        page.clock.run_for(2500)
+        self.assertEqual(page.evaluate(meter), frozen)
+        self.assertEqual(page.locator("#catchBar").evaluate("bar => bar.value"), progress)
+        expect(scene).to_have_attribute("data-state", "reeling")
+        page.keyboard.down("Space")
+        page.clock.run_for(100)
+        self.assertGreater(page.locator("#catchBar").evaluate("bar => bar.value"), progress)
+        self.assertEqual(page.evaluate(meter), frozen)
+        page.clock.run_for(900)
+        page.keyboard.up("Space")
+        expect(scene).to_have_attribute("data-state", "caught")
+        expect(page.locator("#catchReveal")).to_contain_text("ปลาตาย · ราคา 50%")
+        self.assertEqual(self.saved()["inventory"][0]["hp"], 0)
 
     def test_dead_and_legacy_fish_price_in_storage_and_batch_sale(self):
         fish = {"name": "ปลากระดี่", "weight": 1, "rarity": "common"}

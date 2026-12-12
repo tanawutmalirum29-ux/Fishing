@@ -123,6 +123,37 @@ function onTell() {
   assert.ok(100 > safe.hp && safe.hp > tight.hp);
 }
 {
+  // The fatal substep wins even if the line would break on the same tick.
+  const b = fresh();
+  Object.assign(b, {hp:.01, move:"rush", tension:.99, danger:.999, progress:.25});
+  setPull(b, true);
+  advanceBattle(b, 1/120);
+  assert.equal(b.move, "dead");
+  assert.equal(b.outcome, null);
+  assert.equal(b.danger, 0);
+  const meter = () => [b.tension, b.greenStart, b.greenEnd, b.offset, b.direction, b.elapsed];
+  const frozen = meter();
+  advanceBattle(b,.1);
+  assert.ok(b.progress > .25 && b.progress < 1);
+  setPull(b, false);
+  const paused = b.progress;
+  advanceBattle(b,30);
+  assert.equal(b.outcome, null);
+  assert.equal(b.progress, paused);
+  assert.deepEqual(meter(), frozen);
+  setPull(b,true);
+  advanceBattle(b,.8);
+  assert.equal(b.outcome,"caught");
+  assert.deepEqual(meter(), frozen);
+  const retry = createBattle({...dash,hp:0},basic,fixed);
+  advanceBattle(retry,5);
+  assert.equal(retry.progress,0);
+  assert.equal(retry.outcome,null);
+  setPull(retry,true);
+  advanceBattle(retry,1);
+  assert.equal(retry.outcome,"caught");
+}
+{
   // Play exactly the same boss close to the Dragon rod's limit, with
   // cushioning, and with a stronger rod. Dead fish can still be landed.
   const boss = fish.find(f => f.rarity === "cosmic");
@@ -131,7 +162,7 @@ function onTell() {
     const gear = {...basic, rod:rods.find(r => r.id === id), mod};
     const b = createBattle({...boss, weight}, gear, fixed);
     while (!b.outcome && b.time < 90) {
-      setPull(b, !["warning","rush"].includes(b.move) && (b.tension < (b.holding ? .78 : .46) || b.counter));
+      setPull(b, b.move === "dead" || !["warning","rush"].includes(b.move) && (b.tension < (b.holding ? .78 : .46) || b.counter));
       advanceBattle(b,.1);
     }
     assert.equal(b.outcome, "caught");
@@ -169,7 +200,7 @@ for (const f of [...speciesByName.values()].sort((a,b) => byRelease(a) - byRelea
   while (!b.outcome && b.time < 90) {
     moves.get(b.style).add(b.move);
     const safe = b.move !== "warning" && b.move !== "rush";
-    setPull(b, safe && (b.tension < (b.holding ? .78 : .46) || b.counter));
+    setPull(b, b.move === "dead" || safe && (b.tension < (b.holding ? .78 : .46) || b.counter));
     advanceBattle(b, .1);
   }
   assert.equal(b.outcome, "caught", f.name);

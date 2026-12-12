@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fishPortrait } from "../js/portraits.js";
 import { riftSpecies } from "../js/rift.js";
-import { gearImage, gearSets, skinArt, skinLuck } from "../js/equipment.js";
+import { gearImage, gearSets, mods, skinArt, skinLuck } from "../js/equipment.js";
 import { potions } from "../js/items.js";
 import { expeditionFish } from "../js/fish-data.js";
 
@@ -74,6 +74,7 @@ for (const path of ["/", "/", "/index.html", "/shop", "/shop.html", "/storage", 
 }
 await html("/", { method: "HEAD" });
 for (const [name, mime] of [
+  ...mods.map(mod => [gearImage("mod", mod.id).slice(1), "image/svg+xml"]),
   ["/favicon.ico", "image/x-icon"],
   ["/favicon-32.png", "image/png"],
   ["/apple-touch-icon.png", "image/png"]
@@ -83,7 +84,7 @@ for (const [name, mime] of [
   assert.ok((await r.arrayBuffer()).byteLength > 200, name + " must not be empty");
   assert.ok((r.headers.get("content-type") || "").includes(mime) ||
     (name.endsWith(".ico") && (r.headers.get("content-type") || "").includes("image/vnd.microsoft.icon")),
-    name + " must be an icon, not HTML");
+    name + " must have its image MIME type");
   assert.doesNotMatch(r.headers.get("content-disposition") || "", /attachment/i);
 }
 const portrait = fishPortrait({ name: "ปลาสิงโตทะเล", location: "sea" });

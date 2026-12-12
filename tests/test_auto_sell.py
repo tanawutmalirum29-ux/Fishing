@@ -171,14 +171,17 @@ class CanvasAndAutoSale(unittest.TestCase):
     def test_tap_focus_has_no_orange_outline_and_keyboard_remains_visible(self):
         self.page.locator("#guideButton").click()
         expect(self.page.locator("#clubDialog")).to_be_visible()
-        for locator in [
-            self.page.locator("#guideRarity + .club-select-trigger"),
-            self.page.locator("#dialogClose")
-        ]:
-            locator.click()
+        trigger = self.page.locator("#guideRarity + .club-select-trigger")
+        trigger.click()
+        close_picker = self.page.locator(".club-select-menu [data-dismiss]")
+        expect(close_picker).to_be_visible()
+        for locator in [trigger, close_picker]:
             outline = locator.evaluate("(el) => getComputedStyle(el).outlineColor")
             self.assertNotIn("187, 104, 56", outline)
             self.assertNotIn("189, 101, 45", outline)
+        close_picker.click()
+        expect(self.page.locator("#clubDialog")).to_be_visible()
+        self.page.locator("#dialogClose").click()
         expect(self.page.locator("#clubDialog")).not_to_be_visible()
         self.page.locator("#teasers [data-species]").first.click()
         expect(self.page.locator("#clubDialog")).to_be_visible()

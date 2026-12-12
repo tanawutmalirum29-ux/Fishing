@@ -32,7 +32,7 @@ function simulate(rod, lure, boosts) {
         const battle = createBattle(fish, {rod,lure}, rolls(seed + cast));
         while (!battle.outcome && battle.time < 90) {
           const safe = battle.move !== "warning" && battle.move !== "rush";
-          setPull(battle, safe && (battle.tension < (battle.holding ? .78 : .46) || battle.counter));
+          setPull(battle, battle.move === "dead" || safe && (battle.tension < (battle.holding ? .78 : .46) || battle.counter));
           advanceBattle(battle, .1);
         }
         spent += baitG * castBaitCost(rod);

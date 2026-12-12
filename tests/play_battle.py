@@ -18,7 +18,7 @@ def land_fish(page):
         if (state === 'escaped' || performance.now() > deadline) return reject(Error(state));
         if (state === 'reeling') {
           const tension = Number(gauge.getAttribute('aria-valuenow'));
-          pull(!['warning','rush'].includes(move) && tension < (down ? 77 : 58));
+          pull(move === 'dead' || !['warning','rush'].includes(move) && tension < (down ? 77 : 58));
         }
         requestAnimationFrame(frame);
       }

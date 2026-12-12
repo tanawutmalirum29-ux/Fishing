@@ -108,8 +108,9 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 }
 #fishHealth[data-level="hurt"] { --life: var(--gold); }
 #fishHealth:is([data-level="low"],[data-level="dead"]), .catch-reveal[data-dead="true"] .catch-label { color: #ff9287; --life: #ff9287; }
-.scene[data-move="dead"] .bobber { animation: none; }
-.scene[data-state="reeling"] #dockBoosts { top: 56px; bottom: auto; }
+.scene[data-move="dead"] :is(.bobber,.ripples), .scene[data-move="dead"] .ripples::after { animation-play-state: paused; }
+.scene[data-move="dead"] ~ .play-console .tension { opacity: .55; }
+.scene[data-move="dead"] ~ .play-console .cast-btn .icon { animation: none; }
 .tension-track {
   position: relative;
   height: 16px;
@@ -211,7 +212,6 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 }
 @media (max-height: 510px) {
   #fishHealth { height: 18px; top: min(6px, calc(18% - 18px)); font-size: 11px; }
-  .scene[data-state="reeling"] #dockBoosts { display: none; }
   .play-console, .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
     grid-template-rows: 22px 30px 36px;
     padding-block: 5px 7px;
@@ -240,14 +240,13 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 @container water (width < 560px) or (height < 230px) {
   .scene-toolbar { inset: 7px 7px auto; gap: 6px; }
   .place-tag, .map-btn { font-size: clamp(11px,3.7cqw,13px); gap: 4px; padding: 3px 6px; }
-  .catch-reveal { inset: auto auto 7px 7px; max-width: calc(100% - 14px); padding: 5px 7px; gap: 6px; }
+  .catch-reveal { padding: 5px 7px; gap: 6px; }
   .catch-reveal strong { font-size: clamp(12px,4.6cqw,16px); }
   .catch-label, .catch-reveal > div > span:last-child { font-size: clamp(10px,3.5cqw,12px); }
   .landed-art { width: clamp(36px,16cqw,62px); height: 42px; flex: none; }
   #fishHealth { font-size: clamp(10px,3.5cqw,12px); }
 }
 @container water (height < 260px) {
-  .scene:is([data-state="reeling"],[data-state="caught"]) #dockBoosts { display: none; }
   .scene:not([data-state="reeling"]) .battle-flash { display: none; }
   .battle-flash, .battle-flash[data-tone="perfect"] {
     top: 45%; padding: 1px 8px; font-size: clamp(13px,8cqh,17px); line-height: 1.35;
@@ -256,8 +255,26 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 @container water (height < 165px) {
   .scene-toolbar { inset: 4px 5px auto; }
   .place-tag, .map-btn { min-height: 26px; font-size: 11px; }
-  .catch-reveal { inset: auto auto 4px 5px; padding-block: 3px; line-height: 1.3; }
+  .catch-reveal { padding-block: 3px; line-height: 1.3; }
   .catch-reveal strong { font-size: 13px; }
   .catch-label, .catch-reveal > div > span:last-child { font-size: 11px; }
   #fishHealth { height: 18px; top: min(5px, calc(18% - 18px)); }
+}
+
+/* Keep the moving HP badge clear of the stationary potion timers. */
+.scene:has(#dockBoosts:not([hidden])) #fishHealth { top: min(12px, calc(18% - 71px)); }
+@container water (height < 405px) {
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth { top: -60px; }
+  .scene:has(#dockBoosts:not([hidden])) .battle-flash { top: 32%; }
+}
+@container water (height < 210px) {
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth { top: -49px; height: 18px; }
+  .float-anchor .bobber { max-height: 30px; }
+}
+@container water (height < 155px) {
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth {
+    left: 16px; top: -13px; transform: none; gap: 3px; padding-inline: 4px; font-size: 10px;
+  }
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth i { width: 34px; }
+  .scene:has(#dockBoosts:not([hidden])) .battle-flash { top: 45%; }
 }

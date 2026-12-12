@@ -12,7 +12,7 @@ const health = $("fishHealth");
 const flash = $("battleFlash");
 let clearFlash;
 const messages = {
-  dead: "ปลาตาย · คุมสายแล้วดึงขึ้นฝั่ง",
+  dead: "กดค้างเพื่อดึงขึ้นฝั่ง",
   swim: "ดึงในช่วงสีเขียว",
   strain: "ปลาต้านแรง · ค่อย ๆ ดึง",
   feint: "ปลานิ่ง… ระวังกระชาก",
@@ -23,6 +23,7 @@ const messages = {
 const percent = n => (n * 100).toFixed(2) + "%";
 
 function hint(b) {
+  if (b.move === "dead") return messages.dead;
   if (b.reaction > 0) return "กดค้างเพื่อดึง · ปล่อยเพื่อผ่อน";
   if (b.tension >= overload) return "สายจะขาด! ปล่อยปุ่ม";
   if (b.tension <= slack) return "สายหย่อน! รีบดึง";
@@ -59,13 +60,17 @@ export function battleView(b, splash) {
   return function render() {
     const reduced = reducedMotion();
     const rush = b.move === "rush", warning = b.move === "warning";
-    const x = reduced ? .53 : .53 + b.offset*.13;
-    const y = reduced ? .73 : .73 + b.progress*.07 + Math.sin(b.time*5)*.013;
-    const shake = !reduced && (warning || rush) ? Math.sin(b.time*76)*.011 : 0;
-    poseRod("reeling", b.tension, { x,y,shake, direction:b.direction, tier:b.tier });
-    $("lineEnd").style.transform = `translate(${percent(x)},${percent(y)})`;
-    track.style.setProperty("--start", percent(b.greenStart));
-    track.style.setProperty("--end", percent(b.greenEnd));
+    const dead = b.move === "dead";
+    // Keep the last rod pose and marker in place while the catch bar fills.
+    if (lastMove !== "dead") {
+      const x = reduced ? .53 : .53 + b.offset*.13;
+      const y = reduced ? .73 : .73 + b.progress*.07 + Math.sin(b.time*5)*.013;
+      const shake = !reduced && (warning || rush) ? Math.sin(b.time*76)*.011 : 0;
+      poseRod("reeling", b.tension, { x,y,shake, direction:b.direction, tier:b.tier });
+      $("lineEnd").style.transform = `translate(${percent(x)},${percent(y)})`;
+      track.style.setProperty("--start", percent(b.greenStart));
+      track.style.setProperty("--end", percent(b.greenEnd));
+    }
     const hp = fishHP(b);
     if (health.getAttribute("aria-valuenow") !== String(hp)) {
       health.setAttribute("aria-valuenow", hp);
@@ -74,8 +79,8 @@ export function battleView(b, splash) {
       $("fishHealthValue").textContent = hp ? hp + " HP" : "ปลาตาย";
     }
 
-    const tight = b.tension >= overload;
-    const danger = tight || b.tension <= slack;
+    const tight = !dead && b.tension >= overload;
+    const danger = tight || (!dead && b.tension <= slack);
     const cue = hint(b);
     if (cue !== lastCue) {
       $("phaseHint").textContent = cue;
@@ -85,6 +90,7 @@ export function battleView(b, splash) {
     }
     if (b.move !== lastMove) {
       scene.dataset.move = b.move;
+      if (dead) $("phaseTitle").textContent = "ปลาตาย";
       if (warning) sound("warning");
       if (rush) sound("splash");
       lastMove = b.move;
@@ -105,7 +111,7 @@ export function battleView(b, splash) {
       $("liveCast").textContent = "PERFECT!";
       splash(true);
     }
-    const label = danger ? (tight ? "สายจะขาด!" : "สายหย่อน!") :
+    const label = dead ? "" : danger ? (tight ? "สายจะขาด!" : "สายหย่อน!") :
       warning ? "⚡ ปล่อย!" : rush ? "ผ่อนสาย" : b.time < perfectUntil ? "PERFECT!" :
       b.counter && b.move === "rest" ? "ดึงเลย!" : "";
     if (flash.textContent !== label) {

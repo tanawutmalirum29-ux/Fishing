@@ -35,7 +35,7 @@ The fish guide shows each species’ fighting style. Dashers give a brief warnin
 
 The green band contracts when the fish strains or surges. It widens again as the fish rests. Both the meter and the simulation use the moving boundaries. A fish starts with 100 HP, shown beneath the float. Holding the button causes damage, especially while pulling against a surge or exceeding the green band. Damage increases above 60% of the rod’s weight limit. Releasing the line avoids damage. A flexible rod reduces damage and a stronger pull can finish the fight sooner.
 
-At zero HP the fish stops struggling. Reel it in to land it. A dead fish sells for 50% of its normal value, including any money boost, in single, bulk and automatic sales. XP and catch records are unchanged. A paid retry keeps the remaining HP. Fish from older saves without HP retain full value.
+At zero HP the tension meter freezes and the line cannot snap or go slack. Hold to land the fish in at most 0.8 seconds. Releasing pauses progress until the next pull. A dead fish sells for 50% of its normal value, including any money boost, in single, bulk and automatic sales. XP and catch records are unchanged. A paid retry keeps the remaining HP. Fish from older saves without HP retain full value.
 
 Each rod includes a reel. The fitting room shows the four rod bonuses and total damage reduction. Power increases progress, flexibility reduces sudden pulls, strength extends the line's breaking grace period and reel efficiency improves both tension control and release. The Control lure expands the green range by six percentage points. The saved `barSpeed` field is retained for legacy receipt validation only.
 

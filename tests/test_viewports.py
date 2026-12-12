@@ -432,6 +432,73 @@ class ScreenLayouts(unittest.TestCase):
         for small, large in zip(sizes[320], sizes[1280]):
             self.assertLess(small, large)
 
+    def test_potion_positions_stay_fixed_during_fight_and_catch(self):
+        self.page.goto(self.url)
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        self.page.evaluate("""async () => {
+            const {changeSave} = await import('./js/save.js');
+            await changeSave(s => {
+                for (const kind of ['money','xp','weight','luck'])
+                    s.bag.expiresAt[kind] = Date.now() + 270000;
+            });
+            const result = document.querySelector('#catchReveal');
+            result.style.animation = 'none';
+            result.innerHTML = `<div class="landed-art"></div><div>
+              <span class="catch-label">ขายอัตโนมัติ · ปลาตาย · ราคา 50%</span>
+              <strong>จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์</strong>
+              <span>จักรวาล · 166,650 กก. · สายรุ้ง</span></div>`;
+            document.querySelector('#fishHealthValue').textContent = '100 HP';
+            document.querySelector('#battleFlash').textContent = 'สายจะขาด!';
+            await document.fonts.ready;
+        }""")
+        expect(self.page.locator("#dockBoosts time")).to_have_count(4)
+        for w,h in [(1280,742),(820,680),(390,844),(320,568),(320,480),(280,653),
+                    (510,320),(568,320),(640,360),(667,375),(844,390)]:
+            with self.subTest(viewport=(w,h)):
+                self.resize(w,h)
+                issues = self.page.evaluate("""() => {
+                    const el = sel => document.querySelector(sel);
+                    const box = sel => el(sel).getBoundingClientRect();
+                    const positions = () => [...el('#dockBoosts').children].map(child => {
+                        const b = child.getBoundingClientRect();
+                        return [b.x,b.y,b.width,b.height].map(Math.round);
+                    });
+                    const issues = [];
+                    function separate(a,b) {
+                        const x = box(a), y = box(b);
+                        if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom)
+                            issues.push(a + ' overlaps ' + b);
+                    }
+                    let before;
+                    for (const phase of ['ready','casting','waiting','reeling','caught','escaped']) {
+                        el('#scene').dataset.state = phase;
+                        el('#catchReveal').hidden = phase !== 'caught';
+                        el('#fishHealth').hidden = el('#battleFlash').hidden = phase !== 'reeling';
+                        const current = JSON.stringify(positions());
+                        if (phase === 'ready') before = current;
+                        const timers = box('#dockBoosts'), scene = box('#scene');
+                        if (!timers.width || current !== before || scene.bottom - timers.bottom > 12 ||
+                            timers.bottom > scene.bottom || timers.right > scene.right)
+                            issues.push('timer position changed during ' + phase);
+                        if (phase === 'caught') {
+                            separate('#catchReveal','#dockBoosts');
+                            separate('#catchReveal','.scene-toolbar');
+                        }
+                        if (phase === 'reeling') {
+                            for (const x of [40,53,66]) for (const y of [71.7,81.3]) {
+                                el('#lineEnd').style.transform = 'translate('+x+'%,'+y+'%)';
+                                separate('#fishHealth','#dockBoosts');
+                                separate('#fishHealth','#battleFlash');
+                                const hp = box('#fishHealth');
+                                if (hp.left<scene.left || hp.right>scene.right || hp.bottom>scene.bottom)
+                                    issues.push('HP outside scene');
+                            }
+                        }
+                    }
+                    return issues;
+                }""")
+                self.assertEqual(issues, [])
+
     def test_reeling_after_rotation_keeps_controls_reachable(self):
         self.page.goto(self.url)
         self.page.locator("#actionButton").click()

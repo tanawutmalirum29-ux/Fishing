@@ -121,22 +121,43 @@
 .potion-help strong { color: var(--accent); font-size: 15px; }
 .potion-help img { width: 46px; height: 46px; }
 .sale-boost { width: 16px; height: 16px; }
-#dockBoosts { position: absolute; z-index: 2; left: 12px; bottom: 10px; display: flex; gap: 4px; flex-wrap: wrap; max-width: calc(100% - 24px); }
+/* Anchor the timers first. The catch expands into the water above them. */
+.dock-overlays {
+  position: absolute; z-index: 2; left: 12px; bottom: 10px;
+  display: flex; flex-direction: column-reverse; align-items: flex-start;
+  gap: 8px; max-width: calc(100% - 24px); pointer-events: none;
+}
+#dockBoosts {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
+  max-width: 100%; gap: 4px; pointer-events: auto;
+}
 #dockBoosts span {
-  display: flex; gap: 4px; align-items: center; padding: 3px 6px; border-radius: 8px;
+  display: flex; gap: 4px; align-items: center; justify-content: center;
+  height: 33px; padding: 0 6px; border-radius: 8px;
   border: 1px solid #ffffff4d; background: #081d2de8; color: var(--accent);
   font: 600 12px/1 var(--mono);
 }
 #dockBoosts img { width: 23px; height: 25px; object-fit: contain; }
-.scene[data-state="caught"] #dockBoosts { top: 56px; bottom: auto; }
-@media (max-height: 510px) {
-  .scene[data-state="caught"] #dockBoosts { display: none; }
-}
-@media (max-width: 600px) {
-  .scene[data-state="caught"] #dockBoosts { top: 46px; }
-  #dockBoosts { left: 7px; bottom: 6px; }
-  #dockBoosts span { font-size: 11px; padding: 2px 4px; gap: 2px; }
+#dockBoosts time { white-space: nowrap; }
+@container water (width < 535px) or (height < 300px) {
+  .dock-overlays { left: 7px; bottom: 6px; max-width: calc(100% - 14px); gap: 5px; }
+  #dockBoosts span { height: 27px; padding: 0 4px; font-size: 11px; gap: 2px; }
   #dockBoosts img { width: 17px; height: 22px; }
+}
+@container water (width < 340px) {
+  #dockBoosts { gap: 2px; }
+  #dockBoosts span { padding-inline: 2px; gap: 1px; font-size: 10px; }
+  #dockBoosts img { width: 14px; }
+}
+/* On short landscape screens the catch fits to the right of a 2x2 timer block. */
+@container water (height < 155px) {
+  .dock-overlays { flex-direction: row; align-items: flex-end; bottom: 4px; left: 5px; max-width: calc(100% - 10px); }
+  #dockBoosts { flex: none; grid-auto-flow: row; grid-template-columns: repeat(2,1fr); gap: 2px; }
+  #dockBoosts span { height: 22px; padding: 0 2px; font-size: 10px; }
+  #dockBoosts img { width: 14px; height: 18px; }
+  .catch-reveal { padding-inline: 4px; gap: 3px; }
+  .catch-reveal strong { font-size: 12px; }
+  .landed-art { width: 38px; }
 }
 @media (min-width: 861px) and (min-aspect-ratio: 1/1) {
   .bag-hero, .shop-screen[data-category="boost"] .shop-scene {
