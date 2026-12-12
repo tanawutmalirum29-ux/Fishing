@@ -16,6 +16,7 @@
   <script type="module" src="./js/spa.js"></script>
   <link rel="stylesheet" href="./css/season.css">
   <link rel="stylesheet" href="./css/battle.css">
+  <link rel="stylesheet" href="./css/bag.css">
 </head>
 <body data-page="game">
   <header id="clubHeader" class="site-bar"></header>
@@ -38,6 +39,7 @@
             <div id="splashLayer" class="splash-layer"></div>
           </div>
           <div class="battle-flash" id="battleFlash" aria-hidden="true" hidden></div>
+          <a href="#bag" id="dockBoosts" hidden></a>
           <div id="catchReveal" class="catch-reveal" hidden></div>
         </div>
         <div class="dock-outfit" aria-label="อุปกรณ์ตกปลา">
@@ -115,10 +117,49 @@
           <button type="button" data-kind="rod" aria-pressed="true">คันเบ็ด</button>
           <button type="button" data-kind="lure" aria-pressed="false">เหยื่อล่อ</button>
           <button type="button" data-kind="bait" aria-pressed="false">เหยื่อกิน</button>
+          <button type="button" data-kind="boost" aria-pressed="false">น้ำยาบูสต์</button>
         </div>
-        <button id="tryLoadout" class="soft-btn" type="button" aria-haspopup="dialog"><i class="icon i-sliders" aria-hidden="true"></i> ลองจัดชุด</button>
+        <button id="tryLoadout" aria-label="ลองจัดชุด" class="soft-btn" type="button" aria-haspopup="dialog"><i class="icon i-sliders" aria-hidden="true"></i> ลองจัดชุด</button>
+        <a id="openBag" aria-label="เปิดกระเป๋า" class="soft-btn" href="#bag" hidden><img src="./assets/ui/bag.webp" alt=""> กระเป๋า</a>
       </div>
       <section id="shopGrid" class="paged-grid horizontal-grid shop-grid" tabindex="0" aria-label="สินค้า"></section>
+    </main>
+  </template>
+
+  <template id="screen-bag">
+    <main class="wrap bag-screen">
+      <header class="bag-hero">
+        <h1>กระเป๋านักตกปลา</h1>
+        <p id="bagSummary"></p>
+        <div class="bag-actions">
+          <a href="#shop/boost"><i class="icon i-shop" aria-hidden="true"></i> ร้านน้ำยา</a>
+          <a href="#game"><i class="icon i-water" aria-hidden="true"></i> ไปตกปลา</a>
+        </div>
+      </header>
+      <div class="bag-layout">
+        <section class="bag-stock" aria-labelledby="stockHeading">
+          <div class="bag-title"><h2 id="stockHeading">น้ำยาบูสต์</h2>
+            <button id="expeditionJump" type="button"><i class="icon i-compass" aria-hidden="true"></i> หกสายน้ำ <b></b></button>
+            <button id="potionHelp" type="button" aria-haspopup="dialog"><i class="icon i-info-circle" aria-hidden="true"></i> วิธีใช้</button>
+          </div>
+          <div class="bag-grid" id="bagGrid"></div>
+          <div class="bag-resources">
+            <a href="#shop/bait"><img src="./assets/tackle/bait-pocket.webp" alt=""> เหยื่อ <b id="bagBait"></b></a>
+            <button id="bagSkins" type="button"><i class="icon i-stars" aria-hidden="true"></i> สกิน <b id="bagSkinsCount"></b> · เศษ <b id="bagShards"></b></button>
+            <a href="#tournament"><i class="icon i-trophy" aria-hidden="true"></i> ตั๋ว <b id="bagTickets"></b></a>
+          </div>
+        </section>
+        <section class="expedition panel" aria-labelledby="expeditionHeading">
+          <div class="bag-title">
+            <h2 id="expeditionHeading" tabindex="-1"><i class="icon i-compass" aria-hidden="true"></i> ภารกิจหกสายน้ำ</h2>
+            <strong id="expeditionCount"></strong>
+          </div>
+          <progress id="expeditionProgress" aria-label="จำนวนปลาที่ค้นพบ"></progress>
+          <p>จับปลาให้ครบ 6 ชนิดเพื่อรับรางวัล แตะรูปเพื่อดูจุดตก</p>
+          <div class="target-list" id="expeditionFish"></div>
+          <div class="reward-list" id="expeditionRewards"></div>
+        </section>
+      </div>
     </main>
   </template>
 

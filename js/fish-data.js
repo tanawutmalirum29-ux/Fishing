@@ -1,4 +1,4 @@
-// Active fishing catalog: exactly 45 unique species per location.
+// Base quotas are supplemented by one expedition species in each featured water.
 // questIndex preserves the original 873-species quest IDs; new species append indices.
 export const catalogLimits = Object.freeze({"common":10,"rare":10,"epic":10,"legendary":6,"mythical":4,"secret":3,"cosmic":2});
 export const legacyFishCount = 873;
@@ -905,3 +905,14 @@ export const fishData = {
     { name: "จิตสำนึกแห่งจักรวาลฝัน", minWeight: 4444, maxWeight: 6666, rarity: "cosmic", questIndex: 872 },
   ],
 };
+
+// Permanent six-water collection. Keep the old order and quest IDs intact.
+export const expeditionFish = [
+  { location:"river", name:"ปลาคาร์ปปีกหยก", minWeight:4, maxWeight:18, rarity:"rare", questIndex:881 },
+  { location:"sea", name:"ปลาสิงโตปะการังชมพู", minWeight:3, maxWeight:16, rarity:"rare", questIndex:882 },
+  { location:"lava", name:"ฉลามรอยแยกลาวา", minWeight:95, maxWeight:420, rarity:"legendary", questIndex:883 },
+  { location:"deepsea", name:"ปลาโคมกลุ่มดาว", minWeight:25, maxWeight:90, rarity:"epic", questIndex:884 },
+  { location:"frostlake", name:"สเตอร์เจียนธารน้ำแข็ง", minWeight:85, maxWeight:350, rarity:"legendary", questIndex:885 },
+  { location:"dreamgrove", name:"ปลากัดกล้วยไม้ฝัน", minWeight:16, maxWeight:58, rarity:"epic", questIndex:886 }
+];
+for (const fish of expeditionFish) fishData[fish.location].push(fish);

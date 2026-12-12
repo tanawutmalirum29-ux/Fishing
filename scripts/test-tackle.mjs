@@ -174,11 +174,12 @@ assert.deepEqual(Object.values(maxCatchWeightByStatus), [33330, 46662, 66660, 93
 const expectedRodRanges = {
   bamboo: [0, 500], fiber: [0, 2000], carbon: [0, 5000], titanium: [0, 15000],
   dragon: [0, 33330], abyss: [0, 66660], celestial: [0, 126654], cosmic: [0, 166650],
-  hunter: [100, 5000], titan: [500, 15000], leviathan: [1500, 33330], sovereign: [3000, 66660]
+  hunter: [100, 5000], titan: [500, 15000], leviathan: [1500, 33330], sovereign: [3000, 66660],
+  jade: [0, 1100], phoenix: [0, 9500]
 };
 assert.deepEqual(Object.fromEntries(rods.map(rod => [rod.id, [rod.min, rod.max]])), expectedRodRanges);
-assert.deepEqual(rods.map(castBaitCost), [1,1,1,1,1,1,1,1,2,3,4,5]);
-assert.deepEqual(rods.map(r=>r.luck), [0,5,10,20,100,250,500,1000,10,20,30,40]);
+assert.deepEqual(rods.map(castBaitCost), [1,1,1,1,1,1,1,1,2,3,4,5,1,1]);
+assert.deepEqual(rods.map(r=>r.luck), [0,5,10,20,100,250,500,1000,10,20,30,40,2,15]);
 const cosmicRod = rods.find(rod => rod.id === "cosmic");
 // Exercise every status at the actual upper endpoint in each map, rather than
 // depending on a random draw to find the very rare rainbow state.

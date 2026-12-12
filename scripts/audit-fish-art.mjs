@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { fishData, catalogLimits } from "../js/fish-data.js";
+import { fishData, catalogLimits, expeditionFish } from "../js/fish-data.js";
 import { retiredFish } from "../js/retired-fish.js";
 import { fishPortrait } from "../js/portraits.js";
 import { fishArt } from "../js/art.js";
@@ -27,8 +27,10 @@ for (const location of [...locationList, riftWater]) {
   let complete = 0;
   const fishList = fishAt(location.id);
   const limits = location.id === riftWater.id
-    ? { common:0, rare:0, epic:2, legendary:1, mythical:1, secret:1, cosmic:1 } : catalogLimits;
-  assert.equal(fishList.length, location.id === riftWater.id ? 6 : 45, location.id + ": unexpected fish count");
+    ? { common:0, rare:0, epic:2, legendary:1, mythical:1, secret:1, cosmic:1 } : { ...catalogLimits };
+  const target = expeditionFish.find(f => f.location === location.id);
+  if (target) limits[target.rarity]++;
+  assert.equal(fishList.length, location.id === riftWater.id ? 6 : target ? 46 : 45, location.id + ": unexpected fish count");
   for (const [rarity, count] of Object.entries(limits)) {
     assert.equal(fishList.filter(f => f.rarity === rarity).length, count, location.id + "/" + rarity);
   }
@@ -65,7 +67,7 @@ for (const location of [...locationList, riftWater]) {
 }
 
 assert.equal(riftSpecies.length, 6, "Expected six ticket-only species");
-assert.equal(activeNames.size, 591, "Expected 585 regular and 6 ticket-only species");
+assert.equal(activeNames.size, 597, "Expected 591 regular and 6 ticket-only species");
 assert.equal(retiredNames.size, retiredFish.length, "Duplicate retired fish");
 const actualAssets = (await readdir(imageDir)).filter(name => name.endsWith(".webp")).sort();
 assert.deepEqual(actualAssets, [...usedArtwork.keys()].map(slug => slug + ".webp").sort(),

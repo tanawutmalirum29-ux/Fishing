@@ -312,3 +312,64 @@ dialog:has(.fit-layout) #dialogBody::-webkit-scrollbar { display: none; }
   .shop-grid[data-single-page="true"] .shop-action .coin { width: 12px; height: 12px; flex: none; }
 }
 .battle-stats { color: var(--green); }
+
+/* Four bottles share the same fixed rail as bait packs. */
+.shop-screen[data-category="boost"] .shop-grid { grid-auto-flow: row; }
+#tryPair { display: block; width: 100%; border: 1px dashed var(--gold); padding: 6px; border-radius: 8px; }
+#tryPair:hover { background: #4c3b1f; }
+#openBag { gap: 5px; padding: 3px 12px; color: var(--green); }
+#openBag img { width: 30px; height: 30px; object-fit: contain; }
+@media (max-width: 540px) {
+  .shop-screen[data-category="boost"] .shop-mast { grid-template-columns: 1fr; grid-template-rows: clamp(65px,14vh,135px); }
+  .shop-screen[data-category="boost"] .bait-book { display: none; }
+  #openBag { min-height: 34px; }
+}
+@media (max-height: 510px) {
+  #openBag { min-height: 26px; }
+}
+.shop-tabs button, .shop-toolbar > * { white-space: nowrap; }
+.shop-tabs button[data-kind="boost"]:not([aria-pressed="true"]), .pair-effect { color: var(--gold); }
+.shop-grid[data-single-page] .shop-card[data-category="boost"] {
+  padding: clamp(5px,.75vw,11px); border-radius: 14px;
+  background: linear-gradient(145deg,#163449,var(--card));
+}
+.shop-card[data-category="boost"] .item-display { padding: 5px; }
+.shop-card[data-category="boost"] .gear-art { max-height: 280px; max-width: 82%; }
+.shop-card[data-category="boost"] .item-info { padding: 12px 4px; }
+.shop-card[data-category="boost"] .item-info h2 { font-size: clamp(16px,1.65vw,26px); }
+.shop-card[data-category="boost"] .item-info p { font-size: clamp(14px,1.2vw,19px); color: var(--accent); }
+.shop-card[data-category="boost"] .item-info small {
+  font-size: clamp(12px,1vw,15px); margin-top: 6px; line-height: 1.4;
+  display: block; min-height: 2.8em; color: var(--muted);
+}
+.shop-card[data-category="boost"] .shop-action { min-height: 40px; font-size: 16px; }
+.shop-card:is([data-product="jade"],[data-product="dragonfly"]) .item-display { --wash: #155258; }
+.shop-card:is([data-product="phoenix"],[data-product="shrimp"]) .item-display { --wash: #503039; }
+.shop-card:is([data-product="jade"],[data-product="dragonfly"],[data-product="phoenix"],[data-product="shrimp"]) .item-type { color: var(--gold); }
+@media (max-width: 760px), (max-height: 590px) {
+  .shop-card[data-category="boost"] .item-info { padding: 5px; }
+  .shop-card[data-category="boost"] .item-info small { display: none; }
+  .shop-grid[data-single-page] .shop-card[data-category="boost"] { padding: 4px; }
+  .shop-grid[data-single-page] .shop-card[data-category="boost"] .gear-art { max-height: 180px; }
+  #openBag { padding: 2px 6px; font-size: 13px; }
+  #openBag img { width: 23px; height: 25px; }
+}
+@media (max-width: 490px) {
+  .shop-tabs { gap: 1px; padding: 2px; }
+  .shop-toolbar { gap: 2px; }
+  .shop-tabs button, #tryLoadout { padding-inline: 5px; font-size: 12px; }
+  .shop-screen[data-category="boost"] .shop-scene { background-position: 85% 50%; }
+}
+@media (max-width: 360px) {
+  #tryLoadout { font-size: 0; width: 32px; padding: 3px; gap: 0; }
+  #tryLoadout .icon { font-size: 16px; }
+  #openBag { font-size: 0; gap: 0; padding: 2px 4px; }
+  .shop-tabs button { padding-inline: 4px; font-size: 11px; }
+}
+@media (min-width: 320px) and (min-height: 655px) {
+  .shop-grid[data-single-page] .shop-card[data-category="boost"] .item-info { padding-block: 7px; }
+  .shop-grid[data-single-page] .shop-card[data-category="boost"] h2 { font-size: clamp(14px,1.65vw,26px); }
+  .shop-grid[data-single-page] .shop-card[data-category="boost"] p { font-size: clamp(12px,1.2vw,18px); }
+  .shop-grid[data-single-page] .shop-card[data-category="boost"] .shop-action { min-height: clamp(32px,5vh,46px); font-size: clamp(13px,1.2vw,18px); }
+}
+.shop-grid:is([data-density="slim"],[data-density="compact"]) [data-category="boost"] .item-info small { display: none; }

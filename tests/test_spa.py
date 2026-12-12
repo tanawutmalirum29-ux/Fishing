@@ -88,6 +88,7 @@ class SinglePageNavigation(unittest.TestCase):
         expect(self.page.locator("#audioButton")).to_have_attribute("aria-pressed", "false")
         routes = [
             ("shop", "#shopGrid"),
+            ("bag", "#bagGrid"),
             ("storage", "#collectionGrid"),
             ("museum", "#collectionGrid"),
             ("tournament", "#tourClock"),

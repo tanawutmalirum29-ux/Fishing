@@ -53,7 +53,7 @@ function riftDialog() {
     await enterRift();
   };
 }
-function skinsDialog(selectedRod = game.tackle.rod) {
+export function skinsDialog(selectedRod = game.tackle.rod) {
   const { tackle,rankWallet } = game;
   const worn = tackle.skinByRod[selectedRod];
   const body = panel("สกินเฉพาะรุ่นเบ็ด", `<label class="setting">เลือกเบ็ดที่มีอยู่<select id="skinRod">${rods.filter(r => tackle.ownedRods.includes(r.id)).map(r =>

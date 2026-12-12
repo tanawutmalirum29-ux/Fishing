@@ -108,7 +108,10 @@ function random() {
 const targets = [[3,5],[4,7],[6,10],[8,14],[12,20],[18,30],[25,45]];
 const times = targets.map(() => []);
 const moves = new Map(Object.keys(styles).map(k => [k, new Set()]));
-for (const f of speciesByName.values()) {
+// Keep every existing fish on the same seeded movement sequence when new
+// quests are inserted into individual waters. Test additions in quest order.
+const byRelease = fish => fish.questIndex >= 881 ? fish.questIndex : 0;
+for (const f of [...speciesByName.values()].sort((a,b) => byRelease(a) - byRelease(b))) {
   const profile = fishProfile(f);
   assert.ok(styles[profile.style], f.name);
   // Even the top rod needs input and tension management.

@@ -1,4 +1,5 @@
 import { maxCatchWeightByStatus as maxWeight } from "./fish-rules.js";
+import { potions } from "./items.js";
 
 // Luck is a bonus to the draw weights. Kilograms are measured after fish status.
 function rod(id, name, min, max, luck, price, color, tipY = 0.1, baitCost = 1) {
@@ -18,7 +19,9 @@ export const rods = [
   // Specialist rods trade maximum, rare-fish odds and bait efficiency for a guaranteed minimum.
   rod("titan", "Titan", 500, 15000, 20, 5000000, "#d29163", 0.13, 3),
   rod("leviathan", "Leviathan", 1500, maxWeight["ธรรมดา"], 30, 25000000, "#59c0b9", 0.16, 4),
-  rod("sovereign", "Sovereign", 3000, maxWeight["มรกต"], 40, 100000000, "#caa2d9", 0.1, 5)
+  rod("sovereign", "Sovereign", 3000, maxWeight["มรกต"], 40, 100000000, "#caa2d9", 0.1, 5),
+  rod("jade", "วารีหยก", 0, 1100, 2, 3500, "#40d3b9", 0.11),
+  rod("phoenix", "ฟีนิกซ์", 0, 9500, 15, 125000, "#ff8354", 0.12)
 ];
 // Percentage bonuses bundled with each rod, including its fitted reel.
 // Specialised rods favour lifting power over shock absorption.
@@ -35,7 +38,9 @@ const battleStats = {
   hunter:      [10,  5,  8,  6],
   titan:       [14,  8, 14,  8],
   leviathan:   [18, 11, 19, 10],
-  sovereign:   [23, 14, 24, 12]
+  sovereign:   [23, 14, 24, 12],
+  jade:         [1, 12,  8,  6],
+  phoenix:     [17,  6,  9,  8]
 };
 export function rodStats(rod) {
   const [power, flex, strength, reel] = battleStats[rod.id];
@@ -58,15 +63,24 @@ export const lures = [
   lure("mutant", "เหยื่อกลายพันธุ์", 0, 1250000, "เพิ่มน้ำหนักสุ่มสถานะพิเศษ ×2", 2),
   lure("eclipse", "เหยื่อจักรวาลลึกลับ", 0, 35000000, "เพิ่มน้ำหนักสุ่ม Secret / Cosmic ×3", 3),
   lure("swift", "เหยื่อความเร็ว", 0, 120000, "ลดเวลารอปลากินเบ็ด 35%", 0.35),
-  lure("control", "เหยื่อควบคุม", 0, 200000, "ขยายช่วงแรงตึงสีเขียวอีก 6%", 0.06)
+  lure("control", "เหยื่อควบคุม", 0, 200000, "ขยายช่วงแรงตึงสีเขียวอีก 6%", 0.06),
+  lure("dragonfly", "เหยื่อแมลงปอ", 0, 1200, "เพิ่มเวลาสวนกลับ 0.16 วินาที", 0.16),
+  lure("shrimp", "เหยื่อกุ้งเพลิง", 0, 3500, "ค่าน้ำหนักสุ่มปลาหกสายน้ำ ×3", 3)
 ];
+export const gearSets = [
+  { rod:"jade", lure:"dragonfly", featured:true, effect:"ขยายแถบเขียวอีก 4%", green:0.04 },
+  { rod:"phoenix", lure:"shrimp", featured:true, effect:"ค่าน้ำหนักสุ่มปลาหกสายน้ำเป็น ×5", attraction:5 },
+  { rod:"fiber", lure:"silver", effect:"ขยายแถบเขียวอีก 2%", green:0.02 },
+  { rod:"titanium", lure:"control", effect:"เพิ่มเวลาสวนกลับ 0.1 วินาที", counter:0.10 }
+];
+export const gearSet = (rod, lure) => gearSets.find(set => set.rod === rod.id && set.lure === lure.id);
 export const baitPacks = [
   { id: "pocket", name: "ซองพกพา", quantity: 10, price: 1000 },
   { id: "tin", name: "กระป๋องเหยื่อ", quantity: 100, price: 10000 },
   { id: "box", name: "ลังเสบียง", quantity: 1000, price: 95000 },
   { id: "supply", name: "ชุดเสบียงใหญ่", quantity: 10000, price: 900000 }
 ];
-export const catalog = { rod: rods, lure: lures, bait: baitPacks };
+export const catalog = { rod: rods, lure: lures, bait: baitPacks, boost: potions };
 export const CAST_BAIT = 1;
 export const castBaitCost = rod => rod?.baitCost ?? CAST_BAIT;
 // Fixed relative rarity weights (not absolute odds). A minimum-weight rod is

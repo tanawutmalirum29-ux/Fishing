@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fishPortrait } from "../js/portraits.js";
 import { riftSpecies } from "../js/rift.js";
-import { skinArt, skinLuck } from "../js/equipment.js";
+import { gearImage, gearSets, skinArt, skinLuck } from "../js/equipment.js";
+import { potions } from "../js/items.js";
+import { expeditionFish } from "../js/fish-data.js";
 
 // Exercise actual local Wrangler asset routing, not the Python web server.
 // This catches a root request becoming a file download on Safari.
@@ -42,13 +44,24 @@ async function html(path, options = {}) {
 }
 
 await waitForWorker();
-// All five screens must live in one HTML document (not four separately booted apps).
+// All six screens share the same HTML document.
 const shell = await (await fetch(base + "/index.html")).text();
-for (const view of ["shop", "storage", "museum", "tournament"]) {
+for (const view of ["shop", "bag", "storage", "museum", "tournament"]) {
   assert.ok(shell.includes('id="screen-' + view + '"'),
     "The app shell must embed the " + view + " template");
 }
 assert.ok(shell.includes('src="./js/spa.js"'), "The SPA router must boot the app");
+for (const path of [
+  "./assets/scenes/bag.webp", "./assets/ui/bag.webp",
+  ...potions.map(p => gearImage("boost", p.id)),
+  ...gearSets.flatMap(pair => [gearImage("rod",pair.rod), gearImage("lure",pair.lure)]),
+  ...expeditionFish.map(f => "./assets/fish/" + fishPortrait(f) + ".webp")
+]) {
+  const response = await fetch(new URL(path,base));
+  assert.equal(response.status,200,path);
+  assert.match(response.headers.get("content-type") || "", /^image\/webp(?:;|$)/i);
+  assert.ok((await response.arrayBuffer()).byteLength > 100, path);
+}
 for (const [path, view] of [["/shop.html","shop"], ["/storage.html","storage"], ["/museum.html","museum"],
                             ["/tournament.html","tournament"]]) {
   const legacy = await (await fetch(base + path)).text();

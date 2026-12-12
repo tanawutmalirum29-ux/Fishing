@@ -1,6 +1,7 @@
 import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-season.js";
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
 import { catchXP, priceOf } from "./economy.js";
+import { activeBoosts, boostBonus, POTION_MS, discoveries, expeditionRewards, potions, readBag } from "./items.js";
 import { fishStatuses } from "./fish-rules.js";
 import { catalog, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
@@ -64,6 +65,7 @@ function load() {
     ...raw,
     playerId: raw.playerId || "P" + Math.floor(Math.random() * 1e8).toString().padStart(8, "0"),
     money: finite(raw.money, 1500),
+    bag: readBag(raw.bag),
     tackle: readTackle(raw.tackle),
     season: readSeason(raw.season),
     rankWallet: readRankWallet(raw.rankWallet),
@@ -158,11 +160,36 @@ export function buyItem(kind, id) {
     if (!Object.hasOwn(catalog, kind)) return false;
     const item = catalog[kind].find(item => item.id === id);
     if (!item) return false;
-    const owned = kind === "rod" ? state.tackle.ownedRods : state.tackle.ownedLures;
-    if (state.money < item.price || (kind !== "bait" && owned.includes(id))) return false;
+    const owned = kind === "rod" ? state.tackle.ownedRods : kind === "lure" ? state.tackle.ownedLures : null;
+    if (state.money < item.price || owned?.includes(id)) return false;
+    if (kind === "boost" && state.bag.items[id] === Number.MAX_SAFE_INTEGER) return false;
     state.money -= item.price;
     if (kind === "bait") state.tackle.bait += item.quantity;
+    else if (kind === "boost") state.bag.items[id] = (state.bag.items[id] || 0) + 1;
     else owned.push(id);
+    return true;
+  });
+}
+export function usePotion(id) {
+  return changeSave(({bag}, now) => {
+    if (!potions.some(p => p.id === id) || !bag.items[id]) return false;
+    const next = Math.max(now, bag.expiresAt[id] || 0) + POTION_MS;
+    if (!Number.isSafeInteger(next)) return false;
+    if (--bag.items[id] === 0) delete bag.items[id];
+    bag.expiresAt[id] = next;
+    return true;
+  });
+}
+export function claimExpeditionReward(goal) {
+  return changeSave(state => {
+    const reward = expeditionRewards.find(r => r.goal === goal);
+    const { items, claimed } = state.bag;
+    if (!reward || claimed.includes(goal) || discoveries(state.museum) < goal) return false;
+    const grants = Object.entries(reward.items || {});
+    if (grants.some(([id,n]) => !Number.isSafeInteger((items[id] || 0) + n))) return false;
+    for (const [id,n] of grants) items[id] = (items[id] || 0) + n;
+    state.money += reward.money || 0;
+    claimed.push(goal);
     return true;
   });
 }
@@ -231,11 +258,10 @@ function resumedAttempt(attempt) {
   return { ...attempt, rod:attempt.rod, lure:attempt.lure, cost:0 };
 }
 export function beginCast(location, escapedFish = null) {
-  return changeSave(state => {
+  return changeSave((state, now) => {
     const { tackle } = state;
     const { rod, lure } = equipped(tackle);
     const inRift = location === riftWater.id;
-    const now = Date.now();
     if (inRift && !riftOpen(state.rift, now)) return { error:"closed" };
     if (inRift && state.rift.attempt?.phase === "active") return resumedAttempt(state.rift.attempt);
     const cost = inRift ? 0 : escapedFish ? RETRY_BAIT : castBaitCost(rod);
@@ -246,6 +272,7 @@ export function beginCast(location, escapedFish = null) {
       if (escapedFish.weight < rod.min || escapedFish.weight > rod.max) return { error: "range" };
       if (previous?.phase !== "escaped" || previous.fish?.castId !== escapedFish.castId
           || previous.fish.location !== location
+          || JSON.stringify(previous.fish.boosts) !== JSON.stringify(escapedFish.boosts)
           || ["name","rarity","status","weight","location","barSpeed"].some(key => previous.fish[key] !== escapedFish[key])) {
         return { error: "stale" };
       }
@@ -254,10 +281,14 @@ export function beginCast(location, escapedFish = null) {
     } else {
       const buff = inRift ? null : activeBuff(now);
       const applies = buff?.water.id === location;
-      const drawn = drawFish(fishingPool(location, rod, lure, buff));
+      const boosts = activeBoosts(state.bag, now);
+      const drawn = drawFish(fishingPool(location, rod, lure, buff, boosts));
       if (!drawn) return { error: "range" };
       fish = { ...drawn, castId: makeId() };
-      snapshot = { location, rod: rod.id, lure: lure.id, luck: rod.luck + lure.luck,
+      // Lock effects at the start of the cast. Retries, rift
+      // resumes and later sales must never consult the current bag.
+      if (boosts.length) fish.boosts = boosts;
+      snapshot = { location, rod: rod.id, lure: lure.id, luck: rod.luck + lure.luck + boostBonus(boosts, "luck"),
         skin: rod.skin?.key || null, rodLuck: rod.luck, lureLuck: lure.luck, baitCost: cost, buffLevel: applies ? buff.level : 0,
         buffRound: Math.floor(now / BUFF_ROUND_MS), lureEffect: lure.effect, lureBonus: lure.bonus,
         startedAt: now };

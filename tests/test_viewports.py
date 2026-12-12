@@ -201,7 +201,7 @@ class ScreenLayouts(unittest.TestCase):
         self.resize(390, 720)
         self.page.goto(self.url + "shop.html")
         grid = self.page.locator("#shopGrid")
-        for kind, count in [("rod", 12), ("lure", 13), ("bait", 4)]:
+        for kind, count in [("rod", 14), ("lure", 15), ("boost", 4), ("bait", 4)]:
             self.page.locator(f'[data-kind="{kind}"]').click()
             cards = grid.locator("[data-product]")
             expect(cards).to_have_count(count)
@@ -210,8 +210,8 @@ class ScreenLayouts(unittest.TestCase):
             self.assertTrue(cards.locator("img:not(.coin)").evaluate_all(
                 "(els) => Promise.all(els.map(i => i.decode())).then(() => els.every(i => i.naturalWidth > 0))"
             ))
-            self.assert_rail(grid, kind != "bait")
-            if kind != "bait":
+            self.assert_rail(grid, kind in ("rod", "lure"))
+            if kind in ("rod", "lure"):
                 cards.last.scroll_into_view_if_needed()
                 expect(cards.last).to_be_in_viewport()
                 self.assertGreater(grid.evaluate("el => el.scrollLeft"), 0)
@@ -223,6 +223,31 @@ class ScreenLayouts(unittest.TestCase):
                 self.assert_rail(grid, False)
                 self.assert_fits(COMMON + CONTROLS["shop.html"])
                 self.assertEqual(grid.evaluate("el => el.scrollLeft"), 0)
+
+    def test_potion_shop_and_bag_at_all_viewports(self):
+        self.page.goto(self.url + "#shop/boost")
+        grid = self.page.locator("#shopGrid")
+        expect(grid.locator("[data-product]")).to_have_count(4)
+        for width, height in VIEWPORTS:
+            with self.subTest(shop=(width, height)):
+                self.resize(width, height)
+                self.assert_rail(grid, False)
+                self.assert_fits(COMMON + ("#openBag", ".shop-tabs button", ".shop-action", ".potion-art"))
+        self.page.locator("#openBag").click()
+        expect(self.page.locator(".bag-card")).to_have_count(4)
+        expect(self.page.locator(".target")).to_have_count(6)
+        for width, height in VIEWPORTS:
+            with self.subTest(bag=(width, height)):
+                self.resize(width, height)
+                self.assert_fits(COMMON)
+                self.assertTrue(self.page.evaluate("""() =>
+                    [...document.querySelectorAll(".bag-screen,.bag-card,.bag-resources,.expedition,.target")]
+                    .every(e => e.clientWidth > 0 && e.scrollWidth <= e.clientWidth + 2)"""))
+        self.resize(320, 568)
+        self.page.locator("#expeditionJump").click()
+        expect(self.page.locator(".target").last).to_be_in_viewport()
+        self.page.locator(".target").last.click()
+        expect(self.page.locator("#visitTarget")).to_be_visible()
 
     def test_local_drag_wheel_and_clicks_do_not_move_document(self):
         self.resize(320, 568)
@@ -595,7 +620,7 @@ class ScreenLayouts(unittest.TestCase):
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.gameData).inventory.length"), 89)
 
     def test_registered_art_is_one_to_one_and_unknown_species_are_text_only(self):
-        result = self.page.evaluate("""async () => {
+        result = self.page.evaluate(r"""async () => {
           const {locationList,fishAt} = await import('./js/locations.js');
           const {riftWater} = await import('./js/rift.js');
           const {fishArt} = await import('./js/art.js');
@@ -648,15 +673,15 @@ class ScreenLayouts(unittest.TestCase):
         self.assertEqual(result["count"], expected_illustrated)
         self.assertEqual(result["unknown"], "")
         self.assertEqual(result["wrongWater"], "")
-        self.assertEqual(result["riverCount"], 45)
+        self.assertEqual(result["riverCount"], 46)
         self.assertTrue(result["riverVersioned"])
-        self.assertEqual(result["seaCount"], 45)
+        self.assertEqual(result["seaCount"], 46)
         self.assertTrue(result["seaVersioned"])
-        self.assertEqual(result["deepseaCount"], 45)
+        self.assertEqual(result["deepseaCount"], 46)
         self.assertTrue(result["deepseaVersioned"])
         self.assertEqual(result["skyrealmCount"], 45)
         self.assertTrue(result["skyrealmVersioned"])
-        self.assertEqual(result["lavaCount"], 45)
+        self.assertEqual(result["lavaCount"], 46)
         self.assertTrue(result["lavaVersioned"])
         self.assertEqual(result["candylandCount"], 45)
         self.assertTrue(result["candylandVersioned"])

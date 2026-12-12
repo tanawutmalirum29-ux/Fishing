@@ -1,5 +1,5 @@
 import { rarityKeys, speciesByName } from "./locations.js";
-import { rodStats } from "./equipment.js";
+import { gearSet, rodStats } from "./equipment.js";
 import { riftSpecies, riftWater } from "./rift.js";
 
 export const styles = { dash:"พุ่งกระชาก", power:"พละกำลัง", feint:"เจ้าเล่ห์", boss:"บอส" };
@@ -22,13 +22,16 @@ export function fishProfile(fish) {
 export function createBattle(fish, gear, random = Math.random) {
   const { tier, style, strength } = fishProfile(fish);
   const { power, flex, strength: durability, reel } = rodStats(gear.rod);
+  const pair = gearSet(gear.rod, gear.lure);
+  const greenBonus = (gear.lure.id === "control" ? gear.lure.bonus : 0) + (pair?.green || 0);
+  const counterBonus = (gear.lure.id === "dragonfly" ? gear.lure.bonus : 0) + (pair?.counter || 0);
   const rift = fish.location === riftWater.id;
   const difficulty = tier / 6;
   // Shorter openings for power fish and bosses need a stronger recovery.
   const recovery = style === "power" ? 1.22 + .3*difficulty : style === "boss" ? 1.5 : 1;
   const b = {
     tier, style, random, difficulty,
-    greenStart: .37 + .13*difficulty - (gear.lure.id === "control" ? gear.lure.bonus : 0),
+    greenStart: .37 + .13*difficulty - greenBonus,
     greenEnd: .83,
     rise: (.43 + .14*difficulty) * strength / (1 + reel/200),
     relief: .56 * (1 + reel/100),
@@ -38,7 +41,7 @@ export function createBattle(fish, gear, random = Math.random) {
     speed: 1.76 * recovery * (1 + power/100) / (endurance[tier] * strength * (rift ? 1.12 : 1)),
     tension: .42, progress: 0, danger: 0, holding: false, outcome: null,
     reaction: 1.15, time: 0, cycle: 0, move: "", elapsed: 0, duration: 0,
-    counter: false, counterWindow: .44 - .16*difficulty, perfects: 0,
+    counter: false, counterWindow: .44 - .16*difficulty + counterBonus, perfects: 0,
     feintLoad: 0, direction: random() < .5 ? -1 : 1, offset: 0
   };
   nextMove(b);

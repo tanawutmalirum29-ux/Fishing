@@ -77,6 +77,79 @@ class FishingFlows(unittest.TestCase):
     def land_fish(self):
         land_fish(self.page)
 
+    def test_timed_potions_from_shop_to_bag_and_sale(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.seed({"gameData": {"money": 9000}})
+        self.home()
+        page.locator('nav a[href="#shop"]').click()
+        page.locator('[data-kind="boost"]').click()
+        for kind in ["money", "money", "xp", "weight", "luck"]:
+            page.locator(f'[data-item="{kind}"]').click()
+        page.locator("#openBag").click()
+        expect(page.locator("#bagSummary")).to_contain_text("5 ขวด")
+        self.assertEqual(self.saved()["money"], 1500)
+        self.assertEqual(self.saved()["bag"]["expiresAt"], {})
+        for kind in ["money", "xp", "weight", "luck"]:
+            page.locator(f'[data-use="{kind}"]').click()
+            # Wait for the locked save to complete before jumping the clock.
+            expect(page.locator(f'#bagGrid [data-potion="{kind}"] time')).to_have_text("05:00")
+        money = page.locator('#bagGrid [data-potion="money"]')
+        start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
+        page.clock.set_fixed_time(start + timedelta(seconds=65))
+        expect(money.locator("time")).to_have_text("03:55")
+        money.get_by_text("ต่อเวลา 5 นาที").click()
+        expect(money.locator("time")).to_have_text("08:55")
+        page.reload()
+        expect(money.locator("time")).to_have_text("08:55")
+        expect(page.locator("#bagSummary")).to_contain_text("0 ขวด")
+        page.locator('.bag-actions a[href="#game"]').click()
+        expect(page.locator("#dockBoosts time")).to_have_count(4)
+        page.clock.set_fixed_time(start + timedelta(minutes=5))
+        expect(page.locator("#dockBoosts time")).to_have_count(1)
+        expect(page.locator("#dockBoosts time")).to_have_text("05:00")
+        page.locator("#actionButton").click()
+        page.wait_for_selector('#scene[data-state="waiting"]')
+        page.clock.set_fixed_time(start + timedelta(minutes=10))
+        self.land_fish()
+        expect(page.locator("#dockBoosts")).to_be_hidden()
+        fish = self.saved()["inventory"][0]
+        self.assertEqual(fish["boosts"], ["money"])
+        page.locator('nav a[href="#storage"]').click()
+        expect(page.locator("[data-sell] .sale-boost")).to_be_visible()
+        price = page.evaluate("""async fish => {
+            const {priceOf} = await import('./js/economy.js');
+            return priceOf({...fish, boosts:[]}) * 1.25;
+        }""", fish)
+        before = self.saved()["money"]
+        page.locator("[data-sell]").click()
+        page.locator("#confirmSale").click()
+        expect(page.locator(".collection-empty")).to_be_visible()
+        self.assertAlmostEqual(self.saved()["money"], before + price)
+
+    def test_expedition_claim_travel_and_preview_matching_gear(self):
+        page = self.page
+        self.seed({"gameData": {"money": 4700, "museum": {"ปลาคาร์ปปีกหยก": {"count": 1}}}})
+        page.goto(self.url + "#bag")
+        expect(page.locator("#expeditionCount")).to_have_text("1 / 6")
+        page.locator('[data-reward="1"]').click()
+        expect(page.locator('[data-reward="1"]')).to_be_disabled()
+        self.assertEqual(self.saved()["bag"]["items"], {"money": 1, "xp": 1})
+        page.locator('[data-target="882"]').click()
+        page.locator("#visitTarget").click()
+        page.wait_for_function("localStorage.getItem('lastLocation') === 'sea'")
+        page.locator('nav a[href="#shop"]').click()
+        page.locator('[data-preview="jade"]').click()
+        page.locator("#tryPair").click()
+        expect(page.locator('[data-fit="lure"]')).to_have_value("dragonfly")
+        expect(page.locator("#wearSet")).to_have_attribute("data-cost", "4700")
+        self.assertEqual(self.saved()["money"], 4700)
+        page.locator("#wearSet").click()
+        expect(page.locator("#clubDialog")).not_to_be_visible()
+        self.assertEqual(self.saved()["money"], 0)
+        self.assertEqual(self.saved()["tackle"]["rod"], "jade")
+        self.assertEqual(self.saved()["tackle"]["lure"], "dragonfly")
+
     def test_cast_catch_quest_museum_and_sale(self):
         self.seed({"quests": [{"id": 0, "description": "จับปลา 1 ตัว", "type": "catchCount",
                                "target": 1, "progress": 0, "rewardMoney": 100, "rewardXP": 10}]})

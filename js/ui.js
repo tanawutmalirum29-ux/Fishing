@@ -16,7 +16,8 @@ let backAction, closeAction, toastTimer, panelPages;
 const nav = [
   ["game","#game","water","ท่าตกปลา"],
   ["shop","#shop","shop","ร้านค้า"],
-  ["storage","#storage","backpack2","คลังปลา"],
+  ["bag","#bag","backpack2","กระเป๋า"],
+  ["storage","#storage","basket2","คลังปลา"],
   ["museum","#museum","journal-bookmark","พิพิธภัณฑ์"],
   ["tournament","#tournament","trophy","แข่งขัน"]
 ];
@@ -25,7 +26,7 @@ export function setActivePage(page) {
     if (link.getAttribute("href") === "#" + page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  const titles = { game:"ท่าตกปลา", shop:"ร้านอุปกรณ์ตกปลา", storage:"คลังปลา", museum:"พิพิธภัณฑ์ปลา", tournament:"ทัวร์นาเมนต์" };
+  const titles = { game:"ท่าตกปลา", shop:"ร้านอุปกรณ์ตกปลา", bag:"กระเป๋านักตกปลา", storage:"คลังปลา", museum:"พิพิธภัณฑ์ปลา", tournament:"ทัวร์นาเมนต์" };
   document.title = (titles[page] || titles.game) + " · Cast Club";
 }
 function setMotion() {
@@ -162,6 +163,7 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
   const rows = [
     ["แหล่งน้ำ",water.name],
     ["การต่อสู้", `ระดับ ${profile.tier+1} · สาย${styles[profile.style]}`],
+    ...(Array.isArray(fish.boosts) && fish.boosts.includes("money") ? [["บูสต์เงิน","ราคาขายเพิ่ม 25%"]] : []),
     ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"]] : []),
     ...(species.minWeight != null ? [["น้ำหนักพื้นฐาน",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`]] : []),
     ["จับได้แล้ว",num(entry?.count) + " ตัว"],
@@ -171,7 +173,7 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
     rows.push(["วันที่ทำสถิติ", new Date(entry.lastCaught).toLocaleDateString("th-TH", {day:"numeric",month:"long",year:"numeric"})]);
   }
   const art = fishArt(fish, true);
-  panel(fish.name, `${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}</div>` : ""}
+  return panel(fish.name, `${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}</div>` : ""}
     ${rarityLabel(fish.rarity)}<dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, {back, closeReturnsToBack});
 }
 function profile() {

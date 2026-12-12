@@ -13,6 +13,8 @@ import { advanceBattle, createBattle, setPull } from "./js/battle.js";
 import { battleView, resetBattleView } from "./js/battle-view.js";
 import { poseRod, setRod } from "./js/rod.js";
 import { showFitting } from "./js/shop.js";
+import { activeBoosts, timeLeft, potions, discoveries, expeditionRewards } from "./js/items.js";
+import { expeditionFish } from "./js/fish-data.js";
 
 const $ = id => document.getElementById(id);
 const scene = $("scene");
@@ -223,6 +225,7 @@ async function settleBattle(outcome) {
   }
   setPhase("landing");
   let result;
+  const foundBefore = discoveries(game.museum);
   try { result = await finishCast(castAttempt.id, progressCatch); }
   catch (error) {
     console.warn("Could not finish cast", error);
@@ -240,7 +243,12 @@ async function settleBattle(outcome) {
   $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${icon("check-circle")} ${landedAutoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"}</span>
     <strong>${esc(hooked.name)}</strong><span>${rarityLabel(hooked.rarity)} · ${num(hooked.weight)} กก.${hooked.status !== "ธรรมดา" ? " · " + esc(hooked.status) : ""}</span></div>`;
   setPhase("caught"); splash(true); sound("catch", rarityKeys.indexOf(hooked.rarity));
-  if (landedRank?.promoted) {
+  const found = discoveries(game.museum);
+  if (found > foundBefore) {
+    const reward = expeditionRewards.some(r => r.goal === found);
+    toast(`ภารกิจหกสายน้ำ · ${found}/${expeditionFish.length} ชนิด${reward ? " · รับรางวัลในกระเป๋า" : ""}`);
+    sound("reward");
+  } else if (landedRank?.promoted) {
     toast("เลื่อนแรงค์เป็น " + landedRank.promoted);
     sound("podium");
     if (!reducedMotion()) $("catchReveal").animate([{filter:"brightness(1.65)"},{filter:"brightness(1)"}],{duration:650});
@@ -250,6 +258,11 @@ function act() {
   unlockAudio();
   if (idle() && inRift() && !riftOpen(game.rift)) location.hash = "tournament";
   else if (idle()) cast();
+}
+export function visitWater(id) {
+  location.hash = "game";
+  if (!idle() || changingScene) return toast("จบรอบนี้ก่อนเปลี่ยนจุดตกปลา");
+  changeLocation(id);
 }
 async function changeLocation(id) {
   if (!idle() || changingScene) return;
@@ -348,7 +361,9 @@ function renderWater() {
   $("sceneImage").src = sceneUrl(locationId);
   const fish = fishAt(locationId);
   const illustrated = fish.filter(f => fishPortrait({ ...f, location:locationId }));
-  const picks = ["common","rare","epic","legendary"].map(rarity => illustrated.find(f => f.rarity === rarity)).filter(Boolean);
+  const featured = expeditionFish.find(f => f.location === locationId);
+  const picks = ["common","rare","epic","legendary"].map(rarity =>
+    featured?.rarity === rarity ? featured : illustrated.find(f => f.rarity === rarity)).filter(Boolean);
   const previews = [...new Set([...picks, ...illustrated])].slice(0,4);
   $("teasers").innerHTML = previews.length
     ? previews.map(f => card({ ...f, location:locationId }, "", "", true)).join("")
@@ -359,7 +374,40 @@ function renderWater() {
 function setArt(element, source) {
   if (element.getAttribute("src") !== source) element.src = source;
 }
+let boostKey = "";
+function renderBoosts() {
+  const link = $("dockBoosts");
+  const now = Date.now();
+  const active = activeBoosts(game.bag, now);
+  // An expired timer can still apply to the fish already on the line.
+  const current = !idle() && phase !== "paying";
+  const applied = current ? (Array.isArray(hooked?.boosts) ? hooked.boosts : []) : active;
+  const visible = potions.filter(p => applied.includes(p.id));
+  const key = visible.map(p => p.id).join("/");
+  if (link.dataset.ids !== key) {
+    link.hidden = !visible.length;
+    link.dataset.ids = key;
+    link.innerHTML = visible.map(p =>
+      `<span data-potion="${p.id}"><img src="${gearImage("boost", p.id)}" alt=""><time></time></span>`
+    ).join("");
+  }
+  if (visible.length) {
+    const labels = visible.map((p,i) => {
+      const left = active.includes(p.id) ? timeLeft(game.bag.expiresAt[p.id], now) : "";
+      const clock = link.children[i].querySelector("time");
+      if (clock.textContent !== (left || "✓")) clock.textContent = left || "✓";
+      return p.name + (left ? " · เหลือ " + left : " · ใช้กับปลาตัวนี้");
+    });
+    link.title = labels.join(" / ");
+    link.setAttribute("aria-label", "กระเป๋า · " + link.title);
+  }
+  if (boostKey !== active.join("/")) {
+    boostKey = active.join("/");
+    document.dispatchEvent(new Event("club-boost-change"));
+  }
+}
 function renderOutfit() {
+  renderBoosts();
   const { rod, lure } = !idle() && castGear ? castGear : equipped(game.tackle);
   const price = button.querySelector(".cast-price");
   if (idle() && price) {
@@ -526,13 +574,21 @@ function refillIfDue() {
     return changeSave(() => {});
   }
 }
-setInterval(() => { renderBuff(); updateTimers(); refreshRiftStatus(); refillIfDue(); }, 1000);
+function tick() {
+  renderBuff();
+  updateTimers();
+  refreshRiftStatus();
+  refillIfDue();
+  renderBoosts();
+  document.dispatchEvent(new Event("club-clock"));
+}
+setInterval(tick, 1000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) releaseControls();
-  else { renderBuff(); updateTimers(); refreshRiftStatus(); refillIfDue(); }
+  else tick();
 });
 window.addEventListener("pageshow", event => {
-  renderBuff(); updateTimers(); refreshRiftStatus(); refillIfDue();
+  tick();
   if (event.persisted) restoreRiftAttempt();
 });
 const initialGift = await claimTimeBonus();

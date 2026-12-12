@@ -1,0 +1,186 @@
+/* A shared palette keeps a potion recognisable in the shop, bag and on the water. */
+[data-potion="money"] { --accent: #ffd175; --glow: #c5791b; }
+[data-potion="xp"] { --accent: #83d8ff; --glow: #248dec; }
+[data-potion="weight"] { --accent: #dbadff; --glow: #9152ee; }
+[data-potion="luck"] { --accent: #87f7ae; --glow: #25b97b; }
+.potion-art {
+  position: relative; isolation: isolate; display: grid; place-items: center;
+  grid-template: minmax(0,1fr) / minmax(0,1fr); min-width: 0; min-height: 0;
+  overflow: hidden; border-radius: 10px; background: #0c2235;
+  background-image: radial-gradient(ellipse at 50% 58%, color-mix(in srgb,var(--glow) 52%,transparent),transparent 78%),
+    radial-gradient(#ffffff13 .85px, transparent 1px);
+  background-size: 100% 100%, 9px 9px;
+}
+.potion-art::before, .potion-art::after {
+  position: absolute; content: ""; width: 72%; max-width: 280px; aspect-ratio: 1;
+  border-radius: 50%; border: 1px solid var(--accent); opacity: .15; z-index: -1;
+}
+.potion-art::after { width: 58%; max-width: 234px; border-style: dashed; }
+.potion-art > img {
+  min-height: 0; min-width: 0; width: 92%; height: 85%; object-fit: contain;
+  filter: drop-shadow(0 6px 4px #040d1e80);
+}
+.potion-stock {
+  position: absolute; top: 7px; right: 7px; padding: 2px 8px;
+  display: inline-flex; align-items: center; gap: 5px; max-width: 95%;
+  font-size: 13px; font-weight: 600; line-height: 1.4; border-radius: 7px;
+  background: #081a2bf0; color: var(--accent); border: 1px solid #ffffff22;
+}
+.bag-screen {
+  --space: clamp(10px,1.2vw,18px);
+  grid-template: clamp(138px,24vh,290px) minmax(432px,1fr) / minmax(0,1fr);
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+.bag-hero, .shop-screen[data-category="boost"] .shop-scene {
+  background: linear-gradient(90deg, #061c33c9, #0b203870 35%, transparent 62%),
+    #0f3249 url("../assets/scenes/bag.webp") center 50% / cover;
+  border: 1px solid #36556c; border-radius: var(--radius);
+}
+.bag-hero {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  padding: 10px clamp(16px,3vw,52px); text-shadow: 0 2px 8px #091420;
+}
+.bag-hero h1 { font-size: clamp(28px,3.45vw,58px); color: #fff6dc; line-height: 1.23; }
+.bag-hero p { font-size: clamp(13px,1.3vw,19px); margin-top: 3px; }
+.bag-actions { display: flex; gap: 8px; margin-top: clamp(8px,1.6vh,20px); font-size: 14px; }
+.bag-actions a, .buy-potion, .use-potion, .bag-resources > *, .expedition-reward button {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  border-radius: 8px; background: var(--raised); border: 1px solid #35576e;
+  min-height: 35px; padding: 5px 10px; text-shadow: none;
+}
+.bag-actions a { background: #102c40e0; }
+.bag-actions a:first-child { background: var(--gold); border-color: #ffe09f; color: #462e12; font-weight: 600; }
+.bag-layout { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(354px,1fr); gap: var(--space); }
+.bag-stock { display: grid; grid-template-rows: auto 1fr auto; gap: 10px; }
+.bag-title {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-size: 14px; line-height: 1.3;
+}
+.bag-title h2 { font-size: clamp(18px,1.65vw,26px); }
+.bag-title .icon, .bag-title strong { color: var(--green); }
+.bag-title button { padding: 4px; color: var(--muted); }
+#expeditionJump { display: none; font-size: 12px; }
+#expeditionJump b { color: var(--green); }
+.bag-grid { display: grid; grid-template: repeat(2,minmax(0,1fr)) / repeat(2,minmax(0,1fr)); gap: var(--space); }
+.bag-card {
+  min-width: 0; min-height: 0; display: grid; gap: 8px clamp(9px,1vw,16px);
+  grid-template: minmax(0,1fr) auto / 42% minmax(0,1fr); padding: 8px;
+  border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg,#163449,var(--card));
+}
+.bag-card .potion-art { grid-row: 1/-1; }
+.bag-card .potion-art img { margin-top: 13px; max-height: 190px; }
+.potion-info { align-self: center; line-height: 1.35; }
+.potion-info h3 { margin: 0; font-size: clamp(16px,1.4vw,24px); }
+.potion-info p { color: var(--accent); font-size: clamp(13px,1.1vw,17px); margin-top: 3px; }
+.potion-left { display: block; font-size: 13px; color: var(--muted); margin-top: 8px; }
+.potion-left time { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+[data-active="true"].bag-card { border-color: var(--accent); }
+[data-active="true"] .potion-left { color: var(--green); }
+.use-potion, .buy-potion { font-size: 14px; font-weight: 600; }
+.buy-potion { color: #c9dfec; }
+.use-potion { color: var(--paper); background: var(--accent); border-color: var(--accent); }
+.bag-screen :is(a, button:enabled):hover, #openBag:hover { filter: brightness(1.18); }
+.bag-resources { display: flex; gap: 7px; font-size: 14px; }
+.bag-resources > * { flex: auto; background: var(--card); color: var(--muted); flex-wrap: wrap; }
+.bag-resources b { color: var(--ink); overflow-wrap: anywhere; }
+.bag-resources img { width: 22px; height: 22px; object-fit: contain; }
+.bag-resources .icon { color: var(--gold); }
+
+.expedition {
+  display: grid; grid-template-rows: auto auto auto minmax(0,1fr) auto;
+  gap: clamp(6px,1vh,11px); padding: var(--space); min-height: 0;
+}
+.expedition > p, .expedition-tip, .potion-help p { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.expedition-tip { margin-top: 10px; }
+.target-list { display: grid; grid-template: repeat(2,minmax(0,1fr)) / repeat(3,minmax(0,1fr)); gap: 6px; }
+.target {
+  display: grid; position: relative; grid-template: minmax(0,1fr) auto / minmax(0,1fr);
+  border: 1px solid var(--line); border-radius: 9px; padding: 0;
+  background: linear-gradient(140deg,var(--plate),#0b2132); color: var(--tone);
+}
+.target .fish-art { place-self: center; max-height: 142px; }
+.target span { font-size: clamp(11px,.95vw,15px); padding: 0 1px 5px; line-height: 1.25; }
+.target .icon { position: absolute; right: 4px; top: 4px; color: var(--green); background: var(--paper); border-radius: 50%; }
+.target:hover .fish-art { transform: scale(1.05); }
+.expedition-reward {
+  display: grid; grid-template-columns: 24% 1fr auto; align-items: center;
+  min-height: clamp(38px,5.5vh,54px); font-size: 14px; border-top: 1px solid var(--line);
+}
+.expedition-reward strong, .expedition-reward strong span { display: flex; align-items: center; gap: 4px; color: var(--gold); }
+.expedition-reward strong { gap: 10px; }
+.expedition-reward img:not(.coin) { width: 26px; height: 26px; object-fit: contain; }
+.expedition-reward button { min-width: 80px; min-height: 28px; padding: 3px 6px; color: #072c29; background: var(--green); font-size: 13px; }
+.expedition-reward button:disabled { background: #102639; color: var(--muted); }
+.potion-help { display: grid; gap: 6px; margin: 14px 0; }
+.potion-help > div { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; background: var(--paper); }
+.potion-help strong { color: var(--accent); font-size: 15px; }
+.potion-help img { width: 46px; height: 46px; }
+.sale-boost { width: 16px; height: 16px; }
+#dockBoosts { position: absolute; z-index: 2; left: 12px; bottom: 10px; display: flex; gap: 4px; flex-wrap: wrap; max-width: calc(100% - 24px); }
+#dockBoosts span {
+  display: flex; gap: 4px; align-items: center; padding: 3px 6px; border-radius: 8px;
+  border: 1px solid #ffffff4d; background: #081d2de8; color: var(--accent);
+  font: 600 12px/1 var(--mono);
+}
+#dockBoosts img { width: 23px; height: 25px; object-fit: contain; }
+.scene[data-state="caught"] #dockBoosts { top: 56px; bottom: auto; }
+@media (max-height: 510px) {
+  .scene[data-state="caught"] #dockBoosts { display: none; }
+}
+@media (max-width: 1100px) and (min-width: 861px) {
+  .bag-card { grid-template-columns: 35% minmax(0,1fr); gap: 5px; padding: 5px; }
+  .potion-info h3 { font-size: 15px; }
+  .potion-info p { font-size: 12px; }
+}
+@media (max-width: 860px) {
+  #expeditionJump { display: block; }
+  .bag-screen { grid-template-rows: clamp(131px,20vh,225px) auto; }
+  .bag-layout { grid-template-columns: minmax(0,1fr); }
+  .bag-stock { grid-template-rows: auto minmax(338px,1fr) auto; gap: 8px; }
+  .expedition { grid-template-rows: auto auto auto 220px auto; }
+  .bag-card { grid-template-columns: 38% minmax(0,1fr); gap: 5px; padding: 5px; }
+  .bag-resources { font-size: 12px; gap: 4px; }
+  .bag-resources > * { gap: 4px; padding: 4px; }
+}
+@media (max-width: 600px) {
+  .bag-hero { background-position: 88% 50%; padding-left: 12px; }
+  .bag-hero h1 { font-size: 25px; }
+  .bag-actions { font-size: 12px; gap: 4px; }
+  .bag-actions a { padding: 3px 8px; min-height: 31px; gap: 4px; }
+  .bag-stock { grid-template-rows: auto clamp(416px,54vh,550px) auto; }
+  .bag-card { grid-template: 1fr auto auto / minmax(0,1fr); gap: 4px; text-align: center; }
+  .bag-card .potion-art { grid-row: auto; }
+  .bag-card .potion-art img { margin-top: 0; }
+  .potion-stock { top: 3px; right: 3px; font-size: 11px; padding: 2px 5px; }
+  .potion-left { margin-top: 2px; font-size: 12px; }
+  .potion-info h3 { font-size: 15px; }
+  .potion-info p { margin-top: 1px; font-size: 12px; }
+  .expedition-reward { font-size: 13px; }
+  .scene[data-state="caught"] #dockBoosts { top: 46px; }
+  #dockBoosts { left: 7px; bottom: 6px; }
+  #dockBoosts span { font-size: 11px; padding: 2px 4px; gap: 2px; }
+  #dockBoosts img { width: 17px; height: 22px; }
+}
+@media (max-width: 350px) {
+  .bag-title h2 { font-size: 15px; }
+  .bag-title button, #expeditionJump { font-size: 11px; padding-inline: 0; }
+  .bag-resources .icon, .bag-resources img, .bag-actions .icon { display: none; }
+  .bag-hero h1 { font-size: 21px; }
+  .bag-resources > * { font-size: 11px; gap: 2px; }
+  .potion-info h3, .expedition-reward { font-size: 12px; }
+  .potion-info p, .potion-left { font-size: 11px; }
+  .expedition-reward strong { gap: 3px; }
+  .expedition-reward button { min-width: 60px; font-size: 11px; }
+}
+@media (min-width: 861px) and (min-aspect-ratio: 1/1) {
+  .bag-hero, .shop-screen[data-category="boost"] .shop-scene {
+    isolation: isolate; overflow: hidden; position: relative;
+    background: linear-gradient(90deg,#081d32c7,#091f32 68%), url("../assets/scenes/bag.webp") left center / cover;
+  }
+  .bag-hero::before, .shop-screen[data-category="boost"] .shop-scene::before {
+    content: ""; position: absolute; z-index: -1; right: 0; top: -19%;
+    height: 138%; aspect-ratio: 3;
+    background: url("../assets/scenes/bag.webp") center / cover;
+    mask-image: linear-gradient(90deg,transparent,black 46%);
+  }
+}
