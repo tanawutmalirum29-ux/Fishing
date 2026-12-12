@@ -582,7 +582,9 @@ class ScreenLayouts(unittest.TestCase):
                                     issues.push('HP outside scene');
                                 const cue = box('#fishHealthCue'), value = box('#fishHealthValue');
                                 if (cue.left < hp.left || cue.right > value.left || value.right > hp.right)
-                                    issues.push('HP guidance clipped or overlapping');
+                                    issues.push('HP guidance clipped or overlapping at '+x+'/'+y+' '+JSON.stringify({
+                                        hp:[hp.left,hp.right], cue:[cue.left,cue.right], value:[value.left,value.right]
+                                    }));
                             }
                         }
                     }

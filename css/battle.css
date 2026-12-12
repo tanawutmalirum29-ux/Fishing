@@ -103,7 +103,7 @@ html[data-motion="low"] #battleFlash { animation: none; }
   --life: var(--green);
   position: relative;
   display: flex; align-items: center; justify-content: space-between;
-  gap: 4px; min-width: 0; height: 20px; padding: 1px 0 5px;
+  gap: 4px; min-width: 0; height: 20px; padding: 1px 2px 5px;
   font-size: inherit; line-height: 1; white-space: nowrap;
   color: var(--life); font-variant-numeric: tabular-nums;
 }
@@ -114,7 +114,7 @@ html[data-motion="low"] #battleFlash { animation: none; }
 #fishHealthCue { flex: none; color: #e8fff6; font-weight: 700; }
 #fishHealthCue[data-cue="alert"] { color: #ffad9c; }
 #fishHealthCue:is([data-cue="careful"],[data-cue="bonus"]) { color: var(--gold); }
-#fishHealthValue { flex: none; }
+#fishHealthValue { flex: none; text-align: right; }
 #fishHealth[data-level="hurt"] { --life: var(--gold); }
 #fishHealth:is([data-level="low"],[data-level="dead"]), .catch-reveal[data-dead="true"] .catch-label { color: #ff9287; --life: #ff9287; }
 
@@ -165,7 +165,7 @@ html[data-motion="low"] #battleFlash { animation: none; }
   }
   .play-console .cast-btn { height: 36px; font-size: clamp(12px,4.5cqw,16px); gap: 6px; }
   .play-console .cast-btn kbd, .cast-key { display: none; }
-  .session-state strong { font-size: clamp(12px,4.5cqw,16px); }
+  .session-state strong { font-size: clamp(12px,4.5cqw,16px); line-height: 1.2; }
   .play-console .hint { font-size: clamp(10px,3.5cqw,12px); }
   .play-console .retry { font-size: 11px; }
 }
@@ -174,7 +174,9 @@ html[data-motion="low"] #battleFlash { animation: none; }
   .play-console .cast-btn { height: 34px; font-size: clamp(12px,4.5cqw,14px); }
   .play-console .hint { font-size: 11px; }
   @container (width < 580px) {
-    .play-console { grid-template-rows: 18px 28px 34px; }
+    /* Allow two complete reward lines and Thai font ascenders even at
+       320x480. Explicit gaps keep the cast target clear of the text. */
+    .play-console { grid-template-rows: 22px 32px 36px; row-gap: 2px; }
     .play-console .cast-btn { height: 32px; }
   }
 }
