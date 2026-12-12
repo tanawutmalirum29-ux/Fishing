@@ -208,8 +208,8 @@ assert.equal(granted.tackle.bait,11127);
 assert.equal(granted.rankWallet.tickets,5);
 assert.ok(granted.rankWallet.pearl);
 assert.equal(granted.money,125555);
-assert.deepEqual(granted.bag.items,{money:13,xp:10,weight:12,luck:12});
-assert.equal(granted.adminGift.potionQuantity,10);
+assert.deepEqual(granted.bag.items,{money:1003,xp:1000,weight:1002,luck:1002});
+assert.equal(granted.adminGift.potionQuantity,1000);
 assert.equal(save.adminGiftPending(),false);
 assert.deepEqual(granted.bag.claimed,[1,3,6]);
 assert.equal(granted.season.rp,0);
@@ -222,9 +222,9 @@ assert.equal(await save.claimAdminGift({...gift,season:1}),false);
 other.refreshGame();
 assert.equal(other.game.anglerProfile.avatar,"tide");
 assert.equal(other.game.tackle.bait,11127);
-assert.equal(other.game.bag.items.xp,9);
+assert.equal(other.game.bag.items.xp,999);
 assert.equal(other.game.rankWallet.tickets,5);
-// A previously redeemed save is entitled to nine extra bottles per type,
+// A previously redeemed save is entitled to 999 extra bottles per type,
 // even if its original bottles have all been consumed. Never re-grant gear.
 localStorage.setItem("gameData",JSON.stringify({
   money:321, tackle:{bait:17}, bag:{items:{xp:2},claimed:[1,3,6]},
@@ -236,12 +236,24 @@ assert.equal(await save.claimAdminGift({available:false}),false);
 const topups = await Promise.all([save.claimAdminGift(gift),other.claimAdminGift(gift)]);
 assert.deepEqual(topups.sort(),[false,true]);
 save.refreshGame();
-assert.deepEqual(save.game.bag.items,{money:9,xp:11,weight:9,luck:9});
+assert.deepEqual(save.game.bag.items,{money:999,xp:1001,weight:999,luck:999});
 assert.deepEqual(save.game.adminGift.portraits,["tide"]);
-assert.equal(save.game.adminGift.potionQuantity,10);
+assert.equal(save.game.adminGift.potionQuantity,1000);
 assert.equal(save.game.money,321);
 assert.equal(save.game.tackle.bait,17);
 assert.equal(save.game.rankWallet.tickets,2);
 assert.equal(save.adminGiftPending(),false);
 assert.equal(await save.claimAdminGift({...gift,season:1}),false);
-console.log("PASS permanent gift, potion-only legacy top-up, tab races, switch-off and no refills");
+// A save already credited with ten bottles only gets the remaining 990.
+localStorage.setItem("gameData",JSON.stringify({
+  money:321,tackle:{bait:17},bag:{items:{xp:2},claimed:[1,3,6]},
+  rankWallet:{tickets:2},adminGift:{received:true,receivedAt:now-1000,season:0,potionQuantity:10,portraits:["tide"]}
+}));
+save.refreshGame();
+assert.equal(await save.claimAdminGift(gift),true);
+assert.deepEqual(save.game.bag.items,{money:990,xp:992,weight:990,luck:990});
+assert.equal(save.game.adminGift.potionQuantity,1000);
+assert.equal(await other.claimAdminGift(gift),false);
+assert.equal(other.game.money,321);
+assert.equal(other.game.rankWallet.tickets,2);
+console.log("PASS 1000-bottle admin gift, potion-only legacy top-up, tab races, switch-off and no refills");

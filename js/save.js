@@ -204,7 +204,7 @@ export function claimExpeditionReward(goal) {
 }
 
 // Keep the original one-time gift; increase only its potion entitlement.
-export const ADMIN_GIFT_POTIONS = 10;
+export const ADMIN_GIFT_POTIONS = 1000;
 function grantedGiftPotions(receipt) {
   if (!receipt?.received) return 0;
   const n = receipt.potionQuantity;
