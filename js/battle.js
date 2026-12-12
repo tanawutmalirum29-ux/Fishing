@@ -1,5 +1,6 @@
 import { rarityKeys, speciesByName } from "./locations.js";
 import { gearSet, rodStats } from "./equipment.js";
+import { fishHP } from "./fish-rules.js";
 import { riftSpecies, riftWater } from "./rift.js";
 
 export const styles = { dash:"พุ่งกระชาก", power:"พละกำลัง", feint:"เจ้าเล่ห์", boss:"บอส" };
@@ -21,17 +22,22 @@ export function fishProfile(fish) {
 
 export function createBattle(fish, gear, random = Math.random) {
   const { tier, style, strength } = fishProfile(fish);
-  const { power, flex, strength: durability, reel } = rodStats(gear.rod);
+  const { power, flex, strength: durability, reel, protection } = rodStats(gear.rod, gear.mod);
   const pair = gearSet(gear.rod, gear.lure);
-  const greenBonus = (gear.lure.id === "control" ? gear.lure.bonus : 0) + (pair?.green || 0);
+  const greenBonus = (gear.lure.id === "control" ? gear.lure.bonus : 0) + (pair?.green || 0) + (gear.mod?.green || 0);
   const counterBonus = (gear.lure.id === "dragonfly" ? gear.lure.bonus : 0) + (pair?.counter || 0);
   const rift = fish.location === riftWater.id;
   const difficulty = tier / 6;
+  const baseStart = .37 + .13*difficulty - greenBonus;
+  // Draws already fit the rod. The last 40% of its capacity leaves less
+  // headroom to play the fish gently, especially with a stiff rod.
+  const loadRatio = (fish.weight ?? 0) / gear.rod.max;
+  const stress = (1 + 2.5 * clamp((loadRatio - .6) / .4)) * (1 - protection);
   // Shorter openings for power fish and bosses need a stronger recovery.
   const recovery = style === "power" ? 1.22 + .3*difficulty : style === "boss" ? 1.5 : 1;
   const b = {
-    tier, style, random, difficulty,
-    greenStart: .37 + .13*difficulty - greenBonus,
+    tier, style, random, difficulty, stress, hp: fishHP(fish),
+    baseStart, greenStart: baseStart,
     greenEnd: .83,
     rise: (.43 + .14*difficulty) * strength / (1 + reel/200),
     relief: .56 * (1 + reel/100),
@@ -49,6 +55,12 @@ export function createBattle(fish, gear, random = Math.random) {
 }
 
 function nextMove(b) {
+  if (!b.hp) {
+    b.move = "dead";
+    b.counter = false;
+    b.duration = Infinity;
+    return;
+  }
   const boss = b.style === "boss";
   const heat = boss ? b.progress : 0;
   const vary = () => .85 + b.random() * .3;
@@ -115,6 +127,12 @@ function step(b, dt) {
   if (b.move === "feint" && b.holding) b.feintLoad += dt;
   const rush = b.move === "rush";
   const strain = b.move === "strain";
+  // Squeeze both edges as the fish fights, then reopen during its rest.
+  // These same bounds drive the meter, reeling speed and damage.
+  const pressure = rush || strain || b.move === "warning" ? 1 : b.move === "swim" ? .55 : 0;
+  const squeeze = pressure * (.04 + .025*b.difficulty);
+  b.greenStart += (b.baseStart + squeeze - b.greenStart) * dt * 4;
+  b.greenEnd += (.83 - squeeze - b.greenEnd) * dt * 4;
   const heat = b.style === "boss" ? b.progress : 0;
   const load = (strain ? 1.62 : b.move === "rest" ? .74 : b.move === "feint" ? .48 : 1) * (1 + .26*heat);
   // Letting the drag run absorbs most of a sudden pull. Holding against it
@@ -125,6 +143,11 @@ function step(b, dt) {
   const impulse = rush ? recoil + (b.holding ? 1.45*b.shock*(1 + .38*heat) : .52) : 0;
   b.tension = clamp(b.tension + (rate + impulse)*dt);
   const tight = b.tension >= overload, loose = b.tension <= slack;
+  if (b.hp > 0 && b.holding) {
+    const injury = tight ? 32 : rush ? 19 : b.tension > b.greenEnd ? 12 : 2.5;
+    b.hp = Math.max(0, b.hp - injury * b.stress * dt);
+    if (!b.hp) nextMove(b);
+  }
   b.danger = tight || loose ? b.danger + dt/(tight ? b.breakTime : b.slipTime) : 0;
   if (b.danger >= 1) {
     b.outcome = tight ? "broken" : "slipped";
@@ -134,12 +157,12 @@ function step(b, dt) {
   const green = b.tension >= b.greenStart && b.tension <= b.greenEnd;
   const leverage = green ? 1 + .46*(b.tension - b.greenStart)/(b.greenEnd - b.greenStart) : .44;
   const gain = strain ? .42 : b.move === "rest" ? 1.35 : b.move === "feint" ? .35 : 1;
-  const retreat = rush ? .22 : strain ? .11 : .065;
+  const retreat = !b.hp ? 0 : rush ? .22 : strain ? .11 : .065;
   const speed = b.holding ? (rush || tight || loose ? 0 : gain*leverage) : -retreat;
   b.progress = clamp(b.progress + b.speed*speed*dt);
   if (b.progress === 1) b.outcome = "caught";
 
-  const target = b.move === "feint" ? b.offset : b.direction * (rush ? 1 : b.move === "rest" ? .16 : .48);
+  const target = !b.hp ? 0 : b.move === "feint" ? b.offset : b.direction * (rush ? 1 : b.move === "rest" ? .16 : .48);
   b.offset += (target - b.offset) * dt * (rush ? 5 : 1.6);
 }
 

@@ -210,8 +210,13 @@ class FishingFlows(unittest.TestCase):
         page.clock.run_for(1200)
         page.evaluate("Math.random = window.originalRandom")
         expect(page.locator("#phaseTitle")).to_contain_text("พุ่งกระชาก")
+        health = page.locator("#fishHealth")
+        expect(health).to_have_attribute("aria-valuenow", "100")
+        first = page.locator("#tensionBar").evaluate("el => parseFloat(el.style.getPropertyValue('--start'))")
         finger("Start")
         page.clock.run_for(700)
+        self.assertLess(int(health.get_attribute("aria-valuenow")), 100)
+        self.assertGreater(page.locator("#tensionBar").evaluate("el => parseFloat(el.style.getPropertyValue('--start'))"), first)
         finger("Move", "#scene")
         finger("End")
         page.clock.run_for(400)
@@ -234,6 +239,10 @@ class FishingFlows(unittest.TestCase):
         expect(page.locator("#scene")).to_have_attribute("data-state", "caught")
         self.assertEqual(self.saved()["tackle"]["bait"], 9)
         self.assertEqual(self.saved()["totalCasts"]["value"], 1)
+        expect(health).to_be_hidden()
+        hp = self.saved()["inventory"][0]["hp"]
+        self.assertTrue(0 < hp < 100)
+        expect(page.locator("#catchReveal")).to_contain_text(f"ปลาเป็น · {hp} HP")
 
     def test_escape_and_retry_charge_once(self):
         self.seed({"gameData": {"money": 5000}})
@@ -248,11 +257,33 @@ class FishingFlows(unittest.TestCase):
         escaped_name = self.page.locator("#phaseHint").inner_text().split(" หลุด")[0]
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 9)
+        injury = next(iter(self.saved()["pendingFishing"].values()))["fish"]["hp"]
+        self.assertLess(injury, 100)
         self.page.locator("#retryButton").click()
+        expect(self.page.locator("#fishHealth")).to_have_attribute("aria-valuenow", str(injury))
         self.land_fish()
+        self.assertLessEqual(self.saved()["inventory"][0]["hp"], injury)
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 4)
         self.assertEqual(self.saved()["inventory"][0]["name"], escaped_name)
+
+    def test_dead_and_legacy_fish_price_in_storage_and_batch_sale(self):
+        fish = {"name": "ปลากระดี่", "weight": 1, "rarity": "common"}
+        self.seed({"gameData": {"money": 20, "inventory": [fish, {**fish, "hp": 0}]}})
+        page = self.page
+        page.goto(self.url + "#storage")
+        rows = page.locator("#collectionGrid .fish-card")
+        expect(rows.filter(has_text="ปลาเป็น").locator(".sell-btn")).to_contain_text("6 G")
+        dead = rows.filter(has_text="ปลาตาย")
+        expect(dead.locator(".sell-btn")).to_contain_text("3 G")
+        dead.locator(".specimen").click()
+        expect(page.locator("#dialogBody")).to_contain_text("ปลาตาย · ราคาขาย 50%")
+        page.locator("#dialogClose").click()
+        page.locator("#sellBatch").click()
+        expect(page.locator("#dialogBody")).to_contain_text("ปลาตาย 1 ตัว")
+        page.locator("#confirmSale").click()
+        expect(rows).to_have_count(0)
+        self.assertEqual(self.saved()["money"], 29)
 
     def test_legacy_save_and_overlapping_sales(self):
         small = {"name": "ปลากระดี่", "weight": 1, "rarity": "common"}
@@ -336,6 +367,64 @@ class FishingFlows(unittest.TestCase):
         self.land_fish()
         expect(self.page.locator("#dockRod")).to_have_text("ไม้ไผ่")
         expect(self.page.locator("#dockBait")).to_have_text("19")
+
+    def test_mod_preview_purchase_and_dock(self):
+        self.seed({"gameData": {"money": 7200}})
+        page = self.page
+        page.goto(self.url + "#shop/mod")
+        expect(page.locator('[data-category="mod"].shop-card')).to_have_count(4)
+        page.locator('[data-preview="cushion"]').click()
+        expect(page.locator(".battle-stats")).to_contain_text("30%")
+        page.locator('[data-fit="rod"]').select_option("jade")
+        page.locator("#tryPair").click()
+        expect(page.locator('[data-fit="mod"]')).to_have_value("cushion")
+        expect(page.locator(".battle-stats")).to_contain_text("38.4%")
+        expect(page.locator("#wearSet")).to_have_attribute("data-cost", "7200")
+        page.locator("#wearSet").click()
+        expect(page.locator("#clubDialog")).not_to_be_visible()
+        self.assertEqual(self.saved()["money"], 0)
+        page.reload()
+        expect(page.locator('[data-item="cushion"]')).to_be_disabled()
+        page.locator('nav a[href="#game"]').click()
+        expect(page.locator("#dockMod")).to_contain_text("สายถนอมปลา")
+        page.locator("#dockMod").click()
+        page.locator('[data-item="standard"]').click()
+        expect(page.locator('[data-item="standard"]')).to_have_attribute("data-action", "worn")
+        page.locator('[data-item="cushion"]').click()
+        expect(page.locator('[data-item="cushion"]')).to_have_attribute("data-action", "worn")
+        self.assertEqual(self.saved()["tackle"]["mod"], "cushion")
+
+    def test_touch_before_game_load_and_after_load(self):
+        context = self.browser.new_context(viewport={"width":1024,"height":690}, has_touch=True, is_mobile=True)
+        try:
+            page = context.new_page()
+            held = []
+            page.route("**/js/spa.js", lambda route: held.append(route))
+            page.goto(self.url, wait_until="commit")
+            page.wait_for_selector("#scene")
+            session = context.new_cdp_session(page)
+            for stage in ["loading", "ready"]:
+                if stage == "loading":
+                    self.assertTrue(held)
+                    expect(page.locator("#clubHeader")).to_be_empty()
+                else:
+                    held[0].continue_()
+                    expect(page.locator("#clubHeader nav")).to_be_visible()
+                for distance in range(30, 250, 20):
+                    session.send("Input.dispatchTouchEvent", {
+                        "type": "touchStart" if distance == 30 else "touchMove",
+                        "touchPoints": [{"x": 400 + sign*distance, "y": 275} for sign in [-1,1]],
+                    })
+                session.send("Input.dispatchTouchEvent", {"type":"touchEnd", "touchPoints":[]})
+                page.touchscreen.tap(300, 240)
+                page.touchscreen.tap(300, 240)
+                session.send("Input.dispatchTouchEvent", {"type":"touchStart", "touchPoints":[{"x":65,"y":95}]})
+                page.wait_for_timeout(750)
+                session.send("Input.dispatchTouchEvent", {"type":"touchEnd", "touchPoints":[]})
+                self.assertEqual(page.evaluate("visualViewport.scale"), 1, stage)
+                self.assertEqual(page.evaluate("getSelection().toString()"), "", stage)
+        finally:
+            context.close()
 
     def test_loadout_purchase_charges_only_unowned_and_equips_atomically(self):
         self.seed({"gameData": {"money": 70000, "tackle": {"ownedRods": ["bamboo", "fiber"]}}})

@@ -1,4 +1,5 @@
 import { boostBonus } from "./items.js";
+import { deadPricePercent, fishHP } from "./fish-rules.js";
 
 const priceRates = {
   common: [6, 0.85], rare: [8, 0.83], epic: [12, 0.80], legendary: [18, 0.78],
@@ -7,7 +8,8 @@ const priceRates = {
 export function priceOf(fish) {
   const [base, exponent] = priceRates[fish.rarity] || priceRates.common;
   const multiplier = 1 + boostBonus(fish.boosts, "money") / 100;
-  return base * Math.max(0, Number(fish.weight) || 0) ** exponent * multiplier;
+  const condition = fishHP(fish) === 0 ? deadPricePercent / 100 : 1;
+  return base * Math.max(0, Number(fish.weight) || 0) ** exponent * multiplier * condition;
 }
 export function catchXP(fish) {
   const multiplier = { common: 4, rare: 3, epic: 2 }[fish.rarity] || 1;

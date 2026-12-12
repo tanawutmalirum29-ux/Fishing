@@ -1,6 +1,6 @@
 import { coin, esc, icon, num } from "./art.js";
 import { activeBoosts, boostBonus, POTION_MINUTES } from "./items.js";
-import { gearSet, gearSets, baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, rodStats, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote, skinArt, skinHue } from "./equipment.js";
+import { gearSet, gearSets, gearSlots, baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, rodStats, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote, skinArt, skinHue } from "./equipment.js";
 import { buyItem, claimEmergencyBait, equipItems, game, purchaseLoadout } from "./save.js";
 import { horizontalList } from "./horizontal-list.js";
 import { closePanel, panel, toast } from "./ui.js";
@@ -19,12 +19,12 @@ function productArt(kind, id) {
 function itemCard(kind, item) {
   if (kind === "boost") return potionCard(item);
   const isRod = kind === "rod", isBait = kind === "bait";
-  const owned = !isBait && (isRod ? game.tackle.ownedRods : game.tackle.ownedLures).includes(item.id);
+  const owned = !isBait && game.tackle[gearSlots[kind]].includes(item.id);
   const worn = !isBait && game.tackle[kind] === item.id;
   const affordable = game.money >= item.price;
   const action = worn ? "worn" : owned ? "equip" : "buy";
   const name = isRod && !item.min ? "เบ็ด" + item.name : item.name;
-  const type = isBait ? "เหยื่อกิน" : isRod ? (item.min ? "สายฟาร์ม" : "สายทั่วไป") : (item.effect ? "สายเฉพาะทาง" : "สายโชค");
+  const type = kind === "mod" ? "ของแต่งเบ็ด" : isBait ? "เหยื่อกิน" : isRod ? (item.min ? "สายฟาร์ม" : "สายทั่วไป") : (item.effect ? "สายเฉพาะทาง" : "สายโชค");
   const facts = isBait ? `${num(item.quantity)} ชิ้น · ${num(item.price / item.quantity)} G/ชิ้น`
     : isRod ? weightRange(item) : item.effect || `โชค +${num(item.luck)}%`;
   const actionText = worn ? icon("check-circle") + " สวมอยู่" : owned ? "สวมใส่" : `${affordable ? "ซื้อ " : ""}${coin} ${num(item.price)} G`;
@@ -67,15 +67,15 @@ function potionCard(potion) {
 let fittingCleanup;
 export function showFitting(kind, id, location = localStorage.getItem("lastLocation"), cast = null) {
   fittingCleanup?.();
-  const current = { rod: cast?.rod.id || game.tackle.rod, lure: cast?.lure.id || game.tackle.lure };
+  const current = Object.fromEntries(Object.keys(gearSlots).map(key => [key, cast?.[key]?.id || game.tackle[key]]));
   let water = waterById(location).id, mode = "live", oddsKey = "", pending = false, quotedCost = 0;
   if (kind) current[kind] = id;
   let lastSelected = kind || "rod";
-  const picker = (key, label) => `<div class="fit-picker"><div class="fit-art" data-fit-art="${key}"></div><label>${label}
+  const picker = (key, label) => `<div class="fit-picker"><button type="button" class="fit-art" data-fit-art="${key}" tabindex="-1" aria-label="เลือกรูป${label}" aria-haspopup="dialog"></button><label>${label}
     <select aria-label="ทดลอง${label}" data-fit="${key}">${catalog[key].map(item =>
       `<option value="${item.id}" ${item.id === current[key] ? "selected" : ""}>${esc(item.name)}</option>`).join("")}</select></label></div>`;
   const body = panel("ลองจัดชุดอุปกรณ์", `<div class="fit-layout">
-    <section class="fit-gear"><div class="fit-pair">${picker("rod", "คันเบ็ด")}${picker("lure", "เหยื่อล่อ")}</div>
+    <section class="fit-gear"><div class="fit-pair">${picker("rod", "คันเบ็ด")}${picker("lure", "เหยื่อล่อ")}${picker("mod", "ของแต่ง")}</div>
       <div id="fitStats" aria-live="polite"></div>
       ${cast ? '<p class="fit-note">ชุดนี้ใช้กับการตกครั้งถัดไป</p>' : ""}
     </section>
@@ -122,11 +122,11 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
   }
   function update() {
     if (!wear.isConnected) return;
-    const { rod, lure } = equipped({ ...game.tackle, ...current });
-    for (const key of ["rod", "lure"]) body.querySelector(`[data-fit-art="${key}"]`).innerHTML = productArt(key, current[key]);
+    const { rod, lure, mod } = equipped({ ...game.tackle, ...current });
+    for (const key of Object.keys(gearSlots)) body.querySelector(`[data-fit-art="${key}"]`).innerHTML = productArt(key, current[key]);
     if (rod.skin) body.querySelector('[data-fit-art="rod"]').innerHTML =
       `<img class="gear-art" src="${skinArt(rod.skin)}" style="filter:hue-rotate(${skinHue(rod.skin.season)}deg)" alt="สกินที่ติดตั้งบนคันเบ็ด" decoding="async">`;
-    const { power, flex, strength, reel } = rodStats(rod);
+    const { power, flex, strength, reel, protection } = rodStats(rod, mod);
     const luckBonus = boostBonus(activeBoosts(game.bag), "luck");
     const pair = gearSet(rod, lure);
     const hint = gearSets.find(s => s[lastSelected] === current[lastSelected])
@@ -144,7 +144,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     ];
     body.querySelector("#fitStats").innerHTML = `<dl class="fit-stats">${stats.map(([key, value]) =>
       `<div><dt>${key}</dt><dd>${value}</dd></div>`).join("")}</dl>
-      <p class="fit-note battle-stats">พลัง +${power}% · ยืดหยุ่น +${flex}% · ทน +${strength}% · รอก +${reel}%</p>
+      <p class="fit-note battle-stats">พลัง +${power}% · ยืดหยุ่น +${flex}% · ทน +${strength}% · รอก +${reel}% · ลดเสียเลือด ${num(protection * 100)}%${mod.green ? " · " + mod.effect : ""}</p>
       ${lure.effect ? `<p class="fit-effect">${icon("stars")} ${esc(lure.effect)}</p>` : ""}
       ${pair ? `<p class="fit-effect pair-effect">โบนัสชุด · ${pair.effect}</p>` : hint ?
         `<button type="button" class="fit-effect pair-effect" id="tryPair" ${pending ? "disabled" : ""}>ลองจับคู่${pairName} · ${hint.effect}</button>` : ""}`;
@@ -152,6 +152,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     if (tryPair) tryPair.onclick = () => {
       for (const select of body.querySelectorAll("[data-fit]")) {
         const key = select.dataset.fit;
+        if (!hint[key]) continue;
         current[key] = select.value = hint[key];
         syncStyledSelect(select);
       }
@@ -160,7 +161,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     };
     const quote = loadoutQuote(game.tackle, current);
     quotedCost = quote.cost;
-    const worn = game.tackle.rod === rod.id && game.tackle.lure === lure.id;
+    const worn = Object.keys(gearSlots).every(key => game.tackle[key] === current[key]);
     const affordable = game.money >= quote.cost;
     wear.disabled = pending || worn || !affordable;
     wear.dataset.cost = String(quote.cost);
@@ -172,6 +173,9 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     updateOdds();
   }
   for (const select of body.querySelectorAll("[data-fit]")) {
+    select.closest(".fit-picker").querySelector(".fit-art").onclick = () => {
+      select.nextElementSibling.click();
+    };
     select.onchange = () => { lastSelected = select.dataset.fit; current[lastSelected] = select.value; update(); };
   }
   body.querySelector("#fitWater").onchange = e => { water = e.target.value; update(); };
@@ -235,7 +239,7 @@ export function initShop(screen) {
         : grid.querySelector(`[data-item="${itemId}"]:not(:disabled)`) || grid.querySelector(`[data-preview="${itemId}"]`);
       next?.focus({ preventScroll: true });
     }
-  }, { singlePage: () => kind === "bait" || kind === "boost" });
+  }, { singlePage: () => kind === "bait" || kind === "boost" || kind === "mod" });
   function clock() {
     if (!screen.isConnected) return;
     const { bait, nextBaitAt } = game.tackle;
@@ -248,17 +252,18 @@ export function initShop(screen) {
   }
   function render(reset = false) {
     if (!screen.isConnected) return;
-    const { rod, lure } = equipped(game.tackle);
+    const { rod, lure, mod } = equipped(game.tackle);
     const refillSeconds = baitRefillInterval(game.currentLevel) / 1000;
     const refillTime = `${Math.floor(refillSeconds / 60)}:${String(refillSeconds % 60).padStart(2, "0")}`;
     $(".bait-book").title = `ฟื้น 1 ชิ้นทุก ${refillTime} นาทีเมื่อมีเหยื่อต่ำกว่าเพดาน · ขั้นต่ำ 1:30 นาทีที่ Lv.30 · เพดานเพิ่ม ${BAIT_PER_LEVEL} ชิ้นต่อเลเวล ซื้อสะสมเกินได้`;
     screen.dataset.category = kind;
     $("#openBag").hidden = kind !== "boost";
     $("#tryLoadout").hidden = kind === "boost";
-    $(".shop-scene h1").textContent = kind === "boost" ? "ร้านน้ำยาบูสต์" : "ร้านอุปกรณ์ตกปลา";
+    $(".shop-scene h1").textContent = kind === "boost" ? "ร้านน้ำยาบูสต์" : kind === "mod" ? "ของแต่งเบ็ด" : "ร้านอุปกรณ์ตกปลา";
     $("#shopEquipped").textContent = kind === "boost" ? `กดใช้ในกระเป๋า · ขวดละ ${POTION_MINUTES} นาที` : kind === "bait"
       ? `ฟื้น +1 ทุก ${refillTime} นาที · ขั้นต่ำ 1:30 นาทีที่ Lv.30`
-      : `ชุดที่ใช้ · ${rod.name} / ${lure.name}`;
+      : kind === "mod" ? "ซื้อครั้งเดียว · ใช้ได้ทุกคัน ครั้งละ 1 ชิ้น"
+      : `ชุดที่ใช้ · ${rod.name} / ${lure.name}${mod.id === "standard" ? "" : " / " + mod.name}`;
     const limit = baitLimit(game.currentLevel);
     // The denominator is the regeneration limit, not a hard storage cap.
     $("#shopBait").textContent = `${num(game.tackle.bait)}/${num(limit)}`;

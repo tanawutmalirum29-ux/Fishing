@@ -363,14 +363,17 @@ await asyncCheck("a skinned rift receipt retains its original gear after reload 
     readyRift(state);
     state.tackle.skins=[{key:"0/cosmic",tier:"cosmic",season:0,rodId:"cosmic"}];
     state.tackle.skinByRod={cosmic:"0/cosmic"};
+    state.tackle.ownedMods=["standard","guide"];
+    state.tackle.mod="guide";
   });
   await save.openRift();
   const cast=await save.beginCast("rift");
   assert.equal(cast.rod.luck,1012);
   assert.equal(cast.snapshot.skin,"0/cosmic");
   await save.equipSkin("cosmic",null);
-  await save.equipItems({rod:"bamboo"});
+  await save.equipItems({rod:"bamboo",mod:"standard"});
   const resumed=await other.beginCast("rift");
+  assert.equal(resumed.mod.id,"guide");
   assert.equal(resumed.id,cast.id);
   assert.deepEqual(resumed.rod,cast.rod);
   assert.deepEqual(resumed.snapshot,cast.snapshot);

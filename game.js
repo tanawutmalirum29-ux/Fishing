@@ -1,5 +1,6 @@
 import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
+import { deadPricePercent, fishHP } from "./js/fish-rules.js";
 import { buffSchedule, fishAt, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
 import { beginCast, openRift, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
@@ -86,10 +87,14 @@ function setPhase(next) {
     case "reeling": title = "ปลากินเบ็ดแล้ว!"; hint = "กดค้างเพื่อดึง · ปล่อยเพื่อผ่อน"; break;
     case "landing": title = "กำลังดึงปลาขึ้นฝั่ง"; hint = "เก็บปลาลงคลัง"; break;
     case "escaping": title = "ปลากำลังหลุด"; hint = "บันทึกผลการเย่อ"; break;
-    case "caught": title = "จับปลาได้แล้ว"; hint = landedAutoSale > 0
-      ? `ขาย ${esc(hooked.name)} อัตโนมัติ · +${num(landedAutoSale)} G · +${num(landedXP)} XP`
-      : `เก็บ ${esc(hooked.name)} เข้าคลัง · +${num(landedXP)} XP`; break;
-    case "escaped": title = escapeReason || "ปลาหลุดไปแล้ว"; hint = `${esc(hooked.name)} หลุดจากเบ็ด ลองเหวี่ยงอีกครั้งได้เลย`; break;
+    case "caught":
+      title = "จับปลาได้แล้ว";
+      hint = (landedAutoSale > 0 ? `+${num(landedAutoSale)} G` : "เก็บเข้าคลังแล้ว") + ` · +${num(landedXP)} XP`;
+      break;
+    case "escaped":
+      title = escapeReason || "ปลาหลุดไปแล้ว";
+      hint = `${esc(hooked.name)} หลุดจากเบ็ด · ${fishHP(hooked) ? fishHP(hooked) + " HP" : "ปลาตาย"}`;
+      break;
     default: title = "พร้อมเหวี่ยงเบ็ด"; hint = '<span class="cast-key"><kbd>Space</kbd> หรือแตะปุ่ม · </span>เมื่อปลากินเบ็ด กดค้างเพื่อดึง ปล่อยเพื่อผ่อนสาย';
   }
   if (next === "caught" && landedRank) {
@@ -98,7 +103,7 @@ function setPhase(next) {
   }
   $("phaseTitle").textContent = title;
   $("phaseHint").innerHTML = hint;
-  $("liveCast").textContent = next === "caught" ? `${title} ${hooked.name} ${num(hooked.weight)} กก.` : title;
+  $("liveCast").textContent = next === "caught" ? `${title} ${$("catchReveal").textContent} ${hint}` : title;
   if (idle()) {
     const closed = inRift() && !riftOpen(game.rift);
     button.dataset.riftClosed = String(closed);
@@ -199,7 +204,7 @@ async function cast(retry = false) {
   }
   hooked = attempt.fish;
   castAttempt = attempt;
-  castGear = { rod: attempt.rod, lure: attempt.lure };
+  castGear = attempt;
   setPhase("casting"); sound("cast");
   stageTimer = setTimeout(() => {
     setPhase("waiting"); splash(); sound("splash");
@@ -209,12 +214,14 @@ async function cast(retry = false) {
 }
 async function settleBattle(outcome) {
   if (phase !== "reeling") return;
+  // setPhase clears the battle before the save lock is acquired.
+  hooked = { ...hooked, hp: fishHP(battle) };
   const lifecycle = castLifecycle;
   if (outcome !== "caught") {
-    escapeReason = outcome === "broken" ? "สายเบ็ดขาด!" : "สายหย่อน · ปลาสะบัดหลุด";
+    escapeReason = outcome === "broken" ? "สายเบ็ดขาด!" : hooked.hp ? "สายหย่อน · ปลาสะบัดหลุด" : "สายหย่อน · ปลาหลุด";
     setPhase("escaping");
     try {
-      const escaped = await escapeCast(castAttempt.id);
+      const escaped = await escapeCast(castAttempt.id, hooked.hp);
       if (lifecycle !== castLifecycle) return;
       if (escaped) { setPhase("escaped"); splash(true); sound("escape"); }
       else setPhase("ready");
@@ -226,7 +233,7 @@ async function settleBattle(outcome) {
   setPhase("landing");
   let result;
   const foundBefore = discoveries(game.museum);
-  try { result = await finishCast(castAttempt.id, progressCatch); }
+  try { result = await finishCast(castAttempt.id, progressCatch, hooked.hp); }
   catch (error) {
     console.warn("Could not finish cast", error);
     if (lifecycle !== castLifecycle) return;
@@ -240,7 +247,9 @@ async function settleBattle(outcome) {
   landedAutoSale = result.autoSale;
   landedXP = result.xp;
   const completed = result.completed;
-  $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${icon("check-circle")} ${landedAutoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"}</span>
+  const condition = hooked.hp ? `ปลาเป็น · ${hooked.hp} HP` : `ปลาตาย · ราคา ${deadPricePercent}%`;
+  $("catchReveal").dataset.dead = String(!hooked.hp);
+  $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${icon("check-circle")} ${landedAutoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"} · ${condition}</span>
     <strong>${esc(hooked.name)}</strong><span>${rarityLabel(hooked.rarity)} · ${num(hooked.weight)} กก.${hooked.status !== "ธรรมดา" ? " · " + esc(hooked.status) : ""}</span></div>`;
   setPhase("caught"); splash(true); sound("catch", rarityKeys.indexOf(hooked.rarity));
   const found = discoveries(game.museum);
@@ -300,7 +309,7 @@ function restoreRiftAttempt() {
   if (!idle() || !inRift() || !riftOpen(game.rift) || !game.rift.attempt) return;
   castAttempt = game.rift.attempt;
   hooked = castAttempt.fish;
-  castGear = { rod:castAttempt.rod, lure:castAttempt.lure };
+  castGear = castAttempt;
   escapeReason = "";
   if (castAttempt.phase === "active") bite();
   else if (castAttempt.phase === "escaped") setPhase("escaped");
@@ -408,7 +417,7 @@ function renderBoosts() {
 }
 function renderOutfit() {
   renderBoosts();
-  const { rod, lure } = !idle() && castGear ? castGear : equipped(game.tackle);
+  const { rod, lure, mod } = !idle() && castGear ? castGear : equipped(game.tackle);
   const price = button.querySelector(".cast-price");
   if (idle() && price) {
     const label = castPrice(rod);
@@ -416,6 +425,10 @@ function renderOutfit() {
   }
   $("dockRod").textContent = rod.name;
   $("dockLure").textContent = lure.name;
+  $("dockMod").hidden = mod.id === "standard";
+  $("dockMod").title = mod.name + " · " + mod.effect;
+  $("dockModName").textContent = mod.name;
+  setArt($("dockModArt"), gearImage("mod", mod.id));
   const rodArt = $("dockRodArt");
   setArt(rodArt, rod.skin ? skinArt(rod.skin) : gearImage("rod", rod.id));
   rodArt.style.filter = rod.skin ? `hue-rotate(${skinHue(rod.skin.season)}deg)` : "";
@@ -527,7 +540,6 @@ function pointerEnd(event) {
   }
 }
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, pointerEnd);
-button.oncontextmenu = event => event.preventDefault();
 button.onclick = event => {
   if (!event.detail || !battlePress) act();
 };

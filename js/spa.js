@@ -24,7 +24,7 @@ let activeScreen = gameScreen;
 
 function routeName() {
   const requested = location.hash.slice(1).toLowerCase();
-  if (["shop/rod", "shop/lure", "shop/bait", "shop/boost"].includes(requested)) return "shop";
+  if (["shop/rod", "shop/lure", "shop/mod", "shop/bait", "shop/boost"].includes(requested)) return "shop";
   return validPages.has(requested) ? requested : "game";
 }
 function openRoute() {

@@ -42,9 +42,17 @@ const battleStats = {
   jade:         [1, 12,  8,  6],
   phoenix:     [17,  6,  9,  8]
 };
-export function rodStats(rod) {
+// A single reusable attachment travels with the player across rod changes.
+export const mods = [
+  { id:"standard", name:"มาตรฐาน", price:0, effect:"ไม่มีโบนัส" },
+  { id:"cushion", name:"สายถนอมปลา", price:2500, effect:"ลดการเสียเลือด 30%", protection:30 },
+  { id:"guide", name:"ไกด์นำสาย", price:4500, effect:"ขยายแถบเขียว 5%", green:.05 },
+  { id:"winch", name:"รอกกำลัง", price:8500, effect:"พลังดึง +10%", power:10 }
+];
+export function rodStats(rod, mod) {
   const [power, flex, strength, reel] = battleStats[rod.id];
-  return { power, flex, strength, reel };
+  return { power:power + (mod?.power || 0), flex, strength, reel,
+    protection:1 - (1 - flex/100) * (1 - (mod?.protection || 0)/100) };
 }
 
 function lure(id, name, luck, price, effect = "", bonus = 0) {
@@ -80,7 +88,8 @@ export const baitPacks = [
   { id: "box", name: "ลังเสบียง", quantity: 1000, price: 95000 },
   { id: "supply", name: "ชุดเสบียงใหญ่", quantity: 10000, price: 900000 }
 ];
-export const catalog = { rod: rods, lure: lures, bait: baitPacks, boost: potions };
+export const catalog = { rod: rods, lure: lures, mod: mods, bait: baitPacks, boost: potions };
+export const gearSlots = { rod:"ownedRods", lure:"ownedLures", mod:"ownedMods" };
 export const CAST_BAIT = 1;
 export const castBaitCost = rod => rod?.baitCost ?? CAST_BAIT;
 // Fixed relative rarity weights (not absolute odds). A minimum-weight rod is
@@ -102,7 +111,7 @@ export function baitRefillInterval(level) {
 }
 export const BAIT_PER_LEVEL = 2;
 export const baitLimit = level => STARTER_BAIT + BAIT_PER_LEVEL * (Math.max(1, Math.floor(level)) - 1);
-export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.webp`;
+export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.${kind === "mod" ? "svg" : "webp"}`;
 export const skinLuck = { rare:2, epic:4, legendary:6, mythical:8, secret:10, cosmic:12 };
 // Each seasonal cosmetic belongs to exactly one rod model, not a universal attachment.
 export const skinRod = Object.freeze({
@@ -116,17 +125,20 @@ export function equipped(tackle) {
   let rod = rods.find(item => item.id === tackle.rod);
   const skin = tackle.skins?.find(s => s.key === tackle.skinByRod?.[rod?.id] && s.rodId === rod?.id && Object.hasOwn(skinLuck,s.tier));
   if (rod && skin) rod = { ...rod, luck:rod.luck + skinLuck[skin.tier], skin, tipY:0.05 };
-  return { rod, lure:lures.find(item => item.id === tackle.lure) };
+  return { rod, lure:lures.find(item => item.id === tackle.lure),
+    mod:mods.find(item => item.id === (tackle.mod ?? "standard")) };
 }
 // One shared price calculation for previews and the locked save transaction.
 // Equipment already owned is never charged again, even when not equipped.
 export function loadoutQuote(tackle, selection) {
-  const {rod, lure} = equipped(selection);
-  if (!rod || !lure) return null;
+  const gear = equipped({ ...selection, mod:selection.mod ?? tackle.mod });
   const missing = [];
-  if (!tackle.ownedRods.includes(rod.id)) missing.push({kind:"rod", item:rod});
-  if (!tackle.ownedLures.includes(lure.id)) missing.push({kind:"lure", item:lure});
-  return {rod, lure, missing, cost:missing.reduce((total, {item}) => total + item.price, 0)};
+  for (const [kind, owned] of Object.entries(gearSlots)) {
+    const item = gear[kind];
+    if (!item) return null;
+    if (!tackle[owned].includes(item.id)) missing.push({kind, item});
+  }
+  return {...gear, missing, cost:missing.reduce((total, {item}) => total + item.price, 0)};
 }
 function ownedIds(items, ids) {
   return items.filter((item, index) => index === 0 || (Array.isArray(ids) && ids.includes(item.id))).map(item => item.id);
@@ -134,17 +146,19 @@ function ownedIds(items, ids) {
 export function readTackle(raw = {}) {
   const ownedRods = ownedIds(rods, raw?.ownedRods);
   const ownedLures = ownedIds(lures, raw?.ownedLures);
+  const ownedMods = ownedIds(mods, raw?.ownedMods);
   const skins = [...new Map((Array.isArray(raw?.skins) ? raw.skins : [])
     .filter(s => s && Object.hasOwn(skinRod,s.tier) && Number.isSafeInteger(s.season)
       && s.key === s.season + "/" + s.tier && (s.rodId === undefined || s.rodId === skinRod[s.tier]))
     .map(({key,tier,season}) => [key,{key,tier,season,rodId:skinRod[tier]}])).values()];
   const skinOwners = new Map(skins.map(s => [s.key,s.rodId]));
   return {
-    ownedRods, ownedLures,
+    ownedRods, ownedLures, ownedMods,
     skins,
     skinByRod: Object.fromEntries(Object.entries(raw?.skinByRod || {})
       .filter(([id,key]) => ownedRods.includes(id) && skinOwners.get(key) === id)),
     rod: ownedRods.includes(raw?.rod) ? raw.rod : ownedRods[0],
+    mod: ownedMods.includes(raw?.mod) ? raw.mod : ownedMods[0],
     lure: ownedLures.includes(raw?.lure) ? raw.lure : ownedLures[0],
     bait: Number.isSafeInteger(raw?.bait) && raw.bait >= 0 ? raw.bait : STARTER_BAIT,
     nextBaitAt: Number.isFinite(raw?.nextBaitAt) ? raw.nextBaitAt : null,

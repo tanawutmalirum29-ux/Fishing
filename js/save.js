@@ -2,8 +2,8 @@ import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-se
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
 import { catchXP, priceOf } from "./economy.js";
 import { activeBoosts, boostBonus, POTION_MS, discoveries, expeditionRewards, potions, readBag } from "./items.js";
-import { fishStatuses } from "./fish-rules.js";
-import { catalog, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
+import { fishHP, fishStatuses } from "./fish-rules.js";
+import { catalog, gearSlots, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
 export { priceOf };
@@ -50,6 +50,7 @@ function readRift(raw) {
       && catalog.lure.some(item => item.id === attempt.snapshot.lure)
       && attempt.gear?.rod === rod.id && attempt.gear?.lure === lure.id;
     if (!valid) attempt = null;
+    else attempt.mod = catalog.mod.find(item => item.id === attempt.gear.mod) || catalog.mod[0];
   }
   // An invalid receipt cannot be resumed, but the other paid opportunities
   // still belong to this run. Never refund or charge a ticket while loading.
@@ -160,7 +161,7 @@ export function buyItem(kind, id) {
     if (!Object.hasOwn(catalog, kind)) return false;
     const item = catalog[kind].find(item => item.id === id);
     if (!item) return false;
-    const owned = kind === "rod" ? state.tackle.ownedRods : kind === "lure" ? state.tackle.ownedLures : null;
+    const owned = state.tackle[gearSlots[kind]];
     if (state.money < item.price || owned?.includes(id)) return false;
     if (kind === "boost" && state.bag.items[id] === Number.MAX_SAFE_INTEGER) return false;
     state.money -= item.price;
@@ -193,28 +194,26 @@ export function claimExpeditionReward(goal) {
     return true;
   });
 }
-export function equipItems({ rod, lure }) {
+export function equipItems(selection) {
   return changeSave(({ tackle }) => {
-    if ((rod !== undefined && !tackle.ownedRods.includes(rod))
-        || (lure !== undefined && !tackle.ownedLures.includes(lure))) return false;
-    if (rod !== undefined) tackle.rod = rod;
-    if (lure !== undefined) tackle.lure = lure;
+    const changes = Object.entries(selection);
+    if (changes.some(([kind, id]) => !Object.hasOwn(gearSlots, kind) || !tackle[gearSlots[kind]].includes(id))) return false;
+    Object.assign(tackle, selection);
     return true;
   });
 }
 // Quote again under the existing save lock. No partial purchase or equip
 // on insufficient funds, invalid IDs or a stale quote that would cost more.
 export function purchaseLoadout(selection, maxCost) {
-  const requested = {rod:selection.rod, lure:selection.lure};
+  const requested = {rod:selection.rod, lure:selection.lure, mod:selection.mod};
   return changeSave(state => {
     const quote = loadoutQuote(state.tackle, requested);
     if (!quote || !Number.isFinite(maxCost) || quote.cost > maxCost || state.money < quote.cost)
       return {ok:false, cost:0};
     state.money -= quote.cost;
     for (const {kind, item} of quote.missing)
-      (kind === "rod" ? state.tackle.ownedRods : state.tackle.ownedLures).push(item.id);
-    state.tackle.rod = quote.rod.id;
-    state.tackle.lure = quote.lure.id;
+      state.tackle[gearSlots[kind]].push(item.id);
+    for (const kind of Object.keys(gearSlots)) state.tackle[kind] = quote[kind].id;
     return {ok:true, cost:quote.cost};
   });
 }
@@ -260,7 +259,7 @@ function resumedAttempt(attempt) {
 export function beginCast(location, escapedFish = null) {
   return changeSave((state, now) => {
     const { tackle } = state;
-    const { rod, lure } = equipped(tackle);
+    const { rod, lure, mod } = equipped(tackle);
     const inRift = location === riftWater.id;
     if (inRift && !riftOpen(state.rift, now)) return { error:"closed" };
     if (inRift && state.rift.attempt?.phase === "active") return resumedAttempt(state.rift.attempt);
@@ -272,6 +271,7 @@ export function beginCast(location, escapedFish = null) {
       if (escapedFish.weight < rod.min || escapedFish.weight > rod.max) return { error: "range" };
       if (previous?.phase !== "escaped" || previous.fish?.castId !== escapedFish.castId
           || previous.fish.location !== location
+          || fishHP(previous.fish) !== fishHP(escapedFish)
           || JSON.stringify(previous.fish.boosts) !== JSON.stringify(escapedFish.boosts)
           || ["name","rarity","status","weight","location","barSpeed"].some(key => previous.fish[key] !== escapedFish[key])) {
         return { error: "stale" };
@@ -284,27 +284,27 @@ export function beginCast(location, escapedFish = null) {
       const boosts = activeBoosts(state.bag, now);
       const drawn = drawFish(fishingPool(location, rod, lure, buff, boosts));
       if (!drawn) return { error: "range" };
-      fish = { ...drawn, castId: makeId() };
+      fish = { ...drawn, castId: makeId(), hp: 100 };
       // Lock effects at the start of the cast. Retries, rift
       // resumes and later sales must never consult the current bag.
       if (boosts.length) fish.boosts = boosts;
-      snapshot = { location, rod: rod.id, lure: lure.id, luck: rod.luck + lure.luck + boostBonus(boosts, "luck"),
+      snapshot = { location, rod: rod.id, lure: lure.id, mod: mod.id, luck: rod.luck + lure.luck + boostBonus(boosts, "luck"),
         skin: rod.skin?.key || null, rodLuck: rod.luck, lureLuck: lure.luck, baitCost: cost, buffLevel: applies ? buff.level : 0,
         buffRound: Math.floor(now / BUFF_ROUND_MS), lureEffect: lure.effect, lureBonus: lure.bonus,
         startedAt: now };
     }
     const attempt = { id: makeId(), fish, snapshot, phase: "active", updatedAt: now,
-      gear: { rod: rod.id, lure: lure.id, lureEffect: lure.effect, lureBonus: lure.bonus, baitCost: cost } };
+      gear: { rod: rod.id, lure: lure.id, mod: mod.id, lureEffect: lure.effect, lureBonus: lure.bonus, baitCost: cost } };
     // Abandoned/reloaded documents cannot accumulate receipts indefinitely.
     for (const [key, entry] of Object.entries(state.pendingFishing)) {
       if (!entry || now - entry.updatedAt > 7 * 86400000) delete state.pendingFishing[key];
     }
     if (inRift) {
       state.rift.left--;
-      state.rift.attempt = { ...attempt,rod,lure };
+      state.rift.attempt = { ...attempt,rod,lure,mod };
     } else state.pendingFishing[castSession] = attempt;
     tackle.bait -= cost;
-    return { id: attempt.id, fish, rod, lure, snapshot, cost };
+    return { id: attempt.id, fish, rod, lure, mod, snapshot, cost };
   });
 }
 function attemptFor(state,id,now) {
@@ -312,10 +312,11 @@ function attemptFor(state,id,now) {
   if (riftOpen(state.rift,now) && state.rift.attempt?.id === id) return state.rift.attempt;
   return null;
 }
-export function escapeCast(id) {
+export function escapeCast(id, hp) {
   return changeSave((state,now) => {
     const attempt = attemptFor(state,id,now);
     if (!attempt || attempt.id !== id || attempt.phase !== "active") return false;
+    attempt.fish.hp = Math.min(fishHP(attempt.fish), fishHP({hp}));
     attempt.phase = "escaped";
     attempt.updatedAt = Date.now();
     return true;
@@ -323,11 +324,12 @@ export function escapeCast(id) {
 }
 // Only the currently paid, active attempt can land. The receipt is consumed
 // before applying inventory/XP/quests in the same origin save lock.
-export function finishCast(id, onCatch = () => 0) {
+export function finishCast(id, onCatch = () => 0, hp) {
   return changeSave((state,now) => {
     const attempt = attemptFor(state,id,now);
     if (!attempt || attempt.id !== id || attempt.phase !== "active") return null;
     const fish = attempt.fish;
+    fish.hp = Math.min(fishHP(fish), fishHP({hp}));
     const autoSale = autoSellEligible(state.autoSell, fish.rarity) ? priceOf(fish) : 0;
     const xp = recordCatch(state, { ...fish, fishingSnapshot: { ...attempt.snapshot, finalGear: attempt.gear } });
     const completed = onCatch(state, fish);

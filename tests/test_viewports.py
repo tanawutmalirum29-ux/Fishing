@@ -236,13 +236,30 @@ class ScreenLayouts(unittest.TestCase):
         self.page.locator("#openBag").click()
         expect(self.page.locator(".bag-card")).to_have_count(4)
         expect(self.page.locator(".target")).to_have_count(6)
+
+        def check_panel():
+            self.assertTrue(self.page.evaluate("""() => {
+                const bag = document.querySelector(".bag-screen");
+                bag.scrollTop = 100;
+                return bag.scrollTop === 0 && [bag, ...bag.querySelectorAll(
+                  ".bag-layout,.bag-stock,.bag-card,.bag-resources,.expedition,.target"
+                )].filter(e => e.getClientRects().length).every(e =>
+                  e.clientWidth > 0 && e.scrollWidth <= e.clientWidth + 2 &&
+                  e.clientHeight > 0 && e.scrollHeight <= e.clientHeight + 2);
+            }"""))
+
         for width, height in VIEWPORTS:
             with self.subTest(bag=(width, height)):
                 self.resize(width, height)
-                self.assert_fits(COMMON)
-                self.assertTrue(self.page.evaluate("""() =>
-                    [...document.querySelectorAll(".bag-screen,.bag-card,.bag-resources,.expedition,.target")]
-                    .every(e => e.clientWidth > 0 && e.scrollWidth <= e.clientWidth + 2)"""))
+                self.assert_fits(COMMON + (".bag-actions a", "#potionHelp", ".bag-resources > *", ".buy-potion"))
+                check_panel()
+                tabs = self.page.locator("#expeditionJump").is_visible()
+                if tabs:
+                    self.page.locator("#expeditionJump").click()
+                self.assert_fits((".target", ".expedition-reward button"))
+                check_panel()
+                if tabs:
+                    self.page.locator("#stockJump").click()
         self.resize(320, 568)
         self.page.locator("#expeditionJump").click()
         expect(self.page.locator(".target").last).to_be_in_viewport()
@@ -369,6 +386,52 @@ class ScreenLayouts(unittest.TestCase):
         finally:
             context.close()
 
+    def test_dock_type_and_long_rewards_fit_after_rotation(self):
+        self.page.goto(self.url)
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        # Keep the longest lines visible while resizing, without timing a random catch.
+        self.page.evaluate("""async () => {
+            const el = id => document.getElementById(id);
+            el('scene').dataset.state = 'caught';
+            el('waterName').textContent = 'ดินแดนเหนือเมฆ';
+            el('catchReveal').hidden = false;
+            el('catchReveal').style.animation = 'none';
+            el('catchReveal').innerHTML = `
+              <div class="landed-art"></div><div>
+              <span class="catch-label">ขายอัตโนมัติ · ปลาตาย · ราคา 50%</span>
+              <strong>จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์</strong>
+              <span>จักรวาล · 166,650 กก. · สายรุ้ง</span></div>`;
+            el('phaseTitle').textContent = 'จับปลาได้แล้ว';
+            el('phaseHint').textContent = '+123,456.78 G · +13,742 XP · +100 RP · ภารกิจ +100 RP';
+            el('dockBait').textContent = '999';
+            await document.fonts.ready;
+        }""")
+        sizes = {}
+        for width, height in [(1280, 742), (820, 680), (280, 653), (320, 480), (390, 844),
+                              (510, 320), (568, 320), (640, 360), (812, 375), (1024, 768)]:
+            with self.subTest(viewport=(width, height)):
+                self.resize(width, height)
+                issues, sizes[width] = self.page.evaluate("""() => {
+                    const el = selector => document.querySelector(selector);
+                    const box = selector => el(selector).getBoundingClientRect();
+                    const issues = [];
+                    for (const [a,b] of [['.scene-toolbar','#catchReveal'],['#catchReveal','.dock-outfit'],
+                                        ['#phaseTitle','#phaseHint'],['#phaseHint','#actionButton']]) {
+                        const x = box(a), y = box(b);
+                        if (x.bottom > y.top + 1 && x.right > y.left + 1) issues.push(a+' overlaps '+b);
+                    }
+                    for (const sel of ['#phaseHint','#catchReveal','#dockBaitLink','#phaseTitle']) {
+                        const node = el(sel);
+                        if (node.scrollWidth > node.clientWidth+2 || node.scrollHeight > node.clientHeight+2)
+                            issues.push(sel+' clipped');
+                    }
+                    return [issues, ['#phaseTitle','#catchReveal strong','.dock-outfit','#actionButton']
+                        .map(s => parseFloat(getComputedStyle(el(s)).fontSize))];
+                }""")
+                self.assertEqual(issues, [])
+        for small, large in zip(sizes[320], sizes[1280]):
+            self.assertLess(small, large)
+
     def test_reeling_after_rotation_keeps_controls_reachable(self):
         self.page.goto(self.url)
         self.page.locator("#actionButton").click()
@@ -377,6 +440,12 @@ class ScreenLayouts(unittest.TestCase):
             with self.subTest(viewport=(width,height)):
                 self.resize(width,height)
                 self.assert_fits(COMMON + ("#actionButton", "#meter", "#phaseTitle", "#guideButton"))
+                self.assertTrue(self.page.locator("#fishHealth").evaluate("""health => {
+                    const hp = health.getBoundingClientRect();
+                    const scene = health.closest(".scene").getBoundingClientRect();
+                    return hp.width > 0 && hp.left >= scene.left && hp.right <= scene.right &&
+                           hp.top >= scene.top && hp.bottom <= scene.bottom;
+                }"""))
 
     def test_ipad_safari_scroll_is_locked_during_game_and_location_dialog(self):
         # Safari's collapsing address/tab bars may make 100dvh differ from the

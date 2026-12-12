@@ -10,11 +10,16 @@ Start `python3 -m http.server 3000` in the repository and open `http://localhost
 | --- | --- |
 | Fishing dock | `index.html` |
 | Tackle shop and fitting room | `index.html#shop` |
+| Rod attachments | `index.html#shop/mod` |
 | Potion shop | `index.html#shop/boost` |
 | Bag and Six Waters expedition | `index.html#bag` |
 | Fish storage and sales | `storage.html` |
 | Species museum | `museum.html` |
 | Rank seasons, missions, rewards and history | `index.html#tournament` |
+
+The viewport and touch rules run inline before any stylesheet, module or asset loads. They suppress page pinch gestures, double-tap zoom, selection, image dragging and copy menus during play. If a browser restores an enlarged page, the gesture lock allows a return to normal scale. Browser and operating system accessibility settings can override these controls.
+
+The bag uses two panels side by side where space permits. Narrow or short screens switch between potions and expedition rewards using tabs, with no vertical scroll. The dock scales labels to the available width and height. The fitting room, filters, sorting and graphics settings open illustrated card pickers. Tap an image or use the arrow keys and Enter. Escape returns to the previous dialog without changing the selection.
 
 On short screens the dock keeps casting and reeling in view. The field guide, quests, and recent catches have their own buttons. The location picker, fish guide, shop (rods/lures), storage, museum, and tournament challenges/standings use local horizontal scrolling, with no scrollbar or page controls. The guide restores its search, rarity and scroll position when returning from fish details. All four consumable bait packs fit on one screen. Headers, navigation, filters and the document remain fixed. A bulk sale applies to all entries matching the current filter. The confirmation shows the quantity and price.
 
@@ -28,13 +33,19 @@ Hold the action button or Space to pull. Release to reduce tension and let the f
 
 The fish guide shows each species’ fighting style. Dashers give a brief warning before a surge. Power fish resist steadily and give longer openings when tired. A feint looks like a rest, but pulling hard during it increases the next surge. Cosmic bosses cycle through all three patterns and fight harder near shore. For a **Perfect Counter**, release during the warning, stay released through the surge and pull as soon as the fish rests. The extra progress has no direct effect on season scores.
 
-Each rod includes a reel. The fitting room shows four percentage bonuses relative to bamboo. Power increases progress, flexibility reduces sudden pulls, strength extends the line's breaking grace period and reel efficiency improves both tension control and release. The Control lure expands the green range by six percentage points. The saved `barSpeed` field is retained for legacy receipt validation only.
+The green band contracts when the fish strains or surges. It widens again as the fish rests. Both the meter and the simulation use the moving boundaries. A fish starts with 100 HP, shown beneath the float. Holding the button causes damage, especially while pulling against a surge or exceeding the green band. Damage increases above 60% of the rod’s weight limit. Releasing the line avoids damage. A flexible rod reduces damage and a stronger pull can finish the fight sooner.
+
+At zero HP the fish stops struggling. Reel it in to land it. A dead fish sells for 50% of its normal value, including any money boost, in single, bulk and automatic sales. XP and catch records are unchanged. A paid retry keeps the remaining HP. Fish from older saves without HP retain full value.
+
+Each rod includes a reel. The fitting room shows the four rod bonuses and total damage reduction. Power increases progress, flexibility reduces sudden pulls, strength extends the line's breaking grace period and reel efficiency improves both tension control and release. The Control lure expands the green range by six percentage points. The saved `barSpeed` field is retained for legacy receipt validation only.
 
 Run `node scripts/test-battle.mjs` for input, gear and timing regressions. The seeded simulation samples the HUD every 100 ms across all species with standardised bamboo stats, independent of weight eligibility. The tier 1–7 targets are 3–5, 4–7, 6–10, 8–14, 12–20, 18–30 and 25–45 seconds of active fighting. The engine allows faster catches with good equipment and technique.
 
 ## Tackle and bait
 
-The shop has 14 permanent rods, 15 permanent lures, four bait packs and four timed potions. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the chosen pair in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts. Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+The shop has 14 permanent rods, 15 permanent lures, three optional attachments, four bait packs and four timed potions. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the selected items in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts. Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+
+Each rod has one attachment slot. All players start with the standard setup at no cost. Attachments are permanent and work with every rod. The protective line (2,500 G) reduces remaining damage by 30% after rod flexibility. The line guide (4,500 G) widens the green band by five percentage points. The power reel (8,500 G) adds ten percentage points to pulling power. Switching attachments preserves rod and lure set bonuses.
 
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes at level 1, decreasing by approximately 7–8 seconds per level to a minimum of 90 seconds at level 30. Offline refills use the interval saved with the timer. Legacy five-minute timers settle elapsed time at the old rate before converting the remaining fraction to the current level's interval; level-ups also preserve that fraction. The shop displays actual bait stock / automatic refill limit (for example, 44/32), including when players buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 
@@ -75,18 +86,18 @@ Run `node scripts/test-tackle.mjs` to validate all 13 × 14 × 15 × 4 = 10,920 
 
 Run `node scripts/simulate-tackle.mjs` for a seeded simulation of 2,730,000 landed fish across every rod, lure and location. Use `--all` for all gear pairs. This sample visits the 13 locations equally, lands every cast, sells the catch and pays 100 G per bait (1–5 per cast). Gifts, retries, buffs and quest rewards are excluded.
 
-Run `node scripts/simulate-potions.mjs` to compare five-minute sessions with ten gear pairs across the 13 regular waters. Each scenario runs 64 sessions per water with seeded draws, live combat rules, the normal cast animation, mean bite delay, a two-second gap between casts, 15% extra misses and paid bait. The model excludes gifts, refills, retries, location buffs and quests. These are simulated averages in G after bait and potion costs.
+Run `node scripts/simulate-potions.mjs` to compare five-minute sessions with ten gear pairs across the 13 regular waters. Each scenario runs 64 sessions per water with seeded draws, live combat and fish health rules, standard attachments, the normal cast animation, mean bite delay, a two-second gap between casts, 15% extra misses and paid bait. The model excludes gifts, refills, retries, location buffs and quests. These are simulated averages in G after bait and potion costs.
 
 | Gear | No potions | Money only | All four |
 | --- | ---: | ---: | ---: |
-| Bamboo + Wood | 4,376 | 5,429 | 1,755 |
-| Jade + Dragonfly | 6,307 | 7,865 | 4,804 |
-| Titanium + Control | 22,620 | 28,254 | 30,404 |
-| Sovereign + Giant | 257,781 | 323,724 | 324,080 |
+| Bamboo + Wood | 4,335 | 5,372 | 1,710 |
+| Jade + Dragonfly | 6,276 | 7,819 | 4,706 |
+| Titanium + Control | 22,503 | 28,102 | 30,161 |
+| Sovereign + Giant | 249,975 | 313,890 | 314,195 |
 
 A Money bottle recovers its price at 4,000 G of base sales from affected casts. Its average net gain in this model is 24–26% across the ten pairs. An early player focusing on gold earns more by buying Money alone. Stacking all four costs 6,500 G and trades some early gold for XP and collection progress. Short sessions and frequent escapes can leave a bottle below break-even.
 
-The second table in the simulation isolates each other potion. Bamboo and Wood earn about 1,282 extra catch XP from a single XP bottle. A Weight bottle raises average catch weight by about 11% on Bamboo and 3% on Sovereign with Giant. For Titanium and Control, Luck moves the share of Epic or better catches from 19.43% to 22.02%. The Weight and Luck prices aim for a small gold gain with this midgame pair, while earlier players can try both via the expedition rewards.
+The second table in the simulation isolates each other potion. Bamboo and Wood earn about 1,272 extra catch XP from a single XP bottle. A Weight bottle raises average catch weight by about 11% on Bamboo and 3% on Sovereign with Giant. For Titanium and Control, Luck moves the share of Epic or better catches from 19.42% to 21.97%. The Weight and Luck prices aim for a small gold gain with this midgame pair, while earlier players can try both via the expedition rewards.
 
 ## Rank seasons and the Forbidden Sea
 

@@ -1,4 +1,5 @@
 import { styles, slack, overload } from "./battle.js";
+import { fishHP } from "./fish-rules.js";
 import { sound } from "./audio.js";
 import { poseRod } from "./rod.js";
 import { reducedMotion } from "./ui.js";
@@ -7,9 +8,11 @@ const $ = id => document.getElementById(id);
 const scene = $("scene");
 const button = $("actionButton");
 const track = $("tensionBar");
+const health = $("fishHealth");
 const flash = $("battleFlash");
 let clearFlash;
 const messages = {
+  dead: "ปลาตาย · คุมสายแล้วดึงขึ้นฝั่ง",
   swim: "ดึงในช่วงสีเขียว",
   strain: "ปลาต้านแรง · ค่อย ๆ ดึง",
   feint: "ปลานิ่ง… ระวังกระชาก",
@@ -30,6 +33,7 @@ function hint(b) {
 }
 
 export function resetBattleView() {
+  health.hidden = true;
   $("lineEnd").style.removeProperty("transform");
   delete scene.dataset.move;
   button.removeAttribute("aria-pressed");
@@ -50,8 +54,7 @@ export function battleView(b, splash) {
   $("phaseTitle").textContent = title;
   track.style.setProperty("--slack", percent(slack));
   track.style.setProperty("--red", percent(overload));
-  track.style.setProperty("--start", percent(b.greenStart));
-  track.style.setProperty("--end", percent(b.greenEnd));
+  health.hidden = false;
 
   return function render() {
     const reduced = reducedMotion();
@@ -61,6 +64,15 @@ export function battleView(b, splash) {
     const shake = !reduced && (warning || rush) ? Math.sin(b.time*76)*.011 : 0;
     poseRod("reeling", b.tension, { x,y,shake, direction:b.direction, tier:b.tier });
     $("lineEnd").style.transform = `translate(${percent(x)},${percent(y)})`;
+    track.style.setProperty("--start", percent(b.greenStart));
+    track.style.setProperty("--end", percent(b.greenEnd));
+    const hp = fishHP(b);
+    if (health.getAttribute("aria-valuenow") !== String(hp)) {
+      health.setAttribute("aria-valuenow", hp);
+      health.dataset.level = !hp ? "dead" : hp <= 30 ? "low" : hp <= 60 ? "hurt" : "healthy";
+      health.style.setProperty("--hp", hp + "%");
+      $("fishHealthValue").textContent = hp ? hp + " HP" : "ปลาตาย";
+    }
 
     const tight = b.tension >= overload;
     const danger = tight || b.tension <= slack;
@@ -127,7 +139,7 @@ export function battleView(b, splash) {
     $("meter").classList.toggle("danger", danger);
     $("meter").classList.toggle("green", b.tension >= b.greenStart && b.tension <= b.greenEnd);
 
-    if (!reduced && b.time > 0 && b.time >= splashAt && (rush || b.move === "strain" || b.holding && b.move === "swim")) {
+    if (!reduced && hp && b.time > 0 && b.time >= splashAt && (rush || b.move === "strain" || b.holding && b.move === "swim")) {
       splash(rush);
       splashAt = b.time + (rush ? .15 : b.move === "strain" ? .45 : .85);
     }

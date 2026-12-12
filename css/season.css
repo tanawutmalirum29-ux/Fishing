@@ -139,3 +139,8 @@
   .rank-star-display .winged-stars,
   .rank-star-display .winged-stars-five { --rank-star-size:8px; }
 }
+@media (max-width: 540px), (max-height: 510px) {
+  .rank-title h1 { font-size: clamp(17px,5.9vmin,23px); }
+  .rank-actions button, .standing { font-size: clamp(12px,4vmin,15px); }
+  .rank-actions small, .rank-clock, #rankPosition { font-size: clamp(10px,3.3vmin,12px); }
+}

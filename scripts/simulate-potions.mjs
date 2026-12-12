@@ -39,7 +39,7 @@ function simulate(rod, lure, boosts) {
         // Normal cast animation, mean bite delay and 2s between attempts.
         time += .58 + .75 * (lure.id === "swift" ? 1 - lure.bonus : 1) + battle.time + 2;
         if (battle.outcome !== "caught" || miss) continue;
-        sales += priceOf(fish);
+        sales += priceOf({...fish, hp:battle.hp});
         xp += catchXP(fish);
         kg += fish.weight;
         if (battle.tier >= 2) epicPlus++;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { advanceBattle, createBattle, fishProfile, setPull, styles } from "../js/battle.js";
-import { rods, lures } from "../js/equipment.js";
+import { rods, lures, mods } from "../js/equipment.js";
 import { fishAt, speciesByName } from "../js/locations.js";
 
 const basic = { rod:rods[0], lure:lures[0] };
@@ -98,6 +98,48 @@ function onTell() {
     advanceBattle(b, .2);
   }
   assert.ok(high.tension > low.tension);
+}
+
+{
+  const b = onTell();
+  const initial = fresh();
+  assert.ok(b.greenStart > initial.greenStart && b.greenEnd < initial.greenEnd);
+  waitFor(b, "rest");
+  const narrow = b.greenEnd - b.greenStart;
+  const hp = b.hp;
+  advanceBattle(b, .4);
+  assert.ok(b.greenEnd - b.greenStart > narrow);
+  assert.equal(b.hp, hp); // No injury while easing off the line.
+  const guide = createBattle(dash, {...basic, mod:mods.find(m => m.id === "guide")}, fixed);
+  assert.ok(Math.abs(guide.greenStart - initial.greenStart + .05) < 1e-8);
+  const winch = createBattle(dash, {...basic, mod:mods.find(m => m.id === "winch")}, fixed);
+  assert.ok(winch.speed > initial.speed);
+  const safe = fresh(), tight = fresh();
+  tight.tension = .91;
+  for (const fight of [safe, tight]) {
+    setPull(fight, true);
+    advanceBattle(fight, .2);
+  }
+  assert.ok(100 > safe.hp && safe.hp > tight.hp);
+}
+{
+  // Play exactly the same boss close to the Dragon rod's limit, with
+  // cushioning, and with a stronger rod. Dead fish can still be landed.
+  const boss = fish.find(f => f.rarity === "cosmic");
+  const weight = rods.find(r => r.id === "dragon").max * .99;
+  function land(id, mod) {
+    const gear = {...basic, rod:rods.find(r => r.id === id), mod};
+    const b = createBattle({...boss, weight}, gear, fixed);
+    while (!b.outcome && b.time < 90) {
+      setPull(b, !["warning","rush"].includes(b.move) && (b.tension < (b.holding ? .78 : .46) || b.counter));
+      advanceBattle(b,.1);
+    }
+    assert.equal(b.outcome, "caught");
+    return b.hp;
+  }
+  assert.equal(land("dragon"), 0);
+  assert.ok(land("dragon", mods.find(m => m.id === "cushion")) > 0);
+  assert.ok(land("abyss") > 0);
 }
 
 let seed = 12345;

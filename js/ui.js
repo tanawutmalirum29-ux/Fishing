@@ -1,5 +1,6 @@
 import "../auth.js";
 import { fishProfile, styles } from "./battle.js";
+import { deadPricePercent, fishHP } from "./fish-rules.js";
 import "./viewport.js";
 import { closeStyledSelect, installStyledControls, syncStyledSelect } from "./controls.js";
 import { paginate } from "./pagination.js";
@@ -164,7 +165,8 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
     ["แหล่งน้ำ",water.name],
     ["การต่อสู้", `ระดับ ${profile.tier+1} · สาย${styles[profile.style]}`],
     ...(Array.isArray(fish.boosts) && fish.boosts.includes("money") ? [["บูสต์เงิน","ราคาขายเพิ่ม 25%"]] : []),
-    ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"]] : []),
+    ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"],
+      ["สภาพปลา", fishHP(fish) ? `ปลาเป็น · ${fishHP(fish)}/100 HP` : `ปลาตาย · ราคาขาย ${deadPricePercent}%`]] : []),
     ...(species.minWeight != null ? [["น้ำหนักพื้นฐาน",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`]] : []),
     ["จับได้แล้ว",num(entry?.count) + " ตัว"],
     ...(entry ? [["สถิติหนักสุด",num(entry.heaviest) + " กก."]] : [])

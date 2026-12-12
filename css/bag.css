@@ -27,9 +27,10 @@
   background: #081a2bf0; color: var(--accent); border: 1px solid #ffffff22;
 }
 .bag-screen {
-  --space: clamp(10px,1.2vw,18px);
-  grid-template: clamp(138px,24vh,290px) minmax(432px,1fr) / minmax(0,1fr);
-  overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  container: bag / size;
+  --space: clamp(6px,1.2vmin,18px);
+  grid-template: auto minmax(0,1fr) / minmax(0,1fr);
+  overflow: clip;
 }
 .bag-hero, .shop-screen[data-category="boost"] .shop-scene {
   background: linear-gradient(90deg, #061c33c9, #0b203870 35%, transparent 62%),
@@ -37,11 +38,12 @@
   border: 1px solid #36556c; border-radius: var(--radius);
 }
 .bag-hero {
+  height: clamp(142px,27cqh,290px);
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
   padding: 10px clamp(16px,3vw,52px); text-shadow: 0 2px 8px #091420;
 }
-.bag-hero h1 { font-size: clamp(28px,3.45vw,58px); color: #fff6dc; line-height: 1.23; }
-.bag-hero p { font-size: clamp(13px,1.3vw,19px); margin-top: 3px; }
+.bag-hero h1 { font-size: clamp(26px,min(3.45vw,7cqh),58px); color: #fff6dc; line-height: 1.23; }
+.bag-hero p { font-size: clamp(13px,min(1.3vw,2.5cqh),19px); margin-top: 3px; }
 .bag-actions { display: flex; gap: 8px; margin-top: clamp(8px,1.6vh,20px); font-size: 14px; }
 .bag-actions a, .buy-potion, .use-potion, .bag-resources > *, .expedition-reward button {
   display: flex; align-items: center; justify-content: center; gap: 7px;
@@ -50,8 +52,11 @@
 }
 .bag-actions a { background: #102c40e0; }
 .bag-actions a:first-child { background: var(--gold); border-color: #ffe09f; color: #462e12; font-weight: 600; }
-.bag-layout { display: grid; grid-template-columns: minmax(0,1.65fr) minmax(354px,1fr); gap: var(--space); }
-.bag-stock { display: grid; grid-template-rows: auto 1fr auto; gap: 10px; }
+.bag-layout {
+  display: grid; min-height: 0; gap: var(--space);
+  grid-template: auto minmax(0,1fr) / minmax(0,1.65fr) minmax(294px,1fr);
+}
+.bag-stock { display: grid; grid-template-rows: minmax(0,1fr) auto; gap: var(--space); }
 .bag-title {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   font-size: 14px; line-height: 1.3;
@@ -59,8 +64,7 @@
 .bag-title h2 { font-size: clamp(18px,1.65vw,26px); }
 .bag-title .icon, .bag-title strong { color: var(--green); }
 .bag-title button { padding: 4px; color: var(--muted); }
-#expeditionJump { display: none; font-size: 12px; }
-#expeditionJump b { color: var(--green); }
+.bag-tabs { display: none; }
 .bag-grid { display: grid; grid-template: repeat(2,minmax(0,1fr)) / repeat(2,minmax(0,1fr)); gap: var(--space); }
 .bag-card {
   min-width: 0; min-height: 0; display: grid; gap: 8px clamp(9px,1vw,16px);
@@ -87,6 +91,7 @@
 .bag-resources .icon { color: var(--gold); }
 
 .expedition {
+  grid-area: 1 / 2 / -1;
   display: grid; grid-template-rows: auto auto auto minmax(0,1fr) auto;
   gap: clamp(6px,1vh,11px); padding: var(--space); min-height: 0;
 }
@@ -127,50 +132,11 @@
 @media (max-height: 510px) {
   .scene[data-state="caught"] #dockBoosts { display: none; }
 }
-@media (max-width: 1100px) and (min-width: 861px) {
-  .bag-card { grid-template-columns: 35% minmax(0,1fr); gap: 5px; padding: 5px; }
-  .potion-info h3 { font-size: 15px; }
-  .potion-info p { font-size: 12px; }
-}
-@media (max-width: 860px) {
-  #expeditionJump { display: block; }
-  .bag-screen { grid-template-rows: clamp(131px,20vh,225px) auto; }
-  .bag-layout { grid-template-columns: minmax(0,1fr); }
-  .bag-stock { grid-template-rows: auto minmax(338px,1fr) auto; gap: 8px; }
-  .expedition { grid-template-rows: auto auto auto 220px auto; }
-  .bag-card { grid-template-columns: 38% minmax(0,1fr); gap: 5px; padding: 5px; }
-  .bag-resources { font-size: 12px; gap: 4px; }
-  .bag-resources > * { gap: 4px; padding: 4px; }
-}
 @media (max-width: 600px) {
-  .bag-hero { background-position: 88% 50%; padding-left: 12px; }
-  .bag-hero h1 { font-size: 25px; }
-  .bag-actions { font-size: 12px; gap: 4px; }
-  .bag-actions a { padding: 3px 8px; min-height: 31px; gap: 4px; }
-  .bag-stock { grid-template-rows: auto clamp(416px,54vh,550px) auto; }
-  .bag-card { grid-template: 1fr auto auto / minmax(0,1fr); gap: 4px; text-align: center; }
-  .bag-card .potion-art { grid-row: auto; }
-  .bag-card .potion-art img { margin-top: 0; }
-  .potion-stock { top: 3px; right: 3px; font-size: 11px; padding: 2px 5px; }
-  .potion-left { margin-top: 2px; font-size: 12px; }
-  .potion-info h3 { font-size: 15px; }
-  .potion-info p { margin-top: 1px; font-size: 12px; }
-  .expedition-reward { font-size: 13px; }
   .scene[data-state="caught"] #dockBoosts { top: 46px; }
   #dockBoosts { left: 7px; bottom: 6px; }
   #dockBoosts span { font-size: 11px; padding: 2px 4px; gap: 2px; }
   #dockBoosts img { width: 17px; height: 22px; }
-}
-@media (max-width: 350px) {
-  .bag-title h2 { font-size: 15px; }
-  .bag-title button, #expeditionJump { font-size: 11px; padding-inline: 0; }
-  .bag-resources .icon, .bag-resources img, .bag-actions .icon { display: none; }
-  .bag-hero h1 { font-size: 21px; }
-  .bag-resources > * { font-size: 11px; gap: 2px; }
-  .potion-info h3, .expedition-reward { font-size: 12px; }
-  .potion-info p, .potion-left { font-size: 11px; }
-  .expedition-reward strong { gap: 3px; }
-  .expedition-reward button { min-width: 60px; font-size: 11px; }
 }
 @media (min-width: 861px) and (min-aspect-ratio: 1/1) {
   .bag-hero, .shop-screen[data-category="boost"] .shop-scene {
@@ -183,4 +149,94 @@
     background: url("../assets/scenes/bag.webp") center / cover;
     mask-image: linear-gradient(90deg,transparent,black 46%);
   }
+}
+
+/* Measure the space left after browser chrome, safe areas and navigation. */
+@container bag (width < 1060px) or (height < 580px) {
+  .bag-card { grid-template-columns: 35% minmax(0,1fr); gap: 5px; padding: 5px; }
+  .potion-info h3 { font-size: 15px; }
+  .potion-info p, .potion-left { font-size: 12px; margin-top: 2px; }
+  .bag-resources { font-size: 12px; gap: 4px; }
+  .bag-resources > * { gap: 4px; padding: 4px; }
+  .use-potion, .buy-potion { font-size: 13px; min-height: 30px; padding: 3px; }
+  .expedition-reward { min-height: 35px; font-size: 13px; }
+  .expedition-reward strong { gap: 4px; }
+  .expedition-reward button { min-width: 67px; font-size: 12px; }
+}
+@container bag (width < 820px) {
+  .bag-card { grid-template-columns: 31% minmax(0,1fr); }
+  .potion-info h3 { font-size: 14px; }
+  .potion-info p { font-size: 11px; }
+  .potion-stock { top: 3px; right: 3px; font-size: 11px; padding: 2px 5px; }
+}
+/* Use one panel at a time where two columns would make the actions too small. */
+@container bag (width < 700px) or (height < 425px) {
+  .bag-layout { grid-template-columns: minmax(0,1fr); }
+  .expedition { grid-area: auto; }
+  .bag-layout[data-panel="stock"] .expedition, .bag-layout[data-panel="expedition"] .bag-stock,
+  #stockHeading { display: none; }
+  .bag-tabs { display: flex; gap: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+  .bag-tabs button { border-radius: 6px; padding: 6px 10px; }
+  .bag-tabs [aria-pressed="true"] { color: var(--ink); background: var(--deep); }
+  .bag-tabs b { color: var(--green); }
+}
+@container bag (width < 550px) {
+  .bag-hero { background-position: 88% 50%; padding-inline: 12px; height: clamp(110px,21cqh,200px); }
+  .bag-hero h1 { font-size: 23px; }
+  .bag-actions { font-size: 12px; gap: 4px; margin-top: 6px; }
+  .bag-actions a { padding: 3px 8px; min-height: 31px; gap: 4px; }
+  .bag-card { grid-template: minmax(0,1fr) auto auto / minmax(0,1fr); gap: 4px; text-align: center; }
+  .bag-card .potion-art { grid-row: auto; }
+  .bag-card .potion-art img { margin-top: 0; }
+  .bag-tabs button { font-size: 12px; padding: 6px 7px; }
+}
+@container bag (height < 580px) {
+  .bag-hero { height: clamp(70px,15cqh,86px); padding: 4px 12px; }
+  .bag-hero h1 { font-size: 23px; }
+  .bag-actions { margin: 0 0 0 auto; }
+  .bag-hero { display: grid; grid-template: auto auto / 1fr auto; align-content: center; }
+  .bag-actions { grid-area: 1 / 2 / -1; align-self: center; }
+  .bag-hero p { margin: 0; }
+  .expedition { gap: 5px; }
+  .expedition > p { display: none; }
+  .expedition { grid-template-rows: auto auto minmax(0,1fr) auto; }
+}
+@container bag (width < 490px) and (height < 580px) {
+  .bag-actions { flex-direction: column; }
+  .bag-actions a { min-height: 27px; }
+  .bag-hero h1 { font-size: 20px; }
+  .bag-hero p { font-size: 11px; }
+}
+@container bag (width < 330px) {
+  .bag-title h2 { font-size: 15px; }
+  .bag-title button { font-size: 11px; }
+  .bag-resources .icon, .bag-resources img, .bag-actions .icon { display: none; }
+  .bag-resources > * { font-size: 11px; gap: 2px; }
+  .potion-info h3, .expedition-reward { font-size: 12px; }
+  .potion-info p, .potion-left { font-size: 11px; }
+  .expedition-reward button { min-width: 60px; font-size: 11px; }
+}
+@container bag (height < 420px) {
+  .bag-resources > * { min-height: 28px; padding-block: 2px; }
+  .bag-tabs button { padding-block: 4px; }
+  .expedition-reward { min-height: 32px; }
+}
+@container bag (height < 420px) and (width >= 460px) {
+  .bag-hero { height: 52px; }
+  .bag-hero h1 { font-size: 19px; }
+  .bag-hero p { font-size: 12px; }
+  .bag-grid { grid-template: minmax(0,1fr) / repeat(4,minmax(0,1fr)); }
+  .bag-card { grid-template: minmax(0,1fr) auto auto / minmax(0,1fr); text-align: center; gap: 2px; padding: 3px; }
+  .bag-card .potion-art { grid-row: auto; }
+  .bag-card .potion-art img { margin: 0; }
+  .potion-info { line-height: 1.2; }
+  .potion-info h3 { font-size: 13px; }
+  .expedition { grid-template: auto auto minmax(0,1fr) / 1fr 45%; column-gap: 12px; }
+  .reward-list { grid-area: 1 / 2 / -1; align-self: center; }
+}
+@container bag (width < 460px) {
+  .bag-hero h1 { font-size: clamp(17px,6.5cqw,23px); }
+  .bag-tabs button, .bag-actions a { font-size: clamp(10px,3.8cqw,12px); }
+  .potion-info h3 { font-size: clamp(11px,4cqw,14px); }
+  .use-potion, .buy-potion { font-size: clamp(11px,4cqw,13px); }
 }

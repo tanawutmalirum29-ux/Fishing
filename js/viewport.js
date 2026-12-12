@@ -7,7 +7,7 @@ let queued = false;
 
 function measureViewport() {
   queued = false;
-  // Do not shrink the game when a user intentionally pinch-zooms the page.
+  // Use the unscaled height while the browser restores a magnified page.
   const height = viewport && Math.abs(viewport.scale - 1) < 0.02
     ? viewport.height : window.innerHeight;
   if (Number.isFinite(height) && height > 0 && Math.abs(height - lastHeight) > 0.5) {

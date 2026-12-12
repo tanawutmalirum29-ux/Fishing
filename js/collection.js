@@ -1,3 +1,4 @@
+import { deadPricePercent, fishHP } from "./fish-rules.js";
 import { card, coin, esc, icon, num, rarityOptions } from "./art.js";
 import { configureAutoSell, game, museumFish, museumDiscoveryCounts, priceOf, saveReady, sellFish } from "./save.js";
 import { rarities, rarityKeys, speciesByName } from "./locations.js";
@@ -66,8 +67,10 @@ export async function collection(museum, root = document) {
     // Capture the IDs in this offer. New catches in another tab are never included.
     const ids = items.map(f => f.id);
     const total = items.reduce((sum, f) => sum + priceOf(f), 0);
+    const dead = items.filter(f => !fishHP(f)).length;
     const name = items.length === 1 ? items[0].name : `ปลา ${num(items.length)} ตัว`;
     panel("ยืนยันการขาย", `<p>ขาย${esc(name)}ในราคา <strong>${num(total)} G</strong> สถิติการจับจะยังอยู่ในพิพิธภัณฑ์</p>
+      ${dead ? `<p>ปลาตาย ${num(dead)} ตัว คิดราคา ${deadPricePercent}% ของปลาเป็นแล้ว</p>` : ""}
       <div class="dialog-actions"><button id="cancelSale" class="soft-btn">ยกเลิก</button><button id="confirmSale" class="primary-btn">${coin} ยืนยันการขาย</button></div>`);
     $("cancelSale").onclick = closePanel;
     $("confirmSale").onclick = async e => {

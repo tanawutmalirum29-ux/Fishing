@@ -1,4 +1,5 @@
 import { fishPortrait } from "./portraits.js";
+import { fishHP } from "./fish-rules.js";
 import { rarities, rarityKeys } from "./locations.js";
 
 export const icon = name => `<i class="icon i-${name}" aria-hidden="true"></i>`;
@@ -23,10 +24,12 @@ export function rarityLabel(rarity = "common") {
 export function card(fish, detail = "", action = "", eager = false) {
   const rarity = Object.hasOwn(rarities, fish.rarity) ? fish.rarity : "common";
   const art = fishArt(fish, eager);
+  const life = fish.weight != null ? (fishHP(fish) ? "ปลาเป็น" : "ปลาตาย") : "";
   return `<article class="fish-card ${rarity}${art ? "" : " no-portrait"}">
-    <button class="specimen" data-species="${esc(fish.name)}" ${fish.id ? `data-id="${esc(fish.id)}"` : ""} aria-label="ดูข้อมูล ${esc(fish.name)}">
+    <button class="specimen" data-species="${esc(fish.name)}" ${fish.id ? `data-id="${esc(fish.id)}"` : ""} aria-label="ดูข้อมูล ${esc(fish.name)}${life ? " · " + life : ""}">
       ${art ? `<span class="art-pad">${art}</span>` : ""}
-      <span class="caption"><strong>${esc(fish.name)}</strong>${rarityLabel(rarity)}</span>
+      <span class="caption"><strong>${esc(fish.name)}</strong>${rarityLabel(rarity)}
+        ${life ? `<small class="fish-life" data-dead="${!fishHP(fish)}">${life}</small>` : ""}</span>
     </button>${detail}${action}</article>`;
 }
 

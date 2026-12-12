@@ -2,7 +2,40 @@
 <html lang="th">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
+  <!-- Keep these guards synchronous, before any external stylesheet or module. -->
+  <style>
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+    html:not(.zoomed), body { touch-action: pan-x pan-y; }
+    html.zoomed body { touch-action: manipulation; }
+  </style>
+  <script>
+    (() => {
+      const options = { capture: true, passive: false };
+      const cancel = event => event.preventDefault();
+      for (const type of ["contextmenu", "selectstart", "dragstart", "copy", "dblclick"]) {
+        document.addEventListener(type, cancel, options);
+      }
+      // WebKit may restore a magnified page. Allow pinching back to 1x in that case.
+      const zoomed = () => window.visualViewport?.scale > 1.01;
+      const syncZoom = () => document.documentElement.classList.toggle("zoomed", zoomed());
+      syncZoom();
+      window.visualViewport?.addEventListener("resize", syncZoom);
+      window.addEventListener("pageshow", syncZoom);
+      for (const type of ["gesturestart", "gesturechange", "gestureend", "touchstart", "touchmove"]) {
+        document.addEventListener(type, event => {
+          if (!zoomed() && (!event.touches || event.touches.length > 1)) cancel(event);
+        }, options);
+      }
+      window.addEventListener("wheel", event => {
+        if ((event.ctrlKey || event.metaKey) && !zoomed()) cancel(event);
+      }, options);
+      window.addEventListener("keydown", event => {
+        if ((event.ctrlKey || event.metaKey) && ["+", "=", "-", "_"].includes(event.key)) cancel(event);
+      }, options);
+    })();
+  </script>
   <meta name="theme-color" content="#0a1f30">
   <title>ท่าตกปลา · Cast Club</title>
   <link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
@@ -34,9 +67,12 @@
             <div class="place-tag"><i class="icon i-geo-alt" aria-hidden="true"></i><strong id="waterName">ลำธาร</strong><span class="place-type" id="waterType">น้ำจืด</span></div>
             <button id="locationButton" class="map-btn"><i class="icon i-map" aria-hidden="true"></i> เปลี่ยนจุด</button>
           </div>
-          <div id="lineEnd" aria-hidden="true">
+          <div id="lineEnd">
             <div class="float-anchor" id="floatAnchor" aria-hidden="true"><div class="ripples"></div><img class="bobber" src="./assets/ui/bobber.png" alt=""></div>
             <div id="splashLayer" class="splash-layer"></div>
+            <div id="fishHealth" role="meter" aria-label="เลือดปลา" aria-valuemin="0" aria-valuemax="100" hidden>
+              <span aria-hidden="true">♥</span><i></i><b id="fishHealthValue"></b>
+            </div>
           </div>
           <div class="battle-flash" id="battleFlash" aria-hidden="true" hidden></div>
           <a href="#bag" id="dockBoosts" hidden></a>
@@ -45,6 +81,7 @@
         <div class="dock-outfit" aria-label="อุปกรณ์ตกปลา">
           <button type="button" id="dockOdds" class="dock-gear" aria-label="ดูโอกาสตกปลาและจัดชุด"><img id="dockRodArt" alt=""><b id="dockRod"></b></button>
           <span class="dock-gear"><img id="dockLureArt" alt=""><b id="dockLure"></b></span>
+          <a class="dock-gear" id="dockMod" href="#shop/mod" hidden><img id="dockModArt" alt="ของแต่ง"><b id="dockModName"></b></a>
           <a class="dock-bait" href="#shop/bait" id="dockBaitLink"><img src="./assets/tackle/bait-pocket.webp" alt=""><span>เหยื่อ <b id="dockBait"></b></span></a>
           <a href="#shop" class="outfit-link" aria-label="เปลี่ยนอุปกรณ์"><i class="icon i-sliders" aria-hidden="true"></i><span>เปลี่ยนชุด</span></a>
         </div>
@@ -116,8 +153,9 @@
         <div class="shop-tabs" role="group" aria-label="ประเภทสินค้า">
           <button type="button" data-kind="rod" aria-pressed="true">คันเบ็ด</button>
           <button type="button" data-kind="lure" aria-pressed="false">เหยื่อล่อ</button>
+          <button type="button" data-kind="mod" aria-pressed="false">ของแต่ง</button>
           <button type="button" data-kind="bait" aria-pressed="false">เหยื่อกิน</button>
-          <button type="button" data-kind="boost" aria-pressed="false">น้ำยาบูสต์</button>
+          <button type="button" data-kind="boost" aria-pressed="false">น้ำยา<span>บูสต์</span></button>
         </div>
         <button id="tryLoadout" aria-label="ลองจัดชุด" class="soft-btn" type="button" aria-haspopup="dialog"><i class="icon i-sliders" aria-hidden="true"></i> ลองจัดชุด</button>
         <a id="openBag" aria-label="เปิดกระเป๋า" class="soft-btn" href="#bag" hidden><img src="./assets/ui/bag.webp" alt=""> กระเป๋า</a>
@@ -136,12 +174,16 @@
           <a href="#game"><i class="icon i-water" aria-hidden="true"></i> ไปตกปลา</a>
         </div>
       </header>
-      <div class="bag-layout">
-        <section class="bag-stock" aria-labelledby="stockHeading">
-          <div class="bag-title"><h2 id="stockHeading">น้ำยาบูสต์</h2>
-            <button id="expeditionJump" type="button"><i class="icon i-compass" aria-hidden="true"></i> หกสายน้ำ <b></b></button>
-            <button id="potionHelp" type="button" aria-haspopup="dialog"><i class="icon i-info-circle" aria-hidden="true"></i> วิธีใช้</button>
+      <div class="bag-layout" data-panel="stock">
+        <div class="bag-title">
+          <h2 id="stockHeading">น้ำยาบูสต์</h2>
+          <div class="bag-tabs" role="group" aria-label="เนื้อหาในกระเป๋า">
+            <button id="stockJump" type="button" aria-controls="bagStock" aria-pressed="true">น้ำยาบูสต์</button>
+            <button id="expeditionJump" type="button" aria-controls="bagExpedition" aria-pressed="false"><i class="icon i-compass" aria-hidden="true"></i> หกสายน้ำ <b></b></button>
           </div>
+          <button id="potionHelp" type="button" aria-haspopup="dialog"><i class="icon i-info-circle" aria-hidden="true"></i> วิธีใช้</button>
+        </div>
+        <section id="bagStock" class="bag-stock" aria-labelledby="stockHeading">
           <div class="bag-grid" id="bagGrid"></div>
           <div class="bag-resources">
             <a href="#shop/bait"><img src="./assets/tackle/bait-pocket.webp" alt=""> เหยื่อ <b id="bagBait"></b></a>
@@ -149,7 +191,7 @@
             <a href="#tournament"><i class="icon i-trophy" aria-hidden="true"></i> ตั๋ว <b id="bagTickets"></b></a>
           </div>
         </section>
-        <section class="expedition panel" aria-labelledby="expeditionHeading">
+        <section id="bagExpedition" class="expedition panel" aria-labelledby="expeditionHeading">
           <div class="bag-title">
             <h2 id="expeditionHeading" tabindex="-1"><i class="icon i-compass" aria-hidden="true"></i> ภารกิจหกสายน้ำ</h2>
             <strong id="expeditionCount"></strong>

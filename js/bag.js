@@ -85,10 +85,13 @@ export function initBag(screen) {
   }
 
   $("potionHelp").onclick = showHelp;
-  $("expeditionJump").onclick = () => {
-    $("expeditionHeading").focus({preventScroll:true});
-    screen.querySelector(".expedition").scrollIntoView({block:"nearest"});
-  };
+  function switchPanel(name) {
+    screen.querySelector(".bag-layout").dataset.panel = name;
+    $("stockJump").setAttribute("aria-pressed", name === "stock");
+    $("expeditionJump").setAttribute("aria-pressed", name === "expedition");
+  }
+  $("stockJump").onclick = () => switchPanel("stock");
+  $("expeditionJump").onclick = () => switchPanel("expedition");
   $("bagSkins").onclick = () => skinsDialog();
   $("expeditionFish").onclick = e => {
     const target = e.target.closest("[data-target]");
