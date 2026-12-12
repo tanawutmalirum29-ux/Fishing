@@ -56,15 +56,15 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 .scene[data-move="dead"] #meter { opacity: .55; }
 .scene[data-move="dead"] ~ .play-console .cast-btn .icon { animation: none; }
 
-/* All noninteractive dock surfaces become the same hold-to-reel target.
-   Links, controls and modal dialogs retain native interactions. */
-body[data-page="game"]:has(.scene[data-state="reeling"]):not(.dialog-open) { touch-action: none; }
-#clubHeader nav a[href="#game"] { position: relative; }
-body:not([data-page="game"]) #clubHeader nav a[href="#game"][data-fishing="reeling"]::after {
-  content: ""; position: absolute; right: 3px; top: 3px; width: 8px; height: 8px;
-  border-radius: 50%; background: #ffbf69; box-shadow: 0 0 0 2px #091d2d; pointer-events: none;
+/* A hooked fish owns the entire game surface until settlement. Inert
+   menu sections remain visible but neither focusable nor actionable. */
+body[data-fishing-locked] { touch-action: none; }
+body[data-fishing-locked] :is(#clubHeader,.title-actions,.dock-outfit,.dock-journal,.scene-toolbar,.dock-overlays) {
+  pointer-events: none;
 }
-
+body[data-fishing-locked] :is(#clubHeader nav a,.title-actions button,.dock-tools button,.outfit-link) {
+  opacity: .65;
+}
 /* A single scene-local cluster follows the hook. Clamp it to the visible
    water so neither the toolbar nor stationary potion timers can cover it. */
 #fishBattleHud {
@@ -85,16 +85,27 @@ body:not([data-page="game"]) #clubHeader nav a[href="#game"][data-fishing="reeli
   display: grid; grid-template-columns: auto minmax(0,1fr) 4ch;
   align-items: center; gap: 5px; width: 100%; color: #d6e7ef; font-size: inherit;
 }
-.catch-progress { grid-template-columns: 50px minmax(0,1fr) 4ch; }
-.catch-progress progress { width: 100%; height: 7px; min-width: 0; }
+.catch-progress { grid-template-columns: auto minmax(0,1fr) 4ch; }
+.catch-progress label { white-space: nowrap; }
+.catch-progress progress { width: 100%; height: 6px; min-width: 0; }
+.battle-result-row {
+  position: relative; display: grid; grid-template-columns: minmax(0,1fr);
+  grid-template-rows: 20px; min-width: 0;
+}
+.battle-result-row > * { grid-area: 1 / 1; }
+.battle-result-row .catch-progress {
+  align-self: center; width: auto; min-width: 0; margin-right: 48px;
+  padding: 0 2px 4px; gap: 4px; z-index: 1;
+}
+.battle-command {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  height: 20px; white-space: nowrap; min-width: 0;
+}
 .catch-progress b, .tension b { text-align: right; font: 700 11px/1 var(--mono); white-space: nowrap; }
 .catch-progress b, .tension.green b { color: var(--green); }
 .tension.danger b { color: #ff8a80; }
-.progress-caption { position: relative; white-space: nowrap; }
-.progress-caption:has(#battleFlash:not([hidden])) label { visibility: hidden; }
 #battleFlash {
-  position: absolute; inset: 0; display: grid; place-items: center;
-  color: #ffde7d; font: italic 700 10px/1 var(--mono);
+  flex: none; color: #ffde7d; font: italic 700 10px/1 var(--mono);
   text-shadow: 0 0 8px #ffa40090; white-space: nowrap;
   pointer-events: none; animation: counter-pop .28s ease-out;
 }
@@ -104,7 +115,7 @@ html[data-motion="low"] #battleFlash { animation: none; }
 #fishHealth {
   --life: var(--green);
   position: relative;
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; justify-content: flex-end;
   gap: 4px; min-width: 0; height: 20px; padding: 1px 2px 5px;
   font-size: inherit; line-height: 1; white-space: nowrap;
   color: var(--life); font-variant-numeric: tabular-nums;
@@ -113,10 +124,13 @@ html[data-motion="low"] #battleFlash { animation: none; }
   position: absolute; inset: auto 0 1px; height: 3px; border-radius: 4px;
   background: linear-gradient(90deg, var(--life) var(--hp), #385367 var(--hp));
 }
-#fishHealthCue { flex: none; color: #e8fff6; font-weight: 700; }
-#fishHealthCue[data-cue="alert"] { color: #ffad9c; }
+#fishHealthCue {
+  flex: none; color: #80ffcf; font-size: clamp(14px,2.4cqw,18px);
+  line-height: 1.25; font-weight: 700; text-shadow: 0 1px 4px #000;
+}
+#fishHealthCue[data-cue="alert"] { color: #ff9986; }
 #fishHealthCue:is([data-cue="careful"],[data-cue="bonus"]) { color: var(--gold); }
-#fishHealthValue { flex: none; text-align: right; }
+#fishHealthValue { flex: none; text-align: right; font-size: 11px; }
 #fishHealth[data-level="hurt"] { --life: var(--gold); }
 #fishHealth:is([data-level="low"],[data-level="dead"]), .catch-reveal[data-dead="true"] .catch-label { color: #ff9287; --life: #ff9287; }
 
@@ -194,6 +208,12 @@ html[data-motion="low"] #battleFlash { animation: none; }
 }
 @container water (height < 210px) {
   #fishBattleHud { bottom: max(calc(100% - var(--fish-y,73%) + 7px),36px); padding: 3px 5px; font-size: 10px; gap: 3px; }
+  .battle-command { height: 16px; }
+  #fishHealthCue { font-size: 12px; }
+  #battleFlash { font-size: 9px; }
+  .battle-result-row { grid-template-rows: 17px; }
+  .battle-result-row .catch-progress { margin-right: 44px; gap: 3px; }
+  #fishHealthValue { font-size: 10px; }
   #fishHealth { height: 17px; padding-bottom: 4px; }
   #fishHealth i { height: 2px; }
   .catch-progress b, .tension b { font-size: 10px; }

@@ -124,7 +124,7 @@ export function battleView(b, splash) {
       $("liveCast").textContent = "PERFECT!";
       splash(true);
     }
-    // Guidance lives by the moving HP bar; keep the scene flash for earned Perfects only.
+    // The command is always visible above tension, even during PERFECT.
     const label = !dead && b.time < perfectUntil ? "PERFECT!" : "";
     if (flash.textContent !== label) {
       flash.textContent = label;

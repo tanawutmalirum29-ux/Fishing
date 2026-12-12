@@ -1,7 +1,7 @@
 // One document, one header and one audio graph for every Cast Club screen.
 // Screen markup is bundled into index.html; only the active view is mounted,
 // preventing duplicate IDs while preserving filters and in-progress fishing.
-import { canReloadGame } from "../game.js";
+import { canReloadGame, fishingLocked } from "../game.js";
 import { startAutoUpdate } from "./auto-update.js";
 import { collection } from "./collection.js";
 import { initShop } from "./shop.js";
@@ -29,7 +29,14 @@ function routeName() {
   return validPages.has(requested) ? requested : "game";
 }
 function openRoute() {
-  const next = routeName();
+  const locked = fishingLocked();
+  const next = locked ? "game" : routeName();
+  // Guard the router itself: hash changes, history navigation, and a bite
+  // while browsing must all return to the live dock, not pause the fight.
+  if (locked) {
+    if (location.hash !== "#game") history.replaceState(history.state, "", "#game");
+    if (dialog.open) closePanel();
+  }
   if (next === active && document.body.dataset.page === next) {
     setActivePage(next);
     requestAnimationFrame(() => controllers.get(next)?.activate?.());
@@ -86,6 +93,7 @@ function openRoute() {
   document.dispatchEvent(new CustomEvent("club-route", { detail: { page: next, previous } }));
   window.scrollTo(0, 0);
 }
+document.addEventListener("club-fishing-lock", openRoute);
 window.addEventListener("hashchange", openRoute);
 window.addEventListener("pageshow", openRoute);
 document.addEventListener("visibilitychange", () => {
