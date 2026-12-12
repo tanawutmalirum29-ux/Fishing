@@ -1,6 +1,7 @@
 {
   "name": "fishing",
   "compatibility_date": "2026-12-10",
+  "keep_vars": true,
   "main": "./worker/index.js",
   "durable_objects": {
     "bindings": [{ "name": "RANKS", "class_name": "FishingRanks" }]
@@ -8,7 +9,7 @@
   "migrations": [{ "tag": "rank-v1", "new_sqlite_classes": ["FishingRanks"] }],
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/api/rank/*"],
+    "run_worker_first": ["/api/rank/*", "/api/gift"],
     "directory": "./dist",
     "html_handling": "auto-trailing-slash"
   },

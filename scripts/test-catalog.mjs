@@ -1,8 +1,9 @@
+import "./test-quests.mjs";
 import assert from "node:assert/strict";
 import { fishData, catalogLimits, legacyRarityCounts, legacyFishCount } from "../js/fish-data.js";
 import { retiredFish } from "../js/retired-fish.js";
 import { speciesByName, retiredSpeciesByName, speciesRollWeight, rarityKeys, fishAt, compareGuideFish, locationList, rollFish, buffRates } from "../js/locations.js";
-import { generateAllQuests } from "../js/quest/questData.js";
+import { generateAllQuests } from "./legacy-quests.mjs";
 import { riftWater, riftSpecies } from "../js/rift.js";
 
 const all = Object.values(fishData).flat();
@@ -136,3 +137,39 @@ assert.equal(save.game.heaviestFish.value,null);
 assert.equal(save.game.inventory.length,1);
 assert.equal(save.game.museum[active.name].count,1);
 console.log("Catalog quotas, original rarity odds, stable quest IDs and old-save migration passed.");
+
+// An unstarted named + status task should be replaced even for an active
+// species. A partially completed legacy task retains progress and payout.
+const started = {...good,progress:good.target-1};
+localStorage.setItem("quests",JSON.stringify([started,firstStatuses.get(active.name)]));
+const [kept,replacement] = progression.quests();
+assert.deepEqual(kept,started);
+assert.equal(replacement.type,"catchLocation");
+assert.equal(localStorage.getItem("lastQuestReroll"),"123");
+assert.equal(progression.progressCatch(save.game,activeItem),1);
+assert.equal(save.game.money,1500+started.rewardMoney);
+assert.equal(progression.quests()[1].progress,1);
+assert.equal(save.game.completedDockQuests,1);
+
+// The displayed payout is fixed when dealt. One catch can finish two
+// goals, each paid once, and the replacement starts with zero progress.
+localStorage.removeItem("quests");
+const state = {tackle:save.game.tackle,currentLevel:1,currentXP:0,money:0};
+const deck = progression.quests(state,"river");
+deck[0].progress = deck[0].target - 1;
+deck[1].progress = deck[1].target - 1;
+localStorage.setItem("quests",JSON.stringify(deck));
+state.currentLevel = 31;
+const plain = all.find(f => f.rarity === "common" && !deck.some(q => q.fishName === f.name));
+const caught = {name:plain.name,status:"ธรรมดา",location:"river",rarity:"common"};
+assert.equal(progression.progressCatch(state,caught),2);
+assert.equal(state.money,deck[0].rewardMoney+deck[1].rewardMoney);
+assert.equal(state.currentXP,deck[0].rewardXP+deck[1].rewardXP);
+const next = progression.quests(state);
+assert.ok(next.slice(0,2).every(q => q.progress === 0 && q.rewardMoney === 45*q.target));
+assert.deepEqual(next.slice(2),deck.slice(2));
+assert.equal(progression.progressCatch(state,caught),0);
+assert.equal(state.completedDockQuests,2);
+assert.equal(await progression.reroll(),true);
+assert.equal(await progression.reroll(),false);
+console.log("PASS dock quest migration, fixed payout, slot replacement and reroll cooldown");

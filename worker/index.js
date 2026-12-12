@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { seasonId } from "../js/rank-season.js";
 import { FishingBoard } from "./board.js";
 
 const json = (data,status=200) => Response.json(data,{
@@ -17,6 +18,12 @@ export class FishingRanks extends DurableObject {
 export default {
   async fetch(request,env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/gift") {
+      if (request.method !== "GET") return json({error:"method"},405);
+      // A dashboard switch controls availability. Never expose Worker bindings.
+      const enabled = env.THE_ADMIN === true || env.THE_ADMIN === "true";
+      return json(enabled ? {available:true,season:seasonId(Date.now())} : {available:false});
+    }
     if (!url.pathname.startsWith("/api/rank/")) return env.ASSETS.fetch(request);
     const action = url.pathname.slice("/api/rank/".length);
     if (!["board","cast","land"].includes(action)) return json({error:"route"},404);

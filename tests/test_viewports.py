@@ -166,6 +166,39 @@ class ScreenLayouts(unittest.TestCase):
                     self.resize(width, height)
                     self.assert_fits(COMMON + selectors)
 
+    def test_quests_use_a_single_vertical_list_with_illustrated_rewards(self):
+        self.page.goto(self.url)
+        self.page.locator("#questButton").click()
+        expect(self.page.locator("#dialogTitle")).to_have_text("ภารกิจของฉัน")
+        expect(self.page.locator("#bookPager, [data-prev], [data-next]")).to_have_count(0)
+        cards = self.page.locator(".quest-item")
+        expect(cards).to_have_count(8)
+        for label in ("เงิน", "ค่าประสบการณ์"):
+            expect(cards.locator(f'.quest-rewards img[alt="{label}"]')).to_have_count(8)
+        expect(cards.locator("progress")).to_have_count(8)
+        grid = self.page.locator(".quest-grid")
+        for width, height in [(1180,680), (820,1180), (390,844), (568,320), (280,653)]:
+            with self.subTest(viewport=(width,height)):
+                self.resize(width,height)
+                self.assert_fits(("#dialogClose", "#rerollBtn", ".quest-grid"))
+                height_left = grid.evaluate("""el => {
+                  el.scrollTop = el.scrollHeight;
+                  return el.scrollHeight - el.clientHeight;
+                }""")
+                if width < 600:
+                    self.assertGreater(height_left,0)
+                expect(cards.last).to_be_in_viewport()
+                self.assertTrue(grid.evaluate("""el => el.scrollWidth <= el.clientWidth+1 &&
+                  el.scrollTop + el.clientHeight >= el.scrollHeight-1 &&
+                  el.parentElement.scrollTop === 0 && window.scrollY === 0"""))
+        self.page.locator("#rerollBtn").click()
+        expect(self.page.locator("#rerollBtn")).to_be_disabled()
+        expect(self.page.locator("#rerollBtn")).to_contain_text("สุ่มใหม่ใน")
+        expect(cards.first).to_be_in_viewport()
+        expect(cards).to_have_count(8)
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator("#clubDialog")).not_to_be_visible()
+
     def test_each_season_tab_fits_mobile_tablet_and_desktop(self):
         self.page.goto(self.url + "tournament.html")
         for tab, card, count in [("standings", ".standing.empty-board", 1),
@@ -188,20 +221,27 @@ class ScreenLayouts(unittest.TestCase):
 
         self.page.locator('[data-tab="rewards"]').click()
         for width, height in [(320, 480), (568, 320), (1024, 768), (1366, 768)]:
-            with self.subTest(inline_rank_detail=(width,height)):
+            with self.subTest(rank_dialog=(width,height)):
                 self.resize(width,height)
+                rail = self.page.locator("#tourGrid")
+                before = rail.bounding_box()
                 try:
                     self.page.locator('[data-rank="Poseidon"]').click()
-                    expect(self.page.locator("#rankDetails")).to_be_visible()
-                    expect(self.page.locator(".rank-detail-inline .rank-star-step")).to_have_count(3)
-                    self.assert_fits(COMMON + ("#tourGrid", ".rank-choice", "#rankDetails"))
-                    self.assert_rail(self.page.locator("#tourGrid"), False)
-                    expect(self.page.locator(".rank-choice").last).to_be_in_viewport()
-                    expect(self.page.locator("#clubDialog")).not_to_have_attribute("open", "")
+                    expect(self.page.locator("#clubDialog[open] #rankDetails")).to_be_visible()
+                    expect(self.page.locator("#rankDetails .rank-star-step")).to_have_count(3)
+                    self.assert_fits(("#dialogClose", "#dialogBody"))
+                    self.assertEqual(rail.bounding_box(), before)
+                    self.assertTrue(self.page.locator("#dialogBody").evaluate("""el => {
+                      el.scrollTop = el.scrollHeight;
+                      return el.scrollWidth <= el.clientWidth + 1 && window.scrollY === 0;
+                    }"""))
+                    expect(self.page.locator(".rank-detail-footnote")).to_be_in_viewport()
                 finally:
-                    if self.page.locator("#rankDetails").is_visible():
-                        self.page.locator("[data-close-rank]").click()
+                    if self.page.locator("#clubDialog").is_visible():
+                        self.page.locator("#dialogClose").click()
                 expect(self.page.locator("#rankDetails")).to_be_hidden()
+                self.assertEqual(rail.bounding_box(), before)
+                self.assert_fits(COMMON + ("#tourGrid", ".rank-choice"))
 
     def assert_rail(self, grid, overflowing=None):
         info = grid.evaluate("""el => ({

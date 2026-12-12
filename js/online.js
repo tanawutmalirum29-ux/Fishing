@@ -1,5 +1,6 @@
 import { activeBoosts } from "./items.js";
 import { equipped } from "./equipment.js";
+import { publicCatch, publicGear } from "./profiles.js";
 import { game, changeSave } from "./save.js";
 import { paySeason } from "./rank-season.js";
 
@@ -29,9 +30,13 @@ async function request(action,fields = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(),action === "cast" ? 2300 : 4500);
   try {
+    const { rod } = equipped(game.tackle);
+    const showcase = action === "cast" ? undefined : {
+      ...publicGear(rod.id,rod.skin), heaviest:publicCatch(game.heaviestFish.value)
+    };
     const response = await fetch("./api/rank/" + action,{
       method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
-      body:JSON.stringify({key:guestKey(),...game.anglerProfile,...fields}),signal:controller.signal
+      body:JSON.stringify({key:guestKey(),...game.anglerProfile,showcase,...fields}),signal:controller.signal
     });
     if ([404,405,501].includes(response.status)) unavailable = true; // Static build
     if (response.status === 409 || response.status === 429) return {error:true};
@@ -91,6 +96,14 @@ export function requestTicket(water,retry) {
 export const submitCatch = () => serialize(flush);
 export function startRanking() {
   syncRanks();
+  const loadout = () => game.tackle.rod + "/" + (game.tackle.skinByRod[game.tackle.rod] || "");
+  let lastGear = loadout();
+  document.addEventListener("club-save", () => {
+    const gear = loadout();
+    if (lastGear === gear) return;
+    lastGear = gear;
+    syncRanks(true);
+  });
   window.addEventListener("online", () => { offlineUntil = 0; syncRanks(true); });
   window.addEventListener("pageshow", event => { if (event.persisted) syncRanks(true); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncRanks(); });

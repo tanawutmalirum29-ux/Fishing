@@ -1,5 +1,5 @@
 // A native, clipped horizontal list with adaptive columns. Only this region
-// scrolls; dialogs continue to use the independent pagination controller.
+// scrolls, leaving the surrounding controls in place.
 export function horizontalList(grid, paint, { singlePage = () => false, initialIndex = 0, initialAnchor = null } = {}) {
   let items = [], position = 0, rows = 1, step = 0, width = 0, height = 0;
   let dirty = true, queued = false, resetPending = false;

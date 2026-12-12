@@ -22,6 +22,13 @@ export const missions = [
   { field:"landed", target:500, rp:350, name:"จับปลาสำเร็จ 500 ตัว" }
 ];
 export const missionCount = (season, mission) => mission.field === "species" ? season.species.length : season[mission.field];
+// Only these counters are shared with other players. The species list is
+// capped at five for a mission, so it cannot represent lifetime discoveries.
+export function publicSeasonStats(season) {
+  const { landed } = season;
+  const completed = missions.filter(m => missionCount(season,m) >= m.target).length;
+  return { landed, completed };
+}
 export const tiers = [
   ["Bronze",0,5000,25], ["Silver",300,10000,50], ["Gold",800,25000,100],
   ["Platinum",1500,50000,200], ["Diamond",2500,100000,350,"rare"],

@@ -1,4 +1,4 @@
-import { coin, esc, icon, num } from "./art.js";
+import { coin, esc, icon, num, rarityLabel } from "./art.js";
 import { activeBoosts, boostBonus, POTION_MINUTES } from "./items.js";
 import { gearSet, gearSets, gearSlots, baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, rodStats, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote, skinArt, skinHue } from "./equipment.js";
 import { buyItem, claimEmergencyBait, equipItems, game, purchaseLoadout } from "./save.js";
@@ -11,6 +11,10 @@ import { riftWater } from "./rift.js";
 import { syncStyledSelect } from "./controls.js";
 const weightRange = rod => rod.min ? `${num(rod.min)}–${num(rod.max)} กก.` : `สูงสุด ${num(rod.max)} กก.`;
 function productArt(kind, id) {
+  if (kind === "rod") {
+    const { skin } = equipped({ ...game.tackle, rod:id }).rod;
+    if (skin) return `<img class="gear-art" src="${skinArt(skin)}" style="filter:hue-rotate(${skinHue(skin.season)}deg)" alt="สกินที่ติดตั้งบนคันเบ็ด" decoding="async">`;
+  }
   if (kind === "bait" && id === "supply") {
     return `<span class="supply-art"><img src="${gearImage("bait", "box")}" alt=""><img src="${gearImage("bait", "tin")}" alt=""></span>`;
   }
@@ -33,10 +37,10 @@ function itemCard(kind, item) {
   const title = !owned && !affordable ? `ขาดอีก ${num(item.price - game.money)} G` : `${label} ${name}`;
   const pair = gearSets.find(set => set[kind] === item.id);
   const tag = pair ? (pair.featured ? "ใหม่ · " : "") + "ชุด" + catalog.rod.find(r => r.id === pair.rod).name : type;
-  const illustration = `<span class="item-type">${item.upgradeOf ? icon("stars") + " รุ่นพิเศษ" : tag}</span>${productArt(kind, item.id)}`;
+  const illustration = `<span class="item-type">${item.upgradeOf ? icon("stars") + " รุ่นพิเศษ" : tag}</span>${productArt(kind, item.id)}${isRod ? rarityLabel(item.rarity) : ""}`;
   return `<article class="shop-card" data-product="${item.id}" data-category="${kind}" data-equipped="${worn}"${item.upgradeOf ? ` data-upgrade="${item.upgradeOf}"` : ""}>
     ${isBait ? `<div class="item-display">${illustration}</div>`
-      : `<button type="button" class="item-display" data-preview="${item.id}" aria-label="ทดลองจัดชุด ${esc(name)}">${illustration}<span class="item-preview-icon">${icon("sliders")}</span></button>`}
+      : `<button type="button" class="item-display" data-preview="${item.id}" aria-label="ทดลองจัดชุด ${esc(name)}${isRod ? " ระดับ" + rarities[item.rarity] : ""}">${illustration}<span class="item-preview-icon">${icon("sliders")}</span></button>`}
     <div class="item-info"><h2>${esc(name)}</h2><p>${esc(facts)}</p>
       ${isRod ? `<small class="item-luck">${icon("stars")} โชค +${num(item.luck)}%${item.min ? ` · ${castBaitCost(item)} เหยื่อ` : ""}</small>` : ""}
     </div>
@@ -124,8 +128,6 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     if (!wear.isConnected) return;
     const { rod, lure, mod } = equipped({ ...game.tackle, ...current });
     for (const key of Object.keys(gearSlots)) body.querySelector(`[data-fit-art="${key}"]`).innerHTML = productArt(key, current[key]);
-    if (rod.skin) body.querySelector('[data-fit-art="rod"]').innerHTML =
-      `<img class="gear-art" src="${skinArt(rod.skin)}" style="filter:hue-rotate(${skinHue(rod.skin.season)}deg)" alt="สกินที่ติดตั้งบนคันเบ็ด" decoding="async">`;
     const { power, flex, strength, reel, protection } = rodStats(rod, mod);
     const luckBonus = boostBonus(activeBoosts(game.bag), "luck");
     const pair = gearSet(rod, lure);

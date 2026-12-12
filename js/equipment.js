@@ -1,9 +1,17 @@
 import { maxCatchWeightByStatus as maxWeight } from "./fish-rules.js";
 import { potions } from "./items.js";
 
+// Rod rarity follows purchase progression and stays independent of cosmetic tiers.
+const rodRarity = {
+  bamboo:"common", jade:"common", fiber:"rare", carbon:"rare",
+  phoenix:"epic", titanium:"epic", dragon:"legendary", hunter:"legendary",
+  abyss:"mythical", titan:"mythical", celestial:"secret", leviathan:"secret",
+  cosmic:"cosmic", sovereign:"cosmic"
+};
+
 // Luck is a bonus to the draw weights. Kilograms are measured after fish status.
 function rod(id, name, min, max, luck, price, color, tipY = 0.1, baitCost = 1) {
-  return { id, name, min, max, luck, price, color, tipY, baitCost };
+  return { id, name, rarity:rodRarity[id], min, max, luck, price, color, tipY, baitCost };
 }
 export const rods = [
   rod("bamboo", "ไม้ไผ่", 0, 500, 0, 0, "#d5aa60", 0.06),

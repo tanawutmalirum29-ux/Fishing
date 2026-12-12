@@ -17,9 +17,9 @@ export function fishArt(fish, eager = false) {
   const tint = tones[fish.status] || "saturate(1)";
   return `<img class="fish-art" src="./assets/fish/${portrait}.webp" alt="" decoding="async"${eager ? "" : ' loading="lazy"'} style="--tint:${tint}">`;
 }
-export function rarityLabel(rarity = "common") {
+export function rarityLabel(rarity = "common", label = "") {
   const key = Object.hasOwn(rarities, rarity) ? rarity : "common";
-  return `<span class="rarity ${key}"><i></i>${rarities[key]}</span>`;
+  return `<span class="rarity ${key}"><i></i>${label ? esc(label) + " · " : ""}${rarities[key]}</span>`;
 }
 export function card(fish, detail = "", action = "", eager = false) {
   const rarity = Object.hasOwn(rarities, fish.rarity) ? fish.rarity : "common";

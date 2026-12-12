@@ -1,8 +1,8 @@
 import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
 import { deadPricePercent, fishHP } from "./js/fish-rules.js";
-import { buffSchedule, compareGuideFish, fishAt, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
-import { beginCast, openRift, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
+import { buffSchedule, compareGuideFish, fishAt, rarities, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
+import { beginCast, openRift, changeSave, claimAdminGift, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage, skinArt, skinHue } from "./js/equipment.js";
 import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
@@ -453,7 +453,7 @@ function renderOutfit() {
   setArt(rodArt, rod.skin ? skinArt(rod.skin) : gearImage("rod", rod.id));
   rodArt.style.filter = rod.skin ? `hue-rotate(${skinHue(rod.skin.season)}deg)` : "";
   setArt($("dockLureArt"), gearImage("lure", lure.id));
-  $("dockRod").parentElement.title = "คันเบ็ด" + rod.name + " · ดูโอกาสตกปลา";
+  $("dockRod").parentElement.title = `คันเบ็ด${rod.name} · ${rarities[rod.rarity]}${rod.skin ? " · สกิน" + rarities[rod.skin.tier] : ""} · ดูโอกาสตกปลา`;
   $("dockLure").parentElement.title = "เหยื่อล่อ · " + lure.name;
   const stock = num(game.tackle.bait);
   $("dockBait").textContent = stock;
@@ -528,7 +528,7 @@ if (inRift() && !riftOpen(game.rift)) {
   locationId = "river";
   localStorage.setItem("lastLocation",locationId);
 }
-// Purge impossible saved species quests during startup, not only when opened.
+// Update legacy quests at startup and keep the progress on active goals.
 if (localStorage.getItem("quests")) await changeSave(() => quests());
 // If the player last visited a location other than the river, keep the river
 // splash art until the real saved scene is decoded instead of flashing blank.
@@ -630,6 +630,27 @@ window.addEventListener("pageshow", event => {
   tick();
   if (event.persisted) restoreRiftAttempt();
 });
+// Check independently of ranked play so new guests also get the gift.
+let checkingGift = false;
+async function checkGift() {
+  if (game.adminGift?.received || checkingGift || document.hidden) return;
+  checkingGift = true;
+  try {
+    const response = await fetch("./api/gift",{cache:"no-store",signal:AbortSignal.timeout(5000)});
+    if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
+    if (await claimAdminGift(await response.json())) {
+      sound("reward");
+      toast("รับของขวัญแล้ว · ปลดล็อกอุปกรณ์ สกิน และรูปโปรไฟล์ครบชุด");
+    }
+  } catch (error) {
+    // A static build or a failed request has no effect on an existing save.
+    if (error.name === "QuotaExceededError") toast("พื้นที่ไม่พอบันทึกของขวัญ");
+  } finally { checkingGift = false; }
+}
 const initialGift = await claimTimeBonus();
 if (initialGift > 0) $("walletAmount").parentElement.title = `รวมโบนัสเวลา ${num(initialGift)} G`;
 setInterval(async () => { const amount = await claimTimeBonus(); if (amount) toast(`ได้รับโบนัสเวลา ${num(amount)} G`); }, 60000);
+checkGift();
+window.addEventListener("online",checkGift);
+document.addEventListener("visibilitychange",checkGift);
+setInterval(checkGift,60000);

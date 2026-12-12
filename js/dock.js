@@ -1,10 +1,11 @@
 import { POTION_MINUTES } from "./items.js";
 import { deadPricePercent } from "./fish-rules.js";
 import { sound } from "./audio.js";
-import { card, esc, rarityOptions, icon, num } from "./art.js";
-import { buffSchedule, compareGuideFish, fishAt, locationList, sceneUrl, waterById } from "./locations.js";
+import { card, esc, fishArt, rarityOptions, icon, num } from "./art.js";
+import { buffSchedule, compareGuideFish, fishAt, locationList, rarities, sceneUrl, speciesByName, waterById } from "./locations.js";
+import { questFishName } from "./quest/questData.js";
 import { quests, reroll, rerollRemaining } from "./progression.js";
-import { closePanel, horizontalPanel, pagedPanel, panel, showFish, toast } from "./ui.js";
+import { closePanel, horizontalPanel, panel, showFish, toast } from "./ui.js";
 import { syncStyledSelect } from "./controls.js";
 
 const $ = id => document.getElementById(id);
@@ -80,19 +81,49 @@ export function guide(id, rarity = "all", query = "", anchor = 0) {
       () => guide(id, rarity, query, index), { closeReturnsToBack: true });
   };
 }
+function questCard(q) {
+  const target = Math.max(1,Number(q.target) || 1);
+  const done = Math.min(target,Number(q.progress) || 0);
+  const title = esc(q.description || q.desc);
+  const species = speciesByName.get(questFishName(q));
+  const location = species?.location || q.location;
+  const tier = species?.rarity || q.rarity;
+  const tone = Object.hasOwn(rarities,tier) ? tier : "general";
+  let art = '<img class="quest-float" src="./assets/ui/bobber.png" alt="">';
+  if (species) art = fishArt(species,true);
+  else if (q.location) art = `<img class="quest-scene" src="${sceneUrl(location)}" alt="">`;
+  else if (q.rarity) art = fishArt(fishAt("river").find(f => f.rarity === tier) || {},true);
+  else if (q.status) art = fishArt({name:"ปลากระดี่",status:q.status},true);
+  return `<article class="quest-item ${tone}">
+    <div class="quest-art">${art}</div>
+    <div class="quest-goal">
+      <span>${icon("geo-alt")} ${location ? waterById(location).name : "ทุกแหล่งน้ำ"}</span>
+      <h3>${title}</h3>
+      <div class="quest-rewards">
+        <span title="เงิน"><img src="./assets/ui/coin.png" alt="เงิน">${num(q.rewardMoney)}</span>
+        <span title="ค่าประสบการณ์ (XP)"><img src="./assets/ui/experience.svg" alt="ค่าประสบการณ์">${num(q.rewardXP)}</span>
+      </div>
+    </div>
+    <div class="quest-meta"><progress value="${done}" max="${target}" aria-label="${title}"></progress>
+      <small>${num(done)} / ${num(target)}</small></div>
+  </article>`;
+}
+
 export function showQuests() {
   sound("quest");
-  const tools = `<button class="soft-btn" id="rerollBtn">${icon("arrow-repeat")} สุ่มภารกิจใหม่</button>`;
-  const {pages} = pagedPanel("ภารกิจของฉัน", tools, "quest-grid", rows => rows.map(q => {
-    const target = Math.max(1, Number(q.target) || 1), done = Math.min(target, Number(q.progress || 0));
-    return `<div class="quest-item"><b>${esc(q.description || q.desc)}</b>
-      <div class="quest-meta"><span>${num(q.rewardMoney)} G · ${num(q.rewardXP)} XP</span><small>${num(done)} / ${num(target)}</small></div>
-      <progress value="${done}" max="${target}" aria-label="ความคืบหน้าภารกิจ"></progress></div>`;
-  }).join(""));
-  const refresh = () => pages.update(quests().filter(q => !q.completed), true);
-  refresh(); updateTimers();
+  const body = panel("ภารกิจของฉัน",`<div class="quest-toolbar">
+    <span>${icon("check-circle")} รับรางวัลอัตโนมัติเมื่อทำสำเร็จ</span>
+    <button type="button" class="soft-btn" id="rerollBtn">${icon("arrow-repeat")}<span>สุ่มภารกิจใหม่</span></button>
+    </div><div class="quest-grid" role="region" aria-label="รายการภารกิจ" tabindex="0"></div>`,{wide:true});
+  const list = body.querySelector(".quest-grid");
+  const refresh = () => {
+    list.innerHTML = quests().map(questCard).join("");
+    list.scrollTop = 0;
+    updateTimers();
+  };
+  refresh();
   $("rerollBtn").onclick = async () => {
-    if (await reroll()) { refresh(); updateTimers(); toast("สุ่มภารกิจใหม่แล้ว"); }
+    if (await reroll() && list.isConnected) { refresh(); sound("page"); }
   };
 }
 function countdown(ms) {
@@ -106,6 +137,6 @@ export function updateTimers() {
   if (rerollButton) {
     const ms = rerollRemaining();
     rerollButton.disabled = !!ms;
-    rerollButton.textContent = ms ? "สุ่มใหม่ได้ใน " + countdown(ms) : "สุ่มภารกิจใหม่";
+    writeText(rerollButton.querySelector("span"),ms ? "สุ่มใหม่ใน " + countdown(ms) : "สุ่มภารกิจใหม่");
   }
 }
