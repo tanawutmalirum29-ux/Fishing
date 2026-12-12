@@ -197,6 +197,20 @@ html[data-motion="low"] #battleFlash { animation: none; }
     .play-console .cast-btn { height: 32px; }
   }
 }
+/* Ultra-short landscape viewports must reserve a full strip of water for
+   the HUD and toolbar. Put the cast action beside the status instead of
+   spending three console rows; the reward text still gets full width. */
+@media (max-height: 360px) and (min-width: 500px) and (orientation: landscape) {
+  .play-console {
+    grid-template-columns: minmax(0,1fr) clamp(110px,34cqw,156px);
+    grid-template-rows: 32px 29px;
+    grid-template-areas: "state action" "hint hint";
+    gap: 1px 5px;
+    padding-block: 4px 5px;
+  }
+  .play-console .cast-btn { height: 30px; font-size: 12px; }
+  .session-state strong { font-size: 12px; }
+}
 @container water (width < 560px) or (height < 230px) {
   .scene-toolbar { inset: 7px 7px auto; gap: 6px; }
   .place-tag, .map-btn { font-size: clamp(11px,3.7cqw,13px); gap: 4px; padding: 3px 6px; }
@@ -231,7 +245,7 @@ html[data-motion="low"] #battleFlash { animation: none; }
 /* The existing short-water layout uses a 2x2 potion block at the left.
    On these viewports keep the HUD to its right, below the toolbar. */
 @container water (height < 155px) {
-  #fishBattleHud { bottom: 8px; }
+  #fishBattleHud { bottom: 4px; gap: 2px; padding-block: 2px; }
   .scene:has(#dockBoosts:not([hidden])) #fishBattleHud {
     --hud-width: min(180px,calc(100cqw - 139px));
     left: clamp(calc(132px + var(--hud-width)/2), var(--fish-x,53%), calc(100% - var(--hud-width)/2 - 5px));

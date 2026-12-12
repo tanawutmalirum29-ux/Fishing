@@ -545,7 +545,10 @@ class ScreenLayouts(unittest.TestCase):
                     function separate(a,b) {
                         const x = box(a), y = box(b);
                         if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom)
-                            issues.push(a + ' overlaps ' + b);
+                            issues.push(a + ' overlaps ' + b + ' ' + JSON.stringify({
+                                a:[x.left,x.top,x.width,x.height], b:[y.left,y.top,y.width,y.height],
+                                scene:[box('#scene').width,box('#scene').height]
+                            }));
                     }
                     let before;
                     for (const phase of ['ready','casting','waiting','reeling','caught','escaped']) {
