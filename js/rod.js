@@ -137,8 +137,19 @@ function draw() {
   ctx.fillStyle = "#b6b39a"; ctx.beginPath(); ctx.arc(.946*width,.947*height,2.1,0,2*Math.PI); ctx.fill();
 }
 portrait.addEventListener("load", draw);
-new ResizeObserver(draw).observe(canvas);
-window.addEventListener("resize", draw, { passive: true });
+// The scene determines the canvas size. Resizing the backing store during
+// observer delivery can cause a second layout in the same frame on WebKit.
+let redrawPending = false;
+function queueRedraw() {
+  if (redrawPending) return;
+  redrawPending = true;
+  requestAnimationFrame(() => {
+    redrawPending = false;
+    draw();
+  });
+}
+new ResizeObserver(queueRedraw).observe(canvas.parentElement);
+window.addEventListener("resize", queueRedraw, { passive: true });
 export function poseRod(next, tension = 0, motion = null) {
   fish = motion;
   state = next;
