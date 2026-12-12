@@ -45,21 +45,16 @@
 .rank-tabs { flex-wrap:wrap; gap:4px; }
 .rank-tabs button { flex:1 1 0; min-width:0; justify-content:center; padding-inline:6px; }
 .rank-tabs #tourSummary { flex-basis:100%; margin:0; font-size:clamp(10px,1vw,13px); line-height:1.3; }
-.tour-grid[data-list="rewards"] { --tile-height:116px; }
+.tour-grid[data-list="rewards"] { --tile-height:148px; }
 .tour-grid[data-list="history"] { --tile-height:174px; }
 .rank-reward { display:flex; flex-direction:column; justify-content:center; min-width:0; gap:5px;
   padding:clamp(8px,1.2vw,18px); border:1px solid var(--line); background:var(--card); border-radius:12px; }
 .rank-reward.current-reward { border-color:#b99549; background:#483923; }
 .rank-reward > div { min-width:0; }
-.reward-art { display:flex; flex:none; align-items:center; justify-content:center; gap:4px; }
-.reward-art .rank-badge { width:clamp(32px,5vh,58px); }
-.rank-reward img { display:block; object-fit:contain; width:calc(100% - 64px); max-width:160px; height:clamp(24px,5vh,58px); min-height:0; }
 .rank-reward small,.skin-option small { display:block; color:var(--muted); font-size:12px; }
 .rank-reward p,.rank-note { margin:2px 0; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
 .tour-grid:not([data-density="full"]) .rank-reward { flex-direction:row; align-items:center; padding:6px; }
-.tour-grid:not([data-density="full"]) .reward-art { flex-direction:column; width:48px; }
 .tour-grid:not([data-density="full"]) .rank-reward .rank-badge { width:42px; }
-.tour-grid:not([data-density="full"]) .rank-reward img { width:48px; height:24px; }
 .tour-grid[data-density="slim"] .rank-reward { gap:6px; }
 .tour-grid[data-density="slim"] .rank-reward strong { font-size:14px; }
 .tour-grid[data-density="slim"] .rank-reward p,.tour-grid[data-density="slim"] .rank-reward small { font-size:11px; line-height:1.3; }
@@ -93,18 +88,42 @@
   .rank-tabs button { min-height:28px; }
 }
 
-/* Reward catalog: only the insignia and rank name are visible until tapped. */
+/* Use the same reward icons in the catalog, payouts and season history. */
+.standing.self img, .rank-portraits img { width:30px; height:30px; border-radius:50%; flex:none; }
+.rank-portraits, .rank-loot, .rank-loot > span { display:flex; align-items:center; }
+.rank-portraits { gap:8px; margin:10px 0; font-size:14px; flex-wrap:wrap; }
+.rank-portraits img { width:36px; height:36px; border:1px solid #d8b873; }
+.rank-loot { --loot-size:24px; gap:5px; flex-wrap:wrap; justify-content:center; font:700 12px var(--mono); }
+.rank-loot > span { padding:3px 6px; gap:4px; color:#ffdf9c; white-space:nowrap; background:#081b2bb8; border-radius:7px; }
+.rank-loot img { width:var(--loot-size); height:var(--loot-size); object-fit:contain; }
+.rank-loot .loot-skin img { width:calc(var(--loot-size) * 1.9); }
+.rank-payout .rank-loot { --loot-size:clamp(26px,5vw,39px); font-size:clamp(12px,2.3vw,16px); }
+.rank-payout small { color:var(--muted); }
+.rank-reward:not(.rank-choice) .rank-loot { justify-content:flex-start; margin-top:4px; }
+.rank-reward .rank-loot { --loot-size:20px; font-size:11px; gap:4px; }
+.rank-reward .rank-loot > span { padding:2px 4px; gap:2px; }
 .tour-grid .rank-choice, .tour-grid:not([data-density="full"]) .rank-choice {
   display:flex; flex-direction:column; justify-content:center; align-items:center;
-  gap:5px; text-align:center; min-width:0; min-height:0; width:100%;
+  container:rank-card / size; gap:5px; text-align:center; min-width:0; min-height:0; width:100%;
   padding:7px; cursor:pointer; font-family:inherit; color:var(--ink);
   border:2px solid var(--line); border-radius:12px;
   background:var(--card); transition:border-color .15s ease,background .15s ease;
 }
-.rank-choice > .rank-badge,.tour-grid:not([data-density="full"]) .rank-choice > .rank-badge {
-  width:clamp(48px,7vh,76px);
+.rank-choice > .rank-badge { width:clamp(52px,8vh,80px); }
+.tour-grid[data-density="compact"] .rank-choice > .rank-badge { width:clamp(36px,6vh,55px); }
+.tour-grid[data-density="slim"] .rank-choice {
+  display:grid; grid-template-columns:auto auto; align-content:center; gap:3px 7px; padding:3px;
 }
+.tour-grid[data-density="slim"] .rank-choice .rank-badge { width:29px; justify-self:end; }
+.tour-grid[data-density="slim"] .rank-choice strong { justify-self:start; }
+.tour-grid[data-density="slim"] .rank-loot { grid-column:1/-1; --loot-size:16px; font-size:10px; }
 .rank-choice > strong { font-size:clamp(12px,1.4vw,17px); letter-spacing:.01em; line-height:1.2; }
+@container rank-card (min-height: 128px) {
+  .tour-grid[data-density] .rank-choice > .rank-badge { width:clamp(57px,45cqh,96px); }
+}
+@container rank-card (min-width: 266px) and (min-height: 128px) {
+  .rank-choice .rank-loot { --loot-size:22px; font-size:12px; }
+}
 .tour-grid .rank-choice.current-reward,.tour-grid:not([data-density="full"]) .rank-choice.current-reward {
   border-color:#c99b36; outline:2px solid #ffe6a1; outline-offset:-5px;
   background:linear-gradient(150deg,#483923,#154348);
@@ -124,15 +143,19 @@
 .rank-star-step.earned { border-color:#b99549; background:#483923; }
 .rank-payouts { display:grid; gap:7px; margin:10px 0 12px; }
 .rank-payout { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; }
-.rank-payout strong { font-size:14px; flex:0 0 80px; }
-.rank-payout img { display:block; width:72px; height:42px; object-fit:contain; }
-.rank-payout p { margin:0; font-size:13px; flex:1 1 160px; }
+.rank-payout strong { font-size:14px; flex:0 0 95px; white-space:nowrap; }
 .skin-option.incompatible { opacity:.52; cursor:not-allowed; }
 .skin-option.incompatible small { font-weight:600; }
 @media(max-width:580px) {
   .rank-detail-crest { gap:9px; }
+  .rank-payout { display:grid; grid-template-columns:auto 1fr; gap:4px; padding:6px; }
+  .rank-payout strong { font-size:13px; }
+  .rank-payout small { grid-area:1/2; justify-self:end; text-align:right; font-size:11px; }
+  .rank-payout .rank-loot { grid-column:1/-1; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:3px; }
+  .rank-payout .rank-loot > span { flex-direction:column; justify-content:center; gap:3px; padding:3px 1px; font-size:clamp(10px,3vw,13px); }
+  .rank-payout .loot-skin img { width:100%; height:42px; }
   .rank-star-step { --rank-star-size:10px; padding:6px 2px; }
-  .tour-grid[data-list="rewards"] { --tile-height:102px; }
+  .tour-grid[data-list="rewards"] { --tile-height:128px; }
 }
 @media(max-width:360px) {
   .rank-star-display { --rank-star-size:8px; }

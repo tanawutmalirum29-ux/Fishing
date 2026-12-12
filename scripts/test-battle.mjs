@@ -15,6 +15,29 @@ const waitFor = (b, move) => {
   assert.equal(b.outcome, null);
 };
 
+// Upgrades share one slot. Compare each pair with the same rod, lure and fish.
+{
+  const fight = id => createBattle(dash, {...basic,mod:mods.find(m => m.id === id)}, fixed);
+  const approximately = (a,b) => assert.ok(Math.abs(a-b) < 1e-8, a + " != " + b);
+  assert.equal(new Set(mods.map(m => m.id)).size,9);
+  for (const upgrade of mods.filter(m => m.upgradeOf)) {
+    const base = mods.find(item => item.id === upgrade.upgradeOf);
+    assert.ok(base.price < upgrade.price);
+    const effects = item => ["green","counter","power","protection"].filter(key => item[key]);
+    assert.deepEqual(effects(upgrade),effects(base));
+    assert.equal(effects(upgrade).length,1);
+  }
+  approximately(fight("pearl").stress,.66 * fresh().stress);
+  approximately(fight("cushion").stress,.70 * fresh().stress);
+  approximately(fight("guide").greenStart-fight("prism").greenStart,.01);
+  approximately(fight("solar").speed/fight("winch").speed,1.12/1.10);
+  approximately(fight("tide").counterWindow-fresh().counterWindow,.08);
+  approximately(fight("chrono").counterWindow-fresh().counterWindow,.10);
+  const fly = lures.find(l => l.id === "dragonfly");
+  const extra = createBattle(dash,{...basic,lure:fly,mod:mods.find(m => m.id === "chrono")},fixed);
+  approximately(extra.counterWindow-fresh().counterWindow,.26);
+}
+
 // Reach a real tell while pulling. Only one correctly timed pair of edges
 // earns progress. Pressing early, waiting too long and key repeat do not.
 function onTell() {

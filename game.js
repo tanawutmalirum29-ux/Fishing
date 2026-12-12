@@ -261,7 +261,11 @@ async function settleBattle(outcome) {
     toast("เลื่อนแรงค์เป็น " + landedRank.promoted);
     sound("podium");
     if (!reducedMotion()) $("catchReveal").animate([{filter:"brightness(1.65)"},{filter:"brightness(1)"}],{duration:650});
-  } else if (completed) { sound("reward"); toast(`ทำภารกิจสำเร็จ ${num(completed)} รายการ รับรางวัลแล้ว`); }
+  } else if (completed) {
+    sound("reward");
+    toast(game.completedDockQuests === completed ? "ภารกิจสำเร็จ · ปลดล็อกรูปโปรไฟล์หมึกมงกุฎ"
+      : `ทำภารกิจสำเร็จ ${num(completed)} รายการ รับรางวัลแล้ว`);
+  }
 }
 function act() {
   unlockAudio();

@@ -1,3 +1,4 @@
+import { cleanPlayerName, portraits, canWearPortrait, readPlayerProfile } from "./profiles.js";
 import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-season.js";
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
 import { catchXP, priceOf } from "./economy.js";
@@ -62,8 +63,9 @@ const FISH_STATS_VERSION = 1;
 function load() {
   const raw = stored("gameData", {});
   const resetStats = raw.fishStatsVersion !== FISH_STATS_VERSION;
-  return {
+  const state = {
     ...raw,
+    completedDockQuests: Math.max(0, Math.floor(finite(raw.completedDockQuests))),
     playerId: raw.playerId || "P" + Math.floor(Math.random() * 1e8).toString().padStart(8, "0"),
     money: finite(raw.money, 1500),
     bag: readBag(raw.bag),
@@ -86,6 +88,8 @@ function load() {
       maxRarity: rarityKeys.includes(raw.autoSell?.maxRarity) ? raw.autoSell.maxRarity : "common"
     }
   };
+  state.anglerProfile = readPlayerProfile(raw.anglerProfile, state);
+  return state;
 }
 
 export let game = load();
@@ -225,6 +229,15 @@ export function claimEmergencyBait() {
     return true;
   });
 }
+export function savePlayerProfile(name, avatar) {
+  return changeSave(state => {
+    const clean = cleanPlayerName(name);
+    if (!clean || !canWearPortrait(state, portraits.find(p => p.id === avatar))) return false;
+    state.anglerProfile = { name:clean, avatar };
+    return true;
+  });
+}
+
 export function equipSkin(rodId,key) {
   return changeSave(({ tackle }) => {
     if (!tackle.ownedRods.includes(rodId)) return false;

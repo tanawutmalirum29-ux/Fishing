@@ -1,5 +1,6 @@
 import { coin, esc, fishArt, icon, num } from "./art.js";
 import { sound } from "./audio.js";
+import { portraitSrc, portraits } from "./profiles.js";
 import { gearImage } from "./equipment.js";
 import { expeditionFish } from "./fish-data.js";
 import { POTION_MINUTES, timeLeft, activeBoosts, discoveries, expeditionRewards, potions } from "./items.js";
@@ -39,10 +40,12 @@ function targetCard(fish) {
 function rewardRow({goal, items, money}, progress) {
   const taken = game.bag.claimed.includes(goal);
   const ready = !taken && progress >= goal;
+  const avatar = portraits.find(p => p.expeditionGoal === goal);
+  const portrait = avatar ? `<img class="prize-portrait" src="${portraitSrc(avatar.id)}" alt="รูปโปรไฟล์${avatar.name}" title="รูปโปรไฟล์${avatar.name}">` : "";
   const prize = money ? `${coin} ${num(money)} G` : Object.entries(items).map(([id,n]) =>
     `<span title="${potions.find(p => p.id === id).name}">${bottle(id)} ×${n}</span>`).join("");
   return `<div class="expedition-reward">
-    <span>${goal} ชนิด</span><strong>${prize}</strong>
+    <span>${goal} ชนิด</span><strong>${prize}${portrait}</strong>
     <button type="button" data-reward="${goal}" ${ready ? "" : "disabled"}>
       ${taken ? "รับแล้ว" : ready ? "รับรางวัล" : icon("lock") + " " + progress + "/" + goal}
     </button></div>`;
@@ -111,7 +114,9 @@ export function initBag(screen) {
       const ok = id ? await usePotion(id) : await claimExpeditionReward(Number(button.dataset.reward));
       if (!ok) return toast("รายการเปลี่ยนไปแล้ว โปรดตรวจสอบกระเป๋าอีกครั้ง");
       sound("reward");
-      toast(id ? `${potions.find(p => p.id === id).name} · เพิ่มเวลา ${POTION_MINUTES} นาที` : "รับรางวัลหกสายน้ำแล้ว");
+      const avatar = portraits.find(p => p.expeditionGoal === Number(button.dataset.reward));
+      if (id) toast(`${potions.find(p => p.id === id).name} · เพิ่มเวลา ${POTION_MINUTES} นาที`);
+      else toast(avatar ? "ปลดล็อกรูปโปรไฟล์" + avatar.name + " แล้ว" : "รับรางวัลหกสายน้ำแล้ว");
     } catch (error) {
       console.warn("Bag update failed", error);
       toast("บันทึกรายการไม่สำเร็จ กรุณาลองอีกครั้ง");

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { fishPortrait } from "../js/portraits.js";
 import { riftSpecies } from "../js/rift.js";
 import { gearImage, gearSets, mods, skinArt, skinLuck } from "../js/equipment.js";
+import { portraits, portraitSrc } from "../js/profiles.js";
 import { potions } from "../js/items.js";
 import { expeditionFish } from "../js/fish-data.js";
 
@@ -74,7 +75,9 @@ for (const path of ["/", "/", "/index.html", "/shop", "/shop.html", "/storage", 
 }
 await html("/", { method: "HEAD" });
 for (const [name, mime] of [
-  ...mods.map(mod => [gearImage("mod", mod.id).slice(1), "image/svg+xml"]),
+  ...mods.map(mod => [gearImage("mod", mod.id).slice(1), "image/webp"]),
+  ...portraits.map(p => [portraitSrc(p.id).slice(1), p.id === "angler" ? "image/png" : "image/svg+xml"]),
+  ["/assets/season/rift-ticket.svg", "image/svg+xml"],
   ["/favicon.ico", "image/x-icon"],
   ["/favicon-32.png", "image/png"],
   ["/apple-touch-icon.png", "image/png"]

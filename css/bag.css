@@ -114,6 +114,11 @@
 .expedition-reward strong, .expedition-reward strong span { display: flex; align-items: center; gap: 4px; color: var(--gold); }
 .expedition-reward strong { gap: 10px; }
 .expedition-reward img:not(.coin) { width: 26px; height: 26px; object-fit: contain; }
+.prize-portrait { border-radius: 50%; border: 1px solid var(--gold); }
+@container bag (width < 330px) or (height < 420px) {
+  .expedition-reward strong img:not(.coin) { width: 19px; height: 19px; }
+  .expedition-reward strong span { gap: 1px; }
+}
 .expedition-reward button { min-width: 80px; min-height: 28px; padding: 3px 6px; color: #072c29; background: var(--green); font-size: 13px; }
 .expedition-reward button:disabled { background: #102639; color: var(--muted); }
 .potion-help { display: grid; gap: 6px; margin: 14px 0; }

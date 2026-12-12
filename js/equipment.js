@@ -47,7 +47,12 @@ export const mods = [
   { id:"standard", name:"มาตรฐาน", price:0, effect:"ไม่มีโบนัส" },
   { id:"cushion", name:"สายถนอมปลา", price:2500, effect:"ลดการเสียเลือด 30%", protection:30 },
   { id:"guide", name:"ไกด์นำสาย", price:4500, effect:"ขยายแถบเขียว 5%", green:.05 },
-  { id:"winch", name:"รอกกำลัง", price:8500, effect:"พลังดึง +10%", power:10 }
+  { id:"winch", name:"รอกกำลัง", price:8500, effect:"พลังดึง +10%", power:10 },
+  { id:"tide", name:"นาฬิกาคลื่น", price:12000, effect:"สวนกลับ +0.08 วิ", counter:.08 },
+  { id:"pearl", name:"สายไข่มุก", price:150000, effect:"ลดการเสียเลือด 34%", protection:34, upgradeOf:"cushion" },
+  { id:"chrono", name:"นาฬิกาดารา", price:225000, effect:"สวนกลับ +0.10 วิ", counter:.10, upgradeOf:"tide" },
+  { id:"prism", name:"ไกด์ดวงดาว", price:450000, effect:"ขยายแถบเขียว 6%", green:.06, upgradeOf:"guide" },
+  { id:"solar", name:"รอกมังกรเพลิง", price:850000, effect:"พลังดึง +12%", power:12, upgradeOf:"winch" }
 ];
 export function rodStats(rod, mod) {
   const [power, flex, strength, reel] = battleStats[rod.id];
@@ -111,7 +116,7 @@ export function baitRefillInterval(level) {
 }
 export const BAIT_PER_LEVEL = 2;
 export const baitLimit = level => STARTER_BAIT + BAIT_PER_LEVEL * (Math.max(1, Math.floor(level)) - 1);
-export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.${kind === "mod" ? "svg" : "webp"}`;
+export const gearImage = (kind, id) => `./assets/tackle/${kind}-${id}.webp`;
 export const skinLuck = { rare:2, epic:4, legendary:6, mythical:8, secret:10, cosmic:12 };
 // Each seasonal cosmetic belongs to exactly one rod model, not a universal attachment.
 export const skinRod = Object.freeze({

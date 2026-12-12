@@ -43,9 +43,18 @@ Run `node scripts/test-battle.mjs` for input, gear and timing regressions. The s
 
 ## Tackle and bait
 
-The shop has 14 permanent rods, 15 permanent lures, three optional attachments, four bait packs and four timed potions. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the selected items in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts. Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+The shop has 14 permanent rods, 15 permanent lures, eight optional attachments, four bait packs and four timed potions. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the selected items in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts. Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
 
-Each rod has one attachment slot. All players start with the standard setup at no cost. Attachments are permanent and work with every rod. The protective line (2,500 G) reduces remaining damage by 30% after rod flexibility. The line guide (4,500 G) widens the green band by five percentage points. The power reel (8,500 G) adds ten percentage points to pulling power. Switching attachments preserves rod and lure set bonuses.
+Each rod has one attachment slot with a free standard setup. Attachments are permanent, switchable and compatible with every rod. A special version replaces the regular version and can be bought directly. Rod, lure and matching set bonuses still apply. The shop purchase button adds an item to the collection. The fitting room can buy and equip a complete selection in one action.
+
+| Effect | Regular | Special |
+| --- | --- | --- |
+| Reduce damage remaining after rod flexibility | สายถนอมปลา · 30% · 2,500 G | สายไข่มุก · 34% · 150,000 G |
+| Widen the green band | ไกด์นำสาย · 5 percentage points · 4,500 G | ไกด์ดวงดาว · 6 points · 450,000 G |
+| Increase pulling power | รอกกำลัง · +10% · 8,500 G | รอกมังกรเพลิง · +12% · 850,000 G |
+| Extend the Perfect Counter window | นาฬิกาคลื่น · +0.08 s · 12,000 G | นาฬิกาดารา · +0.10 s · 225,000 G |
+
+Run `node scripts/simulate-attachments.mjs` to compare all nine options with the same 3,744 fish and movement seeds per option. Six loadouts visit each of 13 waters, with decisions every 120–480 ms. The report includes fight time per cast, HP among landed fish and gross sales per cast. Times exclude casting, waiting and the interval between attempts. Gear prices and bait costs are excluded.
 
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes at level 1, decreasing by approximately 7–8 seconds per level to a minimum of 90 seconds at level 30. Offline refills use the interval saved with the timer. Legacy five-minute timers settle elapsed time at the old rate before converting the remaining fraction to the current level's interval; level-ups also preserve that fraction. The shop displays actual bait stock / automatic refill limit (for example, 44/32), including when players buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 
@@ -99,6 +108,12 @@ A Money bottle recovers its price at 4,000 G of base sales from affected casts. 
 
 The second table in the simulation isolates each other potion. Bamboo and Wood earn about 1,272 extra catch XP from a single XP bottle. A Weight bottle raises average catch weight by about 11% on Bamboo and 3% on Sovereign with Giant. For Titanium and Control, Luck moves the share of Epic or better catches from 19.42% to 21.97%. The Weight and Luck prices aim for a small gold gain with this midgame pair, while earlier players can try both via the expedition rewards.
 
+## Player profile
+
+Tap the top-right portrait, choose **แก้ไข**, enter a display name of 1–20 characters and select a portrait. Press **บันทึกโปรไฟล์** to update the header and your own entry in the simulated standings. This profile is stored in the local game save. It leaves the sign-in account and player ID unchanged.
+
+The angler, sailor cat, penguin and diver are available immediately. Tap a locked portrait to see the requirement. Finishing a dock quest since this update unlocks the octopus, claiming the first Six Waters reward unlocks the turtle, and collecting ten species unlocks the otter. Season payouts unlock the captain from Bronze, the koi from Gold and the sea king at Poseidon. Existing collection records and season receipts count. Portraits are cosmetic.
+
 ## Rank seasons and the Forbidden Sea
 
 The seasonal screen is playable in Guest mode with four tabs: standings, missions,
@@ -125,10 +140,10 @@ All ranks from Bronze through Master have three rainbow winged-star steps.
 Grandmaster has five at **5,000 / 5,200 / 5,400 / 5,600 / 5,800 RP**;
 Poseidon is the highest rank with three stars at **6,000 / 6,500 / 7,000 RP**,
 requiring a Top-100 finish to enter. The star sprite is reused from this
-account's ZombiesVsTowers game. The compact rewards overview displays only
-eight rank insignia and their names; the current rank is highlighted. Tap
-a rank to inspect its star thresholds and individual reward brackets. All
-earlier rank minimums and reward amounts remain unchanged.
+account's ZombiesVsTowers game. The rewards tab highlights the current rank and shows reward icons
+and counts for each rank. Poseidon previews the lowest payout with a plus sign.
+Tap the badge to inspect all three placement brackets, star thresholds,
+rod compatibility and portrait unlocks. Payout history uses the same artwork.
 
 Players must land at least one regular fish during a season to receive its reward.
 Only the final eligible reward bracket is paid. The guest leaderboard uses 120

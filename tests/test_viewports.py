@@ -201,7 +201,7 @@ class ScreenLayouts(unittest.TestCase):
         self.resize(390, 720)
         self.page.goto(self.url + "shop.html")
         grid = self.page.locator("#shopGrid")
-        for kind, count in [("rod", 14), ("lure", 15), ("boost", 4), ("bait", 4)]:
+        for kind, count in [("rod", 14), ("lure", 15), ("mod", 9), ("boost", 4), ("bait", 4)]:
             self.page.locator(f'[data-kind="{kind}"]').click()
             cards = grid.locator("[data-product]")
             expect(cards).to_have_count(count)
@@ -210,12 +210,17 @@ class ScreenLayouts(unittest.TestCase):
             self.assertTrue(cards.locator("img:not(.coin)").evaluate_all(
                 "(els) => Promise.all(els.map(i => i.decode())).then(() => els.every(i => i.naturalWidth > 0))"
             ))
-            self.assert_rail(grid, kind in ("rod", "lure"))
-            if kind in ("rod", "lure"):
+            self.assert_rail(grid, kind in ("rod", "lure", "mod"))
+            if kind in ("rod", "lure", "mod"):
                 cards.last.scroll_into_view_if_needed()
                 expect(cards.last).to_be_in_viewport()
                 self.assertGreater(grid.evaluate("el => el.scrollLeft"), 0)
                 self.assert_fits(COMMON + CONTROLS["shop.html"])
+            if kind == "mod":
+                self.resize(1280,742)
+                self.assert_rail(grid, False)
+                self.assert_fits(COMMON + CONTROLS["shop.html"])
+                self.resize(390,720)
         expect(self.page.locator("#shopPager")).to_have_count(0)
         for width, height in VIEWPORTS:
             with self.subTest(bait_viewport=(width,height)):

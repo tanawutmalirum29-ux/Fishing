@@ -158,6 +158,11 @@ class FishingFlows(unittest.TestCase):
         self.land_fish()
         state = self.saved()
         self.assertEqual(state["money"], 1600)
+        self.assertEqual(state["completedDockQuests"], 1)
+        self.page.locator("#profileButton").click()
+        self.page.locator("#editProfile").click()
+        expect(self.page.locator('[data-portrait="octopus"]')).to_have_attribute("data-locked", "false")
+        self.page.locator("#dialogClose").click()
         self.assertEqual(state["tackle"]["bait"], 9)
         self.assertEqual(state["totalCasts"]["value"], 1)
         fish = state["inventory"][0]
@@ -425,7 +430,7 @@ class FishingFlows(unittest.TestCase):
         self.seed({"gameData": {"money": 7200}})
         page = self.page
         page.goto(self.url + "#shop/mod")
-        expect(page.locator('[data-category="mod"].shop-card')).to_have_count(4)
+        expect(page.locator('[data-category="mod"].shop-card')).to_have_count(9)
         page.locator('[data-preview="cushion"]').click()
         expect(page.locator(".battle-stats")).to_contain_text("30%")
         page.locator('[data-fit="rod"]').select_option("jade")
@@ -446,6 +451,30 @@ class FishingFlows(unittest.TestCase):
         page.locator('[data-item="cushion"]').click()
         expect(page.locator('[data-item="cushion"]')).to_have_attribute("data-action", "worn")
         self.assertEqual(self.saved()["tackle"]["mod"], "cushion")
+
+    def test_upgraded_mod_equips_alone_and_survives_reload(self):
+        self.seed({"gameData": {"money": 1000000}})
+        page = self.page
+        page.goto(self.url + "#shop/mod")
+        page.locator('[data-preview="chrono"]').click()
+        expect(page.locator(".battle-stats")).to_contain_text("+0.10")
+        page.locator("#wearSet").click()
+        expect(page.locator("#clubDialog")).not_to_be_visible()
+        page.locator('[data-item="pearl"]').click()
+        expect(page.locator('[data-item="pearl"]')).to_have_attribute("data-action", "equip")
+        self.assertEqual(self.saved()["tackle"]["mod"], "chrono")
+        page.locator('[data-item="pearl"]').click()
+        expect(page.locator('[data-item="pearl"]')).to_have_attribute("data-action", "worn")
+        self.assertEqual(self.saved()["money"], 625000)
+        self.assertCountEqual(self.saved()["tackle"]["ownedMods"], ["standard","chrono","pearl"])
+        page.reload()
+        expect(page.locator('[data-item="chrono"]')).to_have_attribute("data-action", "equip")
+        page.locator('[data-preview="pearl"]').click()
+        expect(page.locator(".battle-stats")).to_contain_text("34%")
+        expect(page.locator(".battle-stats")).not_to_contain_text("สวนกลับ")
+        page.locator("#dialogClose").click()
+        page.locator('nav a[href="#game"]').click()
+        expect(page.locator("#dockModArt")).to_have_attribute("src", "./assets/tackle/mod-pearl.webp")
 
     def test_touch_before_game_load_and_after_load(self):
         context = self.browser.new_context(viewport={"width":1024,"height":690}, has_touch=True, is_mobile=True)

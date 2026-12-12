@@ -33,8 +33,8 @@ function itemCard(kind, item) {
   const title = !owned && !affordable ? `ขาดอีก ${num(item.price - game.money)} G` : `${label} ${name}`;
   const pair = gearSets.find(set => set[kind] === item.id);
   const tag = pair ? (pair.featured ? "ใหม่ · " : "") + "ชุด" + catalog.rod.find(r => r.id === pair.rod).name : type;
-  const illustration = `<span class="item-type">${tag}</span>${productArt(kind, item.id)}`;
-  return `<article class="shop-card" data-product="${item.id}" data-category="${kind}" data-equipped="${worn}">
+  const illustration = `<span class="item-type">${item.upgradeOf ? icon("stars") + " รุ่นพิเศษ" : tag}</span>${productArt(kind, item.id)}`;
+  return `<article class="shop-card" data-product="${item.id}" data-category="${kind}" data-equipped="${worn}"${item.upgradeOf ? ` data-upgrade="${item.upgradeOf}"` : ""}>
     ${isBait ? `<div class="item-display">${illustration}</div>`
       : `<button type="button" class="item-display" data-preview="${item.id}" aria-label="ทดลองจัดชุด ${esc(name)}">${illustration}<span class="item-preview-icon">${icon("sliders")}</span></button>`}
     <div class="item-info"><h2>${esc(name)}</h2><p>${esc(facts)}</p>
@@ -144,7 +144,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     ];
     body.querySelector("#fitStats").innerHTML = `<dl class="fit-stats">${stats.map(([key, value]) =>
       `<div><dt>${key}</dt><dd>${value}</dd></div>`).join("")}</dl>
-      <p class="fit-note battle-stats">พลัง +${power}% · ยืดหยุ่น +${flex}% · ทน +${strength}% · รอก +${reel}% · ลดเสียเลือด ${num(protection * 100)}%${mod.green ? " · " + mod.effect : ""}</p>
+      <p class="fit-note battle-stats">พลัง +${power}% · ยืดหยุ่น +${flex}% · ทน +${strength}% · รอก +${reel}% · ลดเสียเลือด ${num(protection * 100)}%${mod.green || mod.counter ? " · " + mod.effect : ""}</p>
       ${lure.effect ? `<p class="fit-effect">${icon("stars")} ${esc(lure.effect)}</p>` : ""}
       ${pair ? `<p class="fit-effect pair-effect">โบนัสชุด · ${pair.effect}</p>` : hint ?
         `<button type="button" class="fit-effect pair-effect" id="tryPair" ${pending ? "disabled" : ""}>ลองจับคู่${pairName} · ${hint.effect}</button>` : ""}`;
@@ -239,7 +239,7 @@ export function initShop(screen) {
         : grid.querySelector(`[data-item="${itemId}"]:not(:disabled)`) || grid.querySelector(`[data-preview="${itemId}"]`);
       next?.focus({ preventScroll: true });
     }
-  }, { singlePage: () => kind === "bait" || kind === "boost" || kind === "mod" });
+  }, { singlePage: () => kind === "bait" || kind === "boost" });
   function clock() {
     if (!screen.isConnected) return;
     const { bait, nextBaitAt } = game.tackle;

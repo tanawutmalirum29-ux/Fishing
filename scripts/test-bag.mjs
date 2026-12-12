@@ -95,13 +95,16 @@ assert.deepEqual(save.game.bag.expiresAt,{});
 // Even a sold target counts. Claim each threshold only once, across documents.
 await save.changeSave(s => { s.museum = {}; });
 assert.equal(await save.claimExpeditionReward(1),false);
+assert.equal(await save.savePlayerProfile("ชาวประมง","turtle"),false);
 for (const [i,fish] of expeditionFish.entries()) {
   await save.changeSave(s => save.recordCatch(s,{ ...fish, weight:fish.minWeight*5, status:"ธรรมดา" }));
   assert.equal(discoveries(save.game.museum),i+1);
   if (![1,3,6].includes(i+1)) continue;
   const before = save.game.money;
   assert.ok(await save.claimExpeditionReward(i+1));
+  if (!i) assert.equal(await save.savePlayerProfile("ชาวประมง","turtle"),true);
   assert.equal(await other.claimExpeditionReward(i+1),false);
+  assert.equal(other.game.anglerProfile.avatar,"turtle");
   assert.equal(other.game.money,before + (i === 5 ? 125000 : 0));
 }
 assert.deepEqual(save.game.bag.items,{money:1,xp:1,weight:2,luck:2});

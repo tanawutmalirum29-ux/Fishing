@@ -91,5 +91,6 @@ export function progressCatch(state, catchItem) {
     completed++;
   });
   localStorage.setItem("quests", JSON.stringify(tasks));
+  state.completedDockQuests = (state.completedDockQuests || 0) + completed;
   return completed;
 }

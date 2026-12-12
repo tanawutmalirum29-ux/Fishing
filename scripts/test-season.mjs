@@ -6,6 +6,7 @@ import {
 } from "../js/rank-season.js";
 import { equipped, readTackle, skinRod } from "../js/equipment.js";
 import { riftOpen, RIFT_ATTEMPTS, RIFT_COST, RIFT_DURATION } from "../js/rift.js";
+import { cleanPlayerName, readPlayerProfile, portraits, canWearPortrait } from "../js/profiles.js";
 import { priceOf } from "../js/economy.js";
 
 let checks = 0;
@@ -19,6 +20,28 @@ function stateAt(id = 0) {
   settleSeason(state,seasonStart(id));
   return state;
 }
+
+check("profile unlocks follow permanent rewards and reject invalid or unearned choices", () => {
+  const state = { ...stateAt(), bag:{claimed:[]}, museum:{} };
+  const allowed = id => canWearPortrait(state,portraits.find(p => p.id === id));
+  assert.equal(portraits.filter(p => allowed(p.id)).length,4);
+  for (const avatar of ["tide","octopus","unknown","../art"]) {
+    assert.deepEqual(readPlayerProfile({name:"  ปลา   สวย ",avatar},state),{name:"ปลา สวย",avatar:"angler"});
+  }
+  state.completedDockQuests = 1;
+  assert.ok(allowed("octopus"));
+  state.bag.claimed.push(1);
+  assert.ok(allowed("turtle"));
+  state.museum = Object.fromEntries(Array.from({length:10},(_,i) => [i,{count:1}]));
+  assert.ok(allowed("otter"));
+  state.rankWallet.history.push({rank:"Bronze"});
+  assert.ok(allowed("captain") && !allowed("koi"));
+  state.rankWallet.history.push({rank:"Gold"});
+  assert.ok(allowed("koi") && !allowed("tide"));
+  assert.equal(cleanPlayerName("  \u200b\u200d   "),"");
+  assert.equal(cleanPlayerName("ปิ".repeat(20)),"ปิ".repeat(20));
+  assert.equal(cleanPlayerName("ปิ".repeat(21)),"");
+});
 
 check("UTC season boundaries and year labels", () => {
   assert.equal(seasonId(seasonStart(0)-1),-1);

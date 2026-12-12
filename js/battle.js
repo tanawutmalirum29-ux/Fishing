@@ -25,7 +25,7 @@ export function createBattle(fish, gear, random = Math.random) {
   const { power, flex, strength: durability, reel, protection } = rodStats(gear.rod, gear.mod);
   const pair = gearSet(gear.rod, gear.lure);
   const greenBonus = (gear.lure.id === "control" ? gear.lure.bonus : 0) + (pair?.green || 0) + (gear.mod?.green || 0);
-  const counterBonus = (gear.lure.id === "dragonfly" ? gear.lure.bonus : 0) + (pair?.counter || 0);
+  const counterBonus = (gear.lure.id === "dragonfly" ? gear.lure.bonus : 0) + (pair?.counter || 0) + (gear.mod?.counter || 0);
   const rift = fish.location === riftWater.id;
   const difficulty = tier / 6;
   const baseStart = .37 + .13*difficulty - greenBonus;

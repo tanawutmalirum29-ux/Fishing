@@ -186,7 +186,7 @@ class StyledControls(unittest.TestCase):
         expect(page.locator('[data-fit="rod"] + button')).to_be_focused()
         for slot, value, art in [
             ('[data-fit="lure"]', 'dragonfly', 'lure-dragonfly.webp'),
-            ('[data-fit="mod"]', 'cushion', 'mod-cushion.svg'),
+            ('[data-fit="mod"]', 'cushion', 'mod-cushion.webp'),
             ('#fitWater', 'skyrealm', 'skyrealm.webp'),
         ]:
             trigger = page.locator(slot + ' + button')

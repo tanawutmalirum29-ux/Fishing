@@ -1,4 +1,5 @@
 import { esc, icon, num } from "./js/art.js";
+import { portraitSrc, rankPortraits } from "./js/profiles.js";
 import { sound } from "./js/audio.js";
 import { equipped, skinArt, skinHue, skinLuck, skinTheme, skinRod, rods } from "./js/equipment.js";
 import { fishingPool, rarities } from "./js/locations.js";
@@ -23,11 +24,14 @@ function wingedStars(n) {
   return `<span class="winged-stars-five" role="img" aria-label="5 ดาวรุ้งติดปีก">${Array.from({length:5},() =>
     `<span class="winged-stars" style="--star-count:1" aria-hidden="true"></span>`).join("")}</span>`;
 }
-function rewardText(r) {
-  const items = [num(r.gold) + " G", "เหยื่อ " + num(r.bait)];
-  if (r.skin) items.push("สกิน" + rarities[r.skin] + " (เฉพาะเบ็ด" + rods.find(rod => rod.id === skinRod[r.skin])?.name + ")");
-  if (r.tickets) items.push("ตั๋ว " + r.tickets + " ใบ");
-  return items.join(" · ");
+function rewardIcons(reward, season, minimum = false) {
+  const iconCount = (src, label, count) => `<span title="${label}"><img src="${src}" alt="${label}"><b>${num(count)}${minimum ? "+" : ""}</b></span>`;
+  const items = [iconCount("./assets/ui/coin.png","เงิน",reward.gold),
+    iconCount("./assets/tackle/bait-pocket.webp","เหยื่อ",reward.bait)];
+  if (reward.tickets) items.push(iconCount("./assets/season/rift-ticket.svg","ตั๋ว",reward.tickets));
+  if (reward.skin) items.push(`<span class="loot-skin" title="สกิน${rarities[reward.skin]}">
+    <img src="${skinArt({tier:reward.skin})}" style="filter:hue-rotate(${skinHue(season)}deg)" alt="สกิน${rarities[reward.skin]}"></span>`);
+  return `<span class="rank-loot">${items.join("")}</span>`;
 }
 function countdown(ms) {
   const s = Math.max(0,Math.ceil(ms/1000));
@@ -116,8 +120,10 @@ function rankRewardDialog(name) {
     <h3>รางวัลเมื่อปิดฤดูกาล</h3>
     <div class="rank-payouts">${payouts.map(p => `<div class="rank-payout">
       <strong>${p.label ? "อันดับ " + p.label : name}</strong>
-      ${p.skin ? `<img src="${skinArt({tier:p.skin})}" style="filter:hue-rotate(${skinHue(game.season.id)}deg)" alt="สกินเบ็ดประจำรางวัล">` : ""}
-      <p>${rewardText(p)}</p></div>`).join("")}</div>
+      ${rewardIcons(p,game.season.id)}
+      ${p.skin ? `<small>เฉพาะเบ็ด${esc(rods.find(rod => rod.id === skinRod[p.skin]).name)}</small>` : ""}</div>`).join("")}</div>
+    <div class="rank-portraits"><strong>รูปโปรไฟล์ที่ปลดล็อก</strong>${rankPortraits(name).map(item =>
+      `<img src="${portraitSrc(item.id)}" alt="${item.name}" title="${item.name} · ${item.rank}">`).join("")}</div>
     <p class="rank-note">รับเฉพาะชุดรางวัลของอันดับสุดท้ายเมื่อฤดูกาลจบ และต้องจับปลาสำเร็จอย่างน้อย 1 ตัว</p>`;
   panel("รายละเอียดแรงค์ " + name,body,{wide:true});
 }
@@ -147,7 +153,9 @@ export function initTournament(root = document) {
     let cards;
     if (tab === "standings") {
       summary.textContent = "คู่แข่งจำลอง · เข้า Top 100 " + num(Math.max(POSEIDON_MIN_RP,cutoff+1)) + " RP";
-      cards = board.map((p,i) => `<article class="standing${p.self ? " self" : ""}"><span class="rank">${i+1}</span><strong>${p.self && game.rankWallet.pearl ? "✦ " : ""}${esc(p.name)}</strong><span>${num(p.rp)} RP</span></article>`);
+      cards = board.map((p,i) => `<article class="standing${p.self ? " self" : ""}"><span class="rank">${i+1}</span>
+        ${p.self ? `<img src="${portraitSrc(game.anglerProfile.avatar)}" alt="">` : ""}
+        <strong>${p.self && game.rankWallet.pearl ? "✦ " : ""}${esc(p.self ? game.anglerProfile.name || p.name : p.name)}</strong><span>${num(p.rp)} RP</span></article>`);
       if (!cards.length) cards.push('<article class="standing">จับปลาตัวแรกเพื่อเริ่มฤดูกาล</article>');
     } else if (tab === "missions") {
       summary.textContent = "สำเร็จแล้วรับ RP อัตโนมัติ · รวม " + num(missions.reduce((sum,m) => sum + m.rp,0)) + " RP";
@@ -158,10 +166,14 @@ export function initTournament(root = document) {
       });
     } else if (tab === "rewards") {
       summary.textContent = season.landed ? "รับหนึ่งชุดตามอันดับเมื่อปิดฤดูกาล" : "จับปลาสำเร็จอย่างน้อย 1 ตัวเพื่อรับรางวัลปิดฤดูกาล";
-      cards = rankNames.map(name => `<button type="button" class="rank-reward rank-choice${name === reward.name ? " current-reward" : ""}" data-rank="${name}" aria-current="${name === reward.name ? "true" : "false"}" aria-label="ดูรายละเอียดและรางวัลแรงค์ ${name}">${rankBadge(name)}<strong>${name}</strong></button>`);
+      cards = [...tiers,podium.at(-1)].map(p => {
+        const { name } = p;
+        return `<button type="button" class="rank-reward rank-choice${name === reward.name ? " current-reward" : ""}" data-rank="${name}" aria-current="${name === reward.name ? "true" : "false"}" aria-label="ดูรายละเอียดและรางวัลแรงค์ ${name}">${rankBadge(name)}<strong>${name}</strong>
+          ${rewardIcons(p,season.id,name === "Poseidon")}</button>`;
+      });
     } else {
       summary.textContent = "ผลปิดฤดูกาลบนเครื่องนี้";
-      cards = game.rankWallet.history.map(h => `<article class="rank-reward">${rankBadge(h.rank)}<div><small>${seasonLabel(h.id)} · #${num(h.place)}</small><strong>${esc(h.rank)} · ${num(h.rp)} RP</strong><p>รับแล้ว · ${rewardText(historyReward(h))}</p></div></article>`);
+      cards = game.rankWallet.history.map(h => `<article class="rank-reward">${rankBadge(h.rank)}<div><small>${seasonLabel(h.id)} · รับแล้ว · #${num(h.place)}</small><strong>${esc(h.rank)} · ${num(h.rp)} RP</strong>${rewardIcons(historyReward(h),h.id)}</div></article>`);
       if (!cards.length) cards.push('<article class="rank-reward"><div><strong>ฤดูกาลแรกของคุณ</strong><p>ผลอันดับและรางวัลจะบันทึกที่นี่เมื่อปิดฤดูกาล</p></div></article>');
     }
     grid.dataset.list = tab;
