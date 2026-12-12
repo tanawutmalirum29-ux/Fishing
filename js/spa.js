@@ -7,9 +7,8 @@ import { collection } from "./collection.js";
 import { initShop } from "./shop.js";
 import { initBag } from "./bag.js";
 import { initTournament } from "../tournament.js";
-import { initUI, closePanel, setActivePage } from "./ui.js";
+import { initUI, closePanel, setActivePage, toast } from "./ui.js";
 import { saveReady, saveWritesPending } from "./save.js";
-import { toast } from "./ui.js";
 
 initUI();
 await saveReady;

@@ -147,7 +147,9 @@ export function changeSave(edit) {
     return result;
   }
   pendingWrites++;
-  return Promise.resolve().then(() => withSaveLock(change)).finally(() => { pendingWrites--; });
+  // Preserve the existing save-lock acquisition order.
+  try { return withSaveLock(change).finally(() => { pendingWrites--; }); }
+  catch (error) { pendingWrites--; throw error; }
 }
 export const saveReady = changeSave(() => {});
 window.addEventListener("storage", event => {

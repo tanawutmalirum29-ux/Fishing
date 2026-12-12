@@ -3,7 +3,7 @@
 .play-console {
   display: grid;
   grid-template-columns: minmax(0,1fr) clamp(165px,26cqw,280px);
-  grid-template-rows: 28px 36px;
+  grid-template-rows: 32px 36px;
   grid-template-areas: "state action" "hint action";
   align-items: center;
   column-gap: clamp(10px,2.2cqw,26px);
