@@ -4,7 +4,7 @@ import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./
 import { catchXP, priceOf } from "./economy.js";
 import { activeBoosts, boostBonus, POTION_MS, discoveries, expeditionRewards, potions, readBag } from "./items.js";
 import { fishHP, fishStatuses } from "./fish-rules.js";
-import { catalog, gearSlots, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
+import { catalog, gearSlots, skinRod, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
 export { priceOf };
@@ -185,16 +185,46 @@ export function usePotion(id) {
     return true;
   });
 }
+function payExpeditionReward(state,reward) {
+  const { items, claimed } = state.bag;
+  if (claimed.includes(reward.goal)) return false;
+  const grants = Object.entries(reward.items || {});
+  if (grants.some(([id,n]) => !Number.isSafeInteger((items[id] || 0) + n))) return false;
+  for (const [id,n] of grants) items[id] = (items[id] || 0) + n;
+  state.money += reward.money || 0;
+  claimed.push(reward.goal);
+  return true;
+}
 export function claimExpeditionReward(goal) {
   return changeSave(state => {
     const reward = expeditionRewards.find(r => r.goal === goal);
-    const { items, claimed } = state.bag;
-    if (!reward || claimed.includes(goal) || discoveries(state.museum) < goal) return false;
-    const grants = Object.entries(reward.items || {});
-    if (grants.some(([id,n]) => !Number.isSafeInteger((items[id] || 0) + n))) return false;
-    for (const [id,n] of grants) items[id] = (items[id] || 0) + n;
-    state.money += reward.money || 0;
-    claimed.push(goal);
+    if (!reward || discoveries(state.museum) < goal) return false;
+    return payExpeditionReward(state,reward);
+  });
+}
+
+// One permanent gift per local save. The receipt and all awarded items go
+// through the same locked write, even when two tabs receive the offer.
+export function claimAdminGift(offer) {
+  if (offer?.available !== true || !Number.isSafeInteger(offer.season)) return false;
+  return changeSave((state,now) => {
+    if (state.adminGift?.received) return false;
+    const {tackle,bag,rankWallet} = state;
+    for (const [kind,owned] of Object.entries(gearSlots))
+      tackle[owned] = catalog[kind].map(item => item.id);
+    const season = offer.season;
+    for (const [tier,rodId] of Object.entries(skinRod)) {
+      const key = season + "/" + tier;
+      if (!tackle.skins.some(s => s.key === key)) tackle.skins.push({key,tier,season,rodId});
+    }
+    rankWallet.pearl = true;
+    const bait = catalog.bait.reduce((total,pack) => total + pack.quantity,0);
+    tackle.bait = Math.min(Number.MAX_SAFE_INTEGER,tackle.bait + bait);
+    rankWallet.tickets = Math.min(Number.MAX_SAFE_INTEGER,rankWallet.tickets + RIFT_COST);
+    for (const {id} of potions) bag.items[id] = Math.min(Number.MAX_SAFE_INTEGER,(bag.items[id] || 0) + 1);
+    // Unlock unclaimed prizes without inventing catches, rank or quest history.
+    for (const reward of expeditionRewards) payExpeditionReward(state,reward);
+    state.adminGift = {received:true,receivedAt:now,season,portraits:portraits.map(p => p.id)};
     return true;
   });
 }

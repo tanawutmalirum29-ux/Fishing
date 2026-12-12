@@ -46,6 +46,11 @@ async function html(path, options = {}) {
 
 await waitForWorker();
 if (["localhost","127.0.0.1"].includes(new URL(base).hostname)) {
+  const gift = await fetch(base + "/api/gift?THE_ADMIN=true");
+  assert.equal(gift.status,200);
+  assert.match(gift.headers.get("cache-control"),/no-store/);
+  assert.deepEqual(await gift.json(),{available:false});
+  assert.equal((await fetch(base + "/api/gift",{method:"POST"})).status,405);
   const api = base + "/api/rank/";
   const key = crypto.randomUUID();
   const post = (action,body) => fetch(api + action,{

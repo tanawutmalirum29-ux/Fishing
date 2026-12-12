@@ -207,6 +207,13 @@ dialog::backdrop { background: #06101acc; }
 .detail-list div { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .detail-list dt { font-size: 14px; color: var(--muted); }
 .detail-list dd { text-align: right; }
+.gift-receipt {
+  display:flex; gap:10px; align-items:center; margin-top:13px; padding:8px 12px;
+  background:linear-gradient(110deg,#194c4a,#133447); border:1px solid #337871; border-radius:12px;
+}
+.gift-receipt img { width:43px; height:43px; object-fit:contain; }
+.gift-receipt b { color:var(--green); font-size:15px; }
+.gift-receipt small { display:block; font-size:12px; }
 .profile-heading { display: flex; align-items: center; gap: 12px; }
 .large-avatar { width: 52px; height: 52px; border: 1px solid var(--line); border-radius: 12px; }
 .profile-heading small { color: var(--muted); font-size: 12px; }

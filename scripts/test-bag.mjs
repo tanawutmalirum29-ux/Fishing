@@ -169,3 +169,42 @@ close(battle("fiber","silver").greenStart, base.greenStart-.02);
 close(battle("titanium","control").counterWindow, base.counterWindow+.10);
 close(battle("titanium","control").greenStart, base.greenStart-.06);
 console.log("Timed boosts, purchases, two-tab use, expiry, retries, sales, rift, expedition rewards and four gear sets passed.");
+
+// The giveaway is saved once across tabs and stays redeemed when switched off.
+localStorage.setItem("gameData",JSON.stringify({
+  money:555,tackle:{rod:"fiber",ownedRods:["bamboo","fiber"],bait:17,
+    skins:[{key:"0/rare",tier:"rare",season:0}],skinByRod:{fiber:"0/rare"}},
+  bag:{items:{money:3},claimed:[1]},rankWallet:{tickets:2}
+}));
+assert.equal(await save.claimAdminGift({available:false}),false);
+assert.equal(await save.claimAdminGift({available:"false",season:0}),false);
+const gift = {available:true,season:0};
+const claims = await Promise.all([save.claimAdminGift(gift),other.claimAdminGift(gift)]);
+assert.deepEqual(claims.sort(),[false,true]);
+save.refreshGame();
+const granted = save.game;
+assert.equal(granted.tackle.ownedRods.length,14);
+assert.equal(granted.tackle.ownedLures.length,15);
+assert.equal(granted.tackle.ownedMods.length,12);
+assert.equal(granted.tackle.rod,"fiber");
+assert.equal(granted.tackle.skinByRod.fiber,"0/rare");
+assert.equal(granted.tackle.skins.length,6);
+assert.equal(granted.tackle.bait,11127);
+assert.equal(granted.rankWallet.tickets,5);
+assert.ok(granted.rankWallet.pearl);
+assert.equal(granted.money,125555);
+assert.deepEqual(granted.bag.items,{money:4,xp:1,weight:3,luck:3});
+assert.deepEqual(granted.bag.claimed,[1,3,6]);
+assert.equal(granted.season.rp,0);
+assert.deepEqual(granted.museum,{});
+assert.deepEqual(granted.rankWallet.history,[]);
+assert.ok(await save.savePlayerProfile("พิเศษ","tide"));
+assert.ok(await save.usePotion("xp"));
+assert.equal(await save.claimAdminGift({available:false}),false);
+assert.equal(await save.claimAdminGift({...gift,season:1}),false);
+other.refreshGame();
+assert.equal(other.game.anglerProfile.avatar,"tide");
+assert.equal(other.game.tackle.bait,11127);
+assert.equal(other.game.bag.items.xp,undefined);
+assert.equal(other.game.rankWallet.tickets,5);
+console.log("PASS permanent gift, tab races, old rewards, switch-off and no refills");

@@ -270,6 +270,25 @@ tickets, concurrent saves and resumable receipt regressions. `tests/test_season.
 exercises these features through the browser; GitHub Actions runs it in Chromium,
 Firefox and WebKit along with all four season tabs at compact/mobile/tablet sizes.
 
+## One-time gift from Cloudflare
+
+In the fishing Worker, open **Settings → Variables and Secrets**. Set
+`THE_ADMIN` to `true` to distribute the gift to every visiting player.
+Set it to `false` or remove it to stop distribution. Publish the variable
+change. The repository preserves dashboard variables with `keep_vars`.
+
+The game checks the uncached `/api/gift` endpoint on launch, when coming
+online or returning to the tab, and once per minute during play. It saves
+the receipt and rewards together once per local save. Turning the switch
+off preserves ownership. Turning it on again does not refill spent items.
+
+Each recipient owns every current rod, lure, attachment and portrait,
+the six current season skins and the pearl badge. The gift adds one of
+each bait pack (11,110 bait), one of each potion, three tickets and any
+unclaimed Six Waters prizes. It preserves equipped gear, catch records,
+missions, RP and rank history. Clearing browser storage clears the local
+save including the receipt.
+
 ## Save data
 
 Progress, inventory, quests and tournament scores use `localStorage`. Existing saves work on the same browser and origin. Switching to a new domain starts a separate local save. Cloudflare Pages redirects the previous Thai HTML paths to the English page addresses using `_redirects`.

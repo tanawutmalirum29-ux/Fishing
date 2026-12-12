@@ -25,6 +25,7 @@ export const rankPortraits = rank => portraits.filter(item =>
 
 export function canWearPortrait(state, item) {
   if (!item) return false;
+  if (Array.isArray(state.adminGift?.portraits) && state.adminGift.portraits.includes(item.id)) return true;
   if (item.expeditionGoal) return state.bag.claimed.includes(item.expeditionGoal);
   if (item.rank) return state.rankWallet.history.some(h => rankPortraits(h.rank).includes(item));
   return !item.earned || item.earned(state);

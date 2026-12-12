@@ -259,6 +259,9 @@ function profile() {
     <img class="large-avatar" id="profilePortrait" src="${portraitSrc(game.anglerProfile.avatar)}" alt="">
     <span><strong id="profileName">${esc(profileLabel())}</strong><small class="mono">${esc(game.playerId)}</small></span>
     <b>แก้ไข ${icon("chevron-right")}</b></button>
+    ${game.adminGift?.received ? `<div class="gift-receipt">
+      <img src="./assets/ui/bag.webp" alt=""><span><b>รับของขวัญพิเศษแล้ว ${icon("check-circle")}</b>
+      <small>อุปกรณ์ สกิน และรูปโปรไฟล์เก็บไว้ในเซฟนี้แล้ว</small></span></div>` : ""}
     <div class="level-line"><b>เลเวล ${num(game.currentLevel)}</b><small>${num(game.currentXP)} / ${num(xpForLevel(game.currentLevel))} XP</small></div>
     <progress value="${game.currentXP}" max="${xpForLevel(game.currentLevel)}" aria-label="ประสบการณ์"></progress>
     <dl class="detail-list"><div><dt>เงินในเกม</dt><dd>${num(game.money)} G</dd></div><div><dt>ชนิดที่ค้นพบ</dt><dd>${num(museumDiscoveryCounts().active)} / ${num(speciesByName.size)}</dd></div>
