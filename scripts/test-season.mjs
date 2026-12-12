@@ -1,6 +1,7 @@
+import "./test-online.mjs";
 import assert from "node:assert/strict";
 import {
-  SEASON_MS, creditCatch, missions, podium, POSEIDON_MIN_RP, practiceBoard, rankStage, rankStarMilestones, readRankWallet,
+  SEASON_MS, creditCatch, missions, podium, POSEIDON_MIN_RP, rankStage, rankStarMilestones, readRankWallet,
   readSeason, rewardFor, historyReward, seasonEnd, seasonId, seasonLabel, seasonStart,
   settleSeason, standing, tiers
 } from "../js/rank-season.js";
@@ -81,22 +82,15 @@ check("star milestones use the original rainbow winged insignia progression", ()
   assert.deepEqual(Object.values(skinRod),["fiber","titanium","dragon","abyss","celestial","cosmic"]);
 });
 
-check("ties at position 100 favor the earlier earned score", () => {
+check("only server entries populate the shared board and cutoff", () => {
   const season = stateAt().season;
-  const deadline = seasonEnd(0)-1;
-  const cutoff = practiceBoard(season,deadline)[99];
-  assert.ok(cutoff.rp >= 5000);
-  Object.assign(season,{landed:1,rp:cutoff.rp,reachedAt:cutoff.reachedAt-1});
-  assert.equal(standing(season,deadline).place,100);
-  assert.equal(standing(season,deadline).reward.name,cutoff.rp>=POSEIDON_MIN_RP ? "Poseidon" : "Grandmaster");
-  season.reachedAt = cutoff.reachedAt+1;
-  assert.equal(standing(season,deadline).place,101);
-  assert.equal(standing(season,deadline).reward.name,"Grandmaster");
-  assert.ok(standing(season,deadline).needed>=0);
-  Object.assign(season,{rp:POSEIDON_MIN_RP,reachedAt:deadline});
-  assert.equal(standing(season,deadline).reward.name,"Poseidon");
-  const atCutoff = practiceBoard(season,deadline);
-  assert.deepEqual(practiceBoard(season,seasonEnd(10)),atCutoff);
+  assert.equal(standing(season).board.length,0);
+  Object.assign(season,{landed:1,rp:6500});
+  const online = {board:[{name:"Fisher",rp:6700}],place:101,cutoff:6600};
+  assert.deepEqual(standing(season,online).board,online.board);
+  assert.equal(standing(season,online).reward.name,"Grandmaster");
+  assert.equal(standing(season,online).needed,101);
+  assert.equal(standing(season,{...online,place:100}).reward.name,"Poseidon");
 });
 
 check("all six missions credit once and only on the crossing catch", () => {

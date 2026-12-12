@@ -168,7 +168,7 @@ class ScreenLayouts(unittest.TestCase):
 
     def test_each_season_tab_fits_mobile_tablet_and_desktop(self):
         self.page.goto(self.url + "tournament.html")
-        for tab, card, count in [("standings", ".standing", 120),
+        for tab, card, count in [("standings", ".standing.empty-board", 1),
                                  ("missions", ".challenge-card", 6),
                                  ("rewards", ".rank-choice", 8),
                                  ("history", ".rank-reward", 1)]:
@@ -201,7 +201,7 @@ class ScreenLayouts(unittest.TestCase):
         self.resize(390, 720)
         self.page.goto(self.url + "shop.html")
         grid = self.page.locator("#shopGrid")
-        for kind, count in [("rod", 14), ("lure", 15), ("mod", 9), ("boost", 4), ("bait", 4)]:
+        for kind, count in [("rod", 14), ("lure", 15), ("mod", 12), ("boost", 4), ("bait", 4)]:
             self.page.locator(f'[data-kind="{kind}"]').click()
             cards = grid.locator("[data-product]")
             expect(cards).to_have_count(count)
@@ -273,6 +273,13 @@ class ScreenLayouts(unittest.TestCase):
 
     def test_local_drag_wheel_and_clicks_do_not_move_document(self):
         self.resize(320, 568)
+        # Populate a cached online response only in this scrolling fixture.
+        self.page.evaluate("""() => {
+          const data = JSON.parse(localStorage.gameData);
+          const board = Array.from({length:100},(_,i) => ({name:'Test '+i, avatar:'cat', rp:200-i, place:i+1}));
+          data.onlineRank = {season:data.season,place:0,board,cutoff:101,now:Date.now()};
+          localStorage.gameData = JSON.stringify(data);
+        }""")
         for route, grid_id, cards in [
             ("shop", "#shopGrid", "[data-preview]"),
             ("storage", "#collectionGrid", ".specimen"),
@@ -872,7 +879,7 @@ class ScreenLayouts(unittest.TestCase):
         expect(self.page.locator("#tourPoints")).to_have_text("240")
         expect(self.page.locator("#tourButton")).to_have_attribute("aria-current","page")
         self.page.locator("#standingTab").click()
-        expect(self.page.locator("#tourSummary")).to_contain_text("จำลอง")
+        expect(self.page.locator("#tourSummary")).to_contain_text("คะแนนเฉพาะเครื่อง")
         expect(self.page.locator(".standing.self")).to_contain_text("240")
         self.page.locator("#challengeTab").click()
         self.page.locator(".challenge-card").first.click()

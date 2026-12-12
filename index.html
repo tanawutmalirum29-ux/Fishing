@@ -7,6 +7,15 @@
   <style>
     html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+    #actionButton, #actionButton * {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: none;
+    }
+    #actionButton { appearance: none; -webkit-appearance: none; }
+    #actionButton * { pointer-events: none; }
     html:not(.zoomed), body { touch-action: pan-x pan-y; }
     html.zoomed body { touch-action: manipulation; }
   </style>
@@ -108,7 +117,7 @@
             <button id="retryButton" class="text-btn retry" hidden></button>
           </div>
           <p class="hint" id="phaseHint">กด <kbd>Space</kbd> หรือแตะปุ่มเพื่อเหวี่ยงเบ็ด</p>
-          <button id="actionButton" class="cast-btn" aria-keyshortcuts="Space" aria-describedby="phaseHint" disabled><i class="icon i-water" aria-hidden="true"></i> เหวี่ยงเบ็ด <span class="cast-price">1 เหยื่อ</span></button>
+          <button type="button" draggable="false" id="actionButton" class="cast-btn" aria-keyshortcuts="Space" aria-describedby="phaseHint" disabled><i class="icon i-water" aria-hidden="true"></i> เหวี่ยงเบ็ด <span class="cast-price">1 เหยื่อ</span></button>
         </div>
         <span id="liveCast" class="sr-only" role="status"></span>
       </section>

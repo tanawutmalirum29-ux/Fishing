@@ -49,14 +49,19 @@ export const mods = [
   { id:"guide", name:"ไกด์นำสาย", price:4500, effect:"ขยายแถบเขียว 5%", green:.05 },
   { id:"winch", name:"รอกกำลัง", price:8500, effect:"พลังดึง +10%", power:10 },
   { id:"tide", name:"นาฬิกาคลื่น", price:12000, effect:"สวนกลับ +0.08 วิ", counter:.08 },
+  { id:"shell", name:"เกราะหอยคราม", price:24000, effect:"ความทนสาย +12%", strength:12 },
+  { id:"feather", name:"ขนนกวารี", price:55000, effect:"ยืดหยุ่น +5%", flex:5 },
+  { id:"bearing", name:"ลูกปืนสุริยัน", price:95000, effect:"ความไวรอก +6%", reel:6 },
   { id:"pearl", name:"สายไข่มุก", price:150000, effect:"ลดการเสียเลือด 34%", protection:34, upgradeOf:"cushion" },
   { id:"chrono", name:"นาฬิกาดารา", price:225000, effect:"สวนกลับ +0.10 วิ", counter:.10, upgradeOf:"tide" },
   { id:"prism", name:"ไกด์ดวงดาว", price:450000, effect:"ขยายแถบเขียว 6%", green:.06, upgradeOf:"guide" },
   { id:"solar", name:"รอกมังกรเพลิง", price:850000, effect:"พลังดึง +12%", power:12, upgradeOf:"winch" }
 ];
 export function rodStats(rod, mod) {
-  const [power, flex, strength, reel] = battleStats[rod.id];
-  return { power:power + (mod?.power || 0), flex, strength, reel,
+  const [power, baseFlex, strength, reel] = battleStats[rod.id];
+  const flex = baseFlex + (mod?.flex || 0);
+  return { power:power + (mod?.power || 0), flex, strength:strength + (mod?.strength || 0),
+    reel:reel + (mod?.reel || 0),
     protection:1 - (1 - flex/100) * (1 - (mod?.protection || 0)/100) };
 }
 

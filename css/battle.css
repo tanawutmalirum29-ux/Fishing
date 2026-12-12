@@ -40,7 +40,7 @@
 .cast-btn[aria-pressed="true"]:not(:disabled) {
   background: linear-gradient(#74f3cc,#35d8bf);
   border-color: #8efeed;
-  box-shadow: 0 1px 0 #167776, 0 0 22px #2dfce036;
+  box-shadow: 0 1px 0 #167776;
   transform: translateY(2px);
   color: #083231;
 }

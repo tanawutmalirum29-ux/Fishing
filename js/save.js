@@ -269,13 +269,16 @@ export function openRift() {
 function resumedAttempt(attempt) {
   return { ...attempt, rod:attempt.rod, lure:attempt.lure, cost:0 };
 }
-export function beginCast(location, escapedFish = null) {
+export function beginCast(location, escapedFish = null, ticket = null) {
   return changeSave((state, now) => {
     const { tackle } = state;
     const { rod, lure, mod } = equipped(tackle);
     const inRift = location === riftWater.id;
     if (inRift && !riftOpen(state.rift, now)) return { error:"closed" };
     if (inRift && state.rift.attempt?.phase === "active") return resumedAttempt(state.rift.attempt);
+    // Recheck gear under the save lock after waiting for the online draw.
+    if (ticket && (inRift || ticket.gear.rod !== rod.id || ticket.gear.lure !== lure.id ||
+        ticket.gear.mod !== mod.id || ticket.fish.location !== location)) ticket = null;
     const cost = inRift ? 0 : escapedFish ? RETRY_BAIT : castBaitCost(rod);
     if (tackle.bait < cost) return { error: "bait", cost };
     const previous = inRift ? state.rift.attempt : state.pendingFishing[castSession];
@@ -294,8 +297,8 @@ export function beginCast(location, escapedFish = null) {
     } else {
       const buff = inRift ? null : activeBuff(now);
       const applies = buff?.water.id === location;
-      const boosts = activeBoosts(state.bag, now);
-      const drawn = drawFish(fishingPool(location, rod, lure, buff, boosts));
+      const boosts = ticket?.boosts ?? activeBoosts(state.bag, now);
+      const drawn = ticket?.fish ?? drawFish(fishingPool(location, rod, lure, buff, boosts));
       if (!drawn) return { error: "range" };
       fish = { ...drawn, castId: makeId(), hp: 100 };
       // Lock effects at the start of the cast. Retries, rift
@@ -317,7 +320,7 @@ export function beginCast(location, escapedFish = null) {
       state.rift.attempt = { ...attempt,rod,lure,mod };
     } else state.pendingFishing[castSession] = attempt;
     tackle.bait -= cost;
-    return { id: attempt.id, fish, rod, lure, mod, snapshot, cost };
+    return { id: attempt.id, fish, rod, lure, mod, snapshot, cost, ticket };
   });
 }
 function attemptFor(state,id,now) {
@@ -337,7 +340,7 @@ export function escapeCast(id, hp) {
 }
 // Only the currently paid, active attempt can land. The receipt is consumed
 // before applying inventory/XP/quests in the same origin save lock.
-export function finishCast(id, onCatch = () => 0, hp) {
+export function finishCast(id, onCatch = () => 0, hp, proof = null) {
   return changeSave((state,now) => {
     const attempt = attemptFor(state,id,now);
     if (!attempt || attempt.id !== id || attempt.phase !== "active") return null;
@@ -349,7 +352,8 @@ export function finishCast(id, onCatch = () => 0, hp) {
     let rank = null;
     if (fish.location === riftWater.id) state.rift.attempt = null;
     else {
-      rank = creditCatch(state.season,fish,now);
+      if (proof) state.rankPending = proof;
+      else if (!state.onlineRank) rank = creditCatch(state.season,fish,now);
       delete state.pendingFishing[castSession];
     }
     return { fish, xp, autoSale, completed, rank };

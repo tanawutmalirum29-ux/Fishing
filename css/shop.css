@@ -414,7 +414,7 @@ dialog:has(.fit-layout) #dialogBody::-webkit-scrollbar { display: none; }
   .shop-screen[data-category="mod"] .shop-grid { --tile-height: 204px; }
 }
 @media (min-width: 960px) {
-  .shop-screen[data-category="mod"] .shop-grid { --max-cols: 5; --tile-width: 167px; }
+  .shop-screen[data-category="mod"] .shop-grid { --max-cols: 6; --tile-width: 164px; }
 }
 .shop-card[data-upgrade] .item-display { --wash: #473656; }
 .shop-card[data-upgrade] .item-type { color: var(--gold); }

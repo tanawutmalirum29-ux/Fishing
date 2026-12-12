@@ -19,7 +19,12 @@ const waitFor = (b, move) => {
 {
   const fight = id => createBattle(dash, {...basic,mod:mods.find(m => m.id === id)}, fixed);
   const approximately = (a,b) => assert.ok(Math.abs(a-b) < 1e-8, a + " != " + b);
-  assert.equal(new Set(mods.map(m => m.id)).size,9);
+  assert.equal(new Set(mods.map(m => m.id)).size,12);
+  approximately(fight("shell").breakTime,fresh().breakTime*1.12);
+  approximately(fight("feather").shock,fresh().shock*.95);
+  approximately(fight("feather").stress,fresh().stress*.95);
+  approximately(fight("bearing").relief,fresh().relief*1.06);
+  assert.ok(fight("bearing").rise < fresh().rise);
   for (const upgrade of mods.filter(m => m.upgradeOf)) {
     const base = mods.find(item => item.id === upgrade.upgradeOf);
     assert.ok(base.price < upgrade.price);

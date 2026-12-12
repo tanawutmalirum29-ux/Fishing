@@ -1,10 +1,12 @@
 const read = key => localStorage.getItem("club.audio." + key);
 let enabled = read("enabled") !== "off";
 let ambience = read("ambience") !== "off";
-let volume = Math.max(0, Math.min(1, Number(read("volume") ?? 0.48)));
+let music = read("music") !== "off";
+const savedVolume = Number(read("volume") ?? .65);
+let volume = Number.isFinite(savedVolume) ? Math.max(0,Math.min(1,savedVolume)) : .65;
 let ctx, master, water, waterNoise;
 const inGame = () => document.body.dataset.page === "game";
-const canPlay = () => enabled && ctx?.state === "running" && !document.hidden;
+const canPlay = () => enabled && ctx?.state === "running" && !document.hidden && !paused;
 
 function noiseBuffer(seconds) {
   const buffer = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
@@ -73,19 +75,110 @@ function updateWater() {
   water = { source,lfo,depth,filter,bus,timer };
   source.start(); lfo.start();
 }
+// The rendered file has a second of musical material on both sides of the
+// 32-bar phrase. Loop inside it, away from MP3 encoder and decoder padding.
+const loopSeconds = 96;
+let track, loading, player, musicGain, startedAt = 0, offset = 0;
+let paused = false, retryTimer, lastRetry = 0;
+function stopMusic() {
+  if (!player) return;
+  offset = (ctx.currentTime - startedAt) % loopSeconds;
+  player.stop();
+  player.disconnect();
+  musicGain.disconnect();
+  player = musicGain = null;
+}
+function updateMusic() {
+  if (!enabled || !music) { stopMusic(); return; }
+  if (!canPlay() || player || loading) return;
+  if (!track) {
+    const decoder = ctx;
+    loading = fetch("./assets/audio/harbor.mp3")
+      .then(response => {
+        if (!response.ok) throw new Error("Music " + response.status);
+        return response.arrayBuffer();
+      })
+      .then(bytes => decoder.decodeAudioData(bytes))
+      .then(buffer => {
+        if (buffer.duration < loopSeconds + 1) throw new Error("Incomplete music");
+        track = buffer;
+      })
+      .catch(() => { lastRetry = Date.now(); })
+      .finally(() => { loading = null; if (track) updateMusic(); });
+    return;
+  }
+  player = ctx.createBufferSource();
+  player.buffer = track;
+  player.loopStart = 1;
+  player.loopEnd = 1 + loopSeconds;
+  player.loop = true;
+  musicGain = ctx.createGain();
+  musicGain.gain.setValueAtTime(0, ctx.currentTime);
+  musicGain.gain.linearRampToValueAtTime(.42, ctx.currentTime + .36);
+  player.connect(musicGain).connect(master);
+  startedAt = ctx.currentTime - offset;
+  player.start(0, 1 + offset);
+}
+function syncAudio() {
+  if (!ctx) return;
+  master.gain.setTargetAtTime(canPlay() ? volume : 0, ctx.currentTime, .015);
+  updateWater();
+  if (track || !lastRetry || Date.now()-lastRetry > 5000) updateMusic();
+}
+function discardContext() {
+  const previous = ctx;
+  if (!previous) return;
+  previous.removeEventListener("statechange", stateChanged);
+  stopWater();
+  stopMusic();
+  master.disconnect();
+  ctx = master = waterNoise = null;
+  if (previous.state !== "closed") previous.close().catch(() => {});
+}
+function stateChanged() {
+  syncAudio();
+  if (enabled && !document.hidden && !paused && ctx?.state === "interrupted") restoreAudio();
+}
 export function unlockAudio() {
-  if (!enabled || document.hidden) return;
+  if (!enabled || document.hidden || paused) return;
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return;
+  if (ctx?.state === "closed") discardContext();
   if (!ctx) {
-    ctx = new Audio();
+    // WebKit's ambient audio session can follow the iPad silent switch.
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+    try { ctx = new Audio(); } catch { return; }
     master = ctx.createGain();
     master.gain.value = volume;
     master.connect(ctx.destination);
-    ctx.addEventListener("statechange", updateWater);
+    ctx.addEventListener("statechange", stateChanged);
   }
-  if (ctx.state === "suspended") ctx.resume().then(updateWater).catch(() => {});
-  else updateWater();
+  // Resume synchronously in a trusted touchend/click, including when iOS
+  // reports "interrupted" after a phone call or a trip to the home screen.
+  if (ctx.state !== "running") ctx.resume().then(syncAudio).catch(() => {});
+  else syncAudio();
+}
+function restoreAudio() {
+  if (document.hidden || paused || !enabled || !ctx) return;
+  unlockAudio();
+  clearTimeout(retryTimer);
+  const current = ctx, clock = ctx.currentTime;
+  retryTimer = setTimeout(() => {
+    if (current !== ctx || document.hidden || paused || !enabled) return;
+    if (current.state === "running" && current.currentTime > clock) return;
+    // Some WebKit versions resume with a stalled rendering clock. Rebuild
+    // once. If autoplay blocks this, the next real tap resumes the new graph.
+    discardContext();
+    unlockAudio();
+  }, 900);
+}
+function background() {
+  clearTimeout(retryTimer);
+  if (!ctx) return;
+  syncAudio();
+  ctx.suspend().then(() => {
+    if (!document.hidden && !paused) restoreAudio();
+  }).catch(() => {});
 }
 function tone(hz, endHz, delay, duration, strength, type = "sine", destination = master) {
   const start = ctx.currentTime + delay;
@@ -118,16 +211,22 @@ function swish(delay, duration, from, to, strength) {
 }
 export function sound(cue, rank = 0) {
   if (!canPlay()) {
-    if (enabled && !document.hidden && ctx?.state === "suspended" && navigator.userActivation?.isActive) {
+    if (enabled && !paused && !document.hidden && ctx && ctx.state !== "closed" && navigator.userActivation?.isActive) {
       ctx.resume().then(() => { if (canPlay()) sound(cue, rank); }).catch(() => {});
     }
     return;
   }
   switch (cue) {
-    case "cast": swish(0, 0.28, 660, 2900, 0.65); break;
+    case "cast":
+      swish(0, .36, 580, 3100, .88);
+      tone(280,760,.015,.18,.15,"triangle");
+      break;
     case "splash": swish(0, 0.27, 1600, 330, 0.58); tone(280, 85, 0.015, 0.19, 0.29); break;
     case "bite": tone(640, 860, 0, 0.12, 0.23); tone(850, 1040, 0.13, 0.12, 0.18); break;
-    case "reel": tone(330 + 470*rank, 160, 0, .044, .115, "triangle"); break;
+    case "reel":
+      tone(330 + 470*rank, 160, 0, .058, .19, "triangle");
+      swish(.01, .047, 2300, 730, .26);
+      break;
     case "warning":
       tone(390, 620, 0, .12, .17, "triangle");
       tone(480, 810, .14, .12, .17, "triangle");
@@ -148,24 +247,28 @@ export function sound(cue, rank = 0) {
     case "coin": tone(880, 880, 0, 0.15, 0.15); tone(1320, 1320, 0.09, 0.25, 0.14); break;
   }
 }
-export function settings() { return { enabled, ambience, volume }; }
+export function settings() { return { enabled, ambience, music, volume }; }
 export function setAudio(key, value) {
-  if (key === "enabled") enabled = value;
+  if (key === "enabled") {
+    enabled = value;
+    if (enabled && volume === 0) {
+      volume = .65;
+      localStorage.setItem("club.audio.volume", String(volume));
+    }
+  }
   if (key === "ambience") ambience = value;
+  if (key === "music") music = value;
   if (key === "volume") volume = value;
   localStorage.setItem("club.audio." + key, key === "volume" ? String(value) : value ? "on" : "off");
-  if (master) master.gain.setTargetAtTime(enabled ? volume : 0, ctx.currentTime, 0.015);
   if (enabled) unlockAudio();
-  updateWater();
+  syncAudio();
   document.dispatchEvent(new Event("club-audio"));
 }
-document.addEventListener("pointerdown", unlockAudio, { capture: true, passive: true });
-document.addEventListener("keydown", unlockAudio, { capture: true });
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && ctx) ctx.suspend().catch(() => {});
-  if (!document.hidden && ctx && enabled) unlockAudio();
-  updateWater();
-});
-window.addEventListener("pagehide", () => { stopWater(); ctx?.suspend().catch(() => {}); });
-// Switching screens no longer reloads modules, so sync the active habitat loop.
+for (const event of ["pointerdown","touchend","click","keydown"]) {
+  document.addEventListener(event, unlockAudio, {capture:true,passive:true});
+}
+document.addEventListener("visibilitychange", () => document.hidden ? background() : restoreAudio());
+window.addEventListener("pagehide", () => { paused = true; background(); });
+window.addEventListener("pageshow", () => { paused = false; restoreAudio(); });
+window.addEventListener("focus", restoreAudio);
 document.addEventListener("club-route", updateWater);

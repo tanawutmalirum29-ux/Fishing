@@ -1,3 +1,4 @@
+import { currentSeason, rankNow, rankConnected, syncRanks } from "./js/online.js";
 import { esc, icon, num } from "./js/art.js";
 import { portraitSrc, rankPortraits } from "./js/profiles.js";
 import { sound } from "./js/audio.js";
@@ -101,13 +102,13 @@ function rankRewardDialog(name) {
   const isPoseidon = name === "Poseidon";
   const band = tiers.find(t => t.name === name);
   if (!isPoseidon && !band) return;
-  const { reward,place } = standing(game.season,Date.now());
+  const { reward,place } = standing(currentSeason(),game.onlineRank);
   const current = reward.name === name;
-  const stage = rankStage(game.season.rp,place);
+  const stage = rankStage(currentSeason().rp,place);
   const milestones = rankStarMilestones(name);
   const payouts = isPoseidon ? podium : [band];
   const requirement = isPoseidon
-    ? `${num(POSEIDON_MIN_RP)} RP ขึ้นไป และติด Top 100 ในอันดับจำลอง`
+    ? `${num(POSEIDON_MIN_RP)} RP ขึ้นไป และติด Top 100 ของผู้เล่นจริง`
     : `${num(band.min)} RP ขึ้นไป`;
   const body = `<div class="rank-detail-crest">${rankBadge(name)}<div><strong>${name}</strong>
       <p class="rank-note">${requirement}</p>${current ? `<p class="rank-detail-own">แรงค์ปัจจุบันของคุณ · ${stage.stars}/${stage.maxStars} ดาว</p>` : ""}</div></div>
@@ -120,7 +121,7 @@ function rankRewardDialog(name) {
     <h3>รางวัลเมื่อปิดฤดูกาล</h3>
     <div class="rank-payouts">${payouts.map(p => `<div class="rank-payout">
       <strong>${p.label ? "อันดับ " + p.label : name}</strong>
-      ${rewardIcons(p,game.season.id)}
+      ${rewardIcons(p,currentSeason().id)}
       ${p.skin ? `<small>เฉพาะเบ็ด${esc(rods.find(rod => rod.id === skinRod[p.skin]).name)}</small>` : ""}</div>`).join("")}</div>
     <div class="rank-portraits"><strong>รูปโปรไฟล์ที่ปลดล็อก</strong>${rankPortraits(name).map(item =>
       `<img src="${portraitSrc(item.id)}" alt="${item.name}" title="${item.name} · ${item.rank}">`).join("")}</div>
@@ -136,15 +137,15 @@ export function initTournament(root = document) {
 
   function refresh(reset = false) {
     if (!root.isConnected) return;
-    const now = Date.now(), season = game.season;
-    const { board,place,reward,needed,next,cutoff,stage } = standing(season,now);
-    at("seasonNumber").textContent = seasonLabel(season.id) + " · คู่แข่งจำลอง";
+    const season = currentSeason();
+    const { board,place,reward,needed,next,cutoff,stage } = standing(season,game.onlineRank);
+    at("seasonNumber").textContent = seasonLabel(season.id) + (rankConnected ? " · ออนไลน์" : " · ออฟไลน์");
     at("rankName").textContent = reward.name;
     at("rankBadge").style.backgroundPosition = badgePosition(reward.name);
     at("rankStars").innerHTML = wingedStars(stage.stars);
     at("rankStars").setAttribute("aria-label",stage.stars + " จาก " + stage.maxStars + " ดาวรุ้งติดปีก");
     at("tourPoints").textContent = num(season.rp);
-    at("rankPosition").textContent = (place ? "อันดับจำลอง #" + num(place) : "ยังไม่มีอันดับ") + " · " +
+    at("rankPosition").textContent = (game.onlineRank && place ? "อันดับ #" + num(place) : "ยังไม่มีอันดับ") + " · " +
       (needed ? "อีก " + num(needed) + " RP ถึง " + next : reward.name === "Poseidon" && stage.stars === 3 ? "ระดับสูงสุด" : "ครบระดับดาวปัจจุบัน");
     at("ticketStock").textContent = riftOpen(game.rift) ? `รอบเดิม · เหลือ ${game.rift.left}/10 ครั้ง` : `ตั๋ว ${num(game.rankWallet.tickets)} / 3 ใบ`;
     at("skinCount").textContent = num(game.tackle.skins.length) + " ชิ้น";
@@ -152,11 +153,18 @@ export function initTournament(root = document) {
     const summary = at("tourSummary");
     let cards;
     if (tab === "standings") {
-      summary.textContent = "คู่แข่งจำลอง · เข้า Top 100 " + num(Math.max(POSEIDON_MIN_RP,cutoff+1)) + " RP";
-      cards = board.map((p,i) => `<article class="standing${p.self ? " self" : ""}"><span class="rank">${i+1}</span>
-        ${p.self ? `<img src="${portraitSrc(game.anglerProfile.avatar)}" alt="">` : ""}
-        <strong>${p.self && game.rankWallet.pearl ? "✦ " : ""}${esc(p.self ? game.anglerProfile.name || p.name : p.name)}</strong><span>${num(p.rp)} RP</span></article>`);
-      if (!cards.length) cards.push('<article class="standing">จับปลาตัวแรกเพื่อเริ่มฤดูกาล</article>');
+      summary.textContent = rankConnected
+        ? "ผู้เล่นจริง · Top 100 · Poseidon " + num(Math.max(POSEIDON_MIN_RP,cutoff+1)) + " RP ขึ้นไป"
+        : game.onlineRank ? "ออฟไลน์ · อันดับล่าสุดที่บันทึกไว้" : "ออฟไลน์ · คะแนนเฉพาะเครื่อง";
+      cards = board.map(p => {
+        const name = p.self ? game.anglerProfile.name || p.name : p.name;
+        const avatar = p.self ? game.anglerProfile.avatar : p.avatar;
+        return `<article class="standing${p.self ? " self" : ""}"><span class="rank">${p.place || "–"}</span>
+          <img src="${esc(portraitSrc(avatar))}" alt="">
+          <strong title="${esc(name)}">${p.self && game.rankWallet.pearl ? "✦ " : ""}${esc(name)}</strong><span>${num(p.rp)} RP</span></article>`;
+      });
+      if (!cards.length) cards.push(`<article class="standing empty-board">${rankConnected
+        ? "ยังไม่มีผู้เล่น · จับปลาตัวแรกเพื่อขึ้นอันดับ" : "เชื่อมต่อเซิร์ฟเวอร์เพื่อดูอันดับผู้เล่น"}</article>`);
     } else if (tab === "missions") {
       summary.textContent = "สำเร็จแล้วรับ RP อัตโนมัติ · รวม " + num(missions.reduce((sum,m) => sum + m.rp,0)) + " RP";
       cards = missions.map((m,i) => {
@@ -181,31 +189,37 @@ export function initTournament(root = document) {
   }
   function tick() {
     if (!root.isConnected || document.hidden) return;
-    const now = Date.now(), left = seasonEnd(game.season.id) - now;
+    const now = rankNow(), left = seasonEnd(currentSeason().id) - now;
     at("tourClock").textContent = countdown(left);
-    if (left <= 0 && !settling) {
+    if (game.onlineRank && left <= 0) {
+      if (!settling) {
+        settling = true;
+        syncRanks(true).finally(() => { setTimeout(() => { settling = false; },10000); });
+      }
+    } else if (left <= 0 && !settling) {
       settling = true;
       changeSave(() => {}).catch(() => toast("บันทึกผลฤดูกาลไม่สำเร็จ กรุณาลองอีกครั้ง")).finally(() => { settling = false; });
     } else if (tab === "standings" && Math.floor(now/15000) !== lastBoardTick) {
       lastBoardTick = Math.floor(now/15000);
-      refresh();
+      syncRanks();
     }
   }
-  for (const b of root.querySelectorAll("[data-tab]")) b.onclick = () => { tab=b.dataset.tab; sound("page"); refresh(true); };
+  for (const b of root.querySelectorAll("[data-tab]")) b.onclick = () => { tab=b.dataset.tab; sound("page"); refresh(true); if (tab === "standings") syncRanks(true); };
   grid.onclick = e => {
     const rank = e.target.closest("[data-rank]");
     if (rank) { sound("page"); rankRewardDialog(rank.dataset.rank); return; }
     const b = e.target.closest("[data-mission]");
     if (!b) return;
     const m = missions[Number(b.dataset.mission)];
-    const completed = missionCount(game.season,m) >= m.target;
-    panel("ภารกิจฤดูกาล",`<h3>${m.name}</h3><p>รางวัล +${m.rp} RP · ${Math.min(m.target,missionCount(game.season,m))} / ${m.target}</p><p>${completed ? "รับ RP ของภารกิจนี้แล้ว" : "เมื่อครบเป้าหมายจะรับ RP ให้อัตโนมัติ"}</p><a class="primary-btn wide-btn" href="#game">ไปตกปลา</a>`);
+    const completed = missionCount(currentSeason(),m) >= m.target;
+    panel("ภารกิจฤดูกาล",`<h3>${m.name}</h3><p>รางวัล +${m.rp} RP · ${Math.min(m.target,missionCount(currentSeason(),m))} / ${m.target}</p><p>${completed ? "รับ RP ของภารกิจนี้แล้ว" : "เมื่อครบเป้าหมายจะรับ RP ให้อัตโนมัติ"}</p><a class="primary-btn wide-btn" href="#game">ไปตกปลา</a>`);
   };
   at("riftDoor").onclick = riftDialog;
   at("skinDesk").onclick = () => skinsDialog();
   document.addEventListener("club-save",() => refresh());
+  document.addEventListener("club-ranks",() => refresh());
   document.addEventListener("visibilitychange",tick);
   setInterval(tick,1000);
   refresh(true); tick();
-  return { activate() { refresh(); tick(); } };
+  return { activate() { refresh(); tick(); syncRanks(); } };
 }

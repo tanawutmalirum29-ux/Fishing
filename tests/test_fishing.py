@@ -430,7 +430,7 @@ class FishingFlows(unittest.TestCase):
         self.seed({"gameData": {"money": 7200}})
         page = self.page
         page.goto(self.url + "#shop/mod")
-        expect(page.locator('[data-category="mod"].shop-card')).to_have_count(9)
+        expect(page.locator('[data-category="mod"].shop-card')).to_have_count(12)
         page.locator('[data-preview="cushion"]').click()
         expect(page.locator(".battle-stats")).to_contain_text("30%")
         page.locator('[data-fit="rod"]').select_option("jade")
@@ -718,6 +718,66 @@ class FishingFlows(unittest.TestCase):
         # The guide's X still exits normally.
         self.page.locator("#dialogClose").click()
         expect(self.page.locator("#clubDialog")).not_to_be_visible()
+
+    def test_music_loop_output_resume_and_independent_settings(self):
+        self.context.add_init_script("""(() => {
+          const audio = window.probe = {music:[], interrupted:false,resumes:0};
+          const start = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function(...args) {
+            if (this.loop && this.loopEnd > 90) {
+              audio.music.push(this);
+              audio.ctx = this.context;
+              const analyser = audio.analyser = this.context.createAnalyser();
+              this.connect(analyser);
+              audio.active = () => {
+                const samples = new Float32Array(analyser.fftSize);
+                analyser.getFloatTimeDomainData(samples);
+                return samples.some(v => Math.abs(v) > .002);
+              };
+            }
+            return start.apply(this,args);
+          };
+          const realState = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'state').get;
+          Object.defineProperty(AudioContext.prototype,'state',{
+            get(){ return audio.interrupted ? 'interrupted' : realState.call(this); }
+          });
+          const resume = AudioContext.prototype.resume;
+          AudioContext.prototype.resume = function() {
+            audio.resumes++;
+            audio.interrupted = false;
+            return resume.call(this);
+          };
+        })()""")
+        self.home()
+        page = self.page
+        page.locator("#profileButton").click()
+        page.wait_for_function("probe.music.length === 1 && probe.active()", timeout=12000)
+        self.assertTrue(page.evaluate("""() => {
+          const src = probe.music[0], buf = src.buffer;
+          const a = buf.getChannelData(0), begin = Math.round(src.loopStart*buf.sampleRate);
+          const end = Math.round(src.loopEnd*buf.sampleRate);
+          return end-begin === 96*buf.sampleRate && end < buf.length &&
+            Math.abs(a[begin] - a[end-1]) < .05;
+        }"""))
+        page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        page.wait_for_function("probe.ctx.state === 'suspended'")
+        page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+        page.wait_for_function("probe.ctx.state === 'running' && probe.active()")
+        page.evaluate("""async () => {
+          await probe.ctx.suspend();
+          probe.interrupted = true;
+          window.dispatchEvent(new Event('focus'));
+        }""")
+        page.wait_for_function("probe.ctx.state === 'running' && probe.active()")
+        self.assertEqual(page.evaluate("probe.music.length"),1)
+        page.locator("#settingMusic").uncheck()
+        self.assertTrue(page.locator("#settingWater").is_checked())
+        self.assertEqual(page.evaluate("localStorage.getItem('club.audio.music')"),"off")
+        page.locator("#settingMusic").check()
+        page.wait_for_function("probe.music.length === 2 && probe.active()")
+        page.reload()
+        page.locator("#profileButton").click()
+        expect(page.locator("#settingMusic")).to_be_checked()
 
     def test_habitat_sound_changes_and_stops_in_settings(self):
         self.context.add_init_script("""(() => {

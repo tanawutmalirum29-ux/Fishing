@@ -10,7 +10,8 @@ import { setHabitat, sound, unlockAudio } from "./js/audio.js";
 import { initUI, panel, reducedMotion, showFish, toast } from "./js/ui.js";
 import { chooseLocation, guide, showHelp, showQuests, updateTimers } from "./js/dock.js";
 
-import { advanceBattle, createBattle, setPull } from "./js/battle.js";
+import { requestTicket, startRanking, submitCatch } from "./js/online.js";
+import { advanceBattle, createBattle, rankedBattle, setPull } from "./js/battle.js";
 import { battleView, resetBattleView } from "./js/battle-view.js";
 import { poseRod, setRod } from "./js/rod.js";
 import { showFitting } from "./js/shop.js";
@@ -26,7 +27,7 @@ const inRift = () => locationId === riftWater.id;
 let phase = "ready";
 let hooked = null;
 let castGear = null;
-let castAttempt = null;
+let castAttempt = null, retryProof = null;
 let castLifecycle = 0;
 let changingScene = false;
 let missingBait = 0, missingBaitRod = null;
@@ -101,6 +102,8 @@ function setPhase(next) {
     hint += ` · +${num(landedRank.direct)} RP`;
     if (landedRank.bonus) hint += ` · ภารกิจ +${num(landedRank.bonus)} RP`;
   }
+  if (next === "caught" && !landedRank && !inRift() && game.onlineRank)
+    hint += game.rankPending ? " · รอส่งคะแนน" : " · ไม่มี RP";
   $("phaseTitle").textContent = title;
   $("phaseHint").innerHTML = hint;
   $("liveCast").textContent = next === "caught" ? `${title} ${$("catchReveal").textContent} ${hint}` : title;
@@ -157,7 +160,7 @@ function animate(t) {
 }
 function bite() {
   escapeReason = "";
-  battle = createBattle(hooked, castGear);
+  battle = castGear.ticket ? rankedBattle(castGear.ticket,castGear) : createBattle(hooked,castGear);
   setPhase("reeling");
   renderBattle = battleView(battle, splash);
   renderBattle();
@@ -174,7 +177,11 @@ async function cast(retry = false) {
   setPhase("paying");
   let attempt;
   try {
-    attempt = await beginCast(locationId, retry ? hooked : null);
+    const enoughBait = game.tackle.bait >= (retry ? RETRY_BAIT : castBaitCost(castGear.rod));
+    const ticket = !inRift() && enoughBait && (!retry || retryProof)
+      ? await requestTicket(locationId,retry ? retryProof : null) : null;
+    if (lifecycle !== castLifecycle) return;
+    attempt = await beginCast(locationId,retry ? hooked : null,ticket);
   } catch (error) {
     console.warn("Could not save cast", error);
     if (lifecycle !== castLifecycle) return;
@@ -202,6 +209,7 @@ async function cast(retry = false) {
     }
     return;
   }
+  retryProof = null;
   hooked = attempt.fish;
   castAttempt = attempt;
   castGear = attempt;
@@ -215,10 +223,12 @@ async function cast(retry = false) {
 async function settleBattle(outcome) {
   if (phase !== "reeling") return;
   // setPhase clears the battle before the save lock is acquired.
+  const proof = battle.proof;
   hooked = { ...hooked, hp: fishHP(battle) };
   const lifecycle = castLifecycle;
   if (outcome !== "caught") {
     escapeReason = outcome === "broken" ? "สายเบ็ดขาด!" : hooked.hp ? "สายหย่อน · ปลาสะบัดหลุด" : "สายหย่อน · ปลาหลุด";
+    retryProof = proof;
     setPhase("escaping");
     try {
       const escaped = await escapeCast(castAttempt.id, hooked.hp);
@@ -233,7 +243,7 @@ async function settleBattle(outcome) {
   setPhase("landing");
   let result;
   const foundBefore = discoveries(game.museum);
-  try { result = await finishCast(castAttempt.id, progressCatch, hooked.hp); }
+  try { result = await finishCast(castAttempt.id, progressCatch, hooked.hp, proof); }
   catch (error) {
     console.warn("Could not finish cast", error);
     if (lifecycle !== castLifecycle) return;
@@ -244,6 +254,12 @@ async function settleBattle(outcome) {
   if (lifecycle !== castLifecycle) return;
   if (!result) { setPhase("ready"); if (inRift()) toast("รอบนี้หมดเวลาหรือบันทึกผลไปแล้ว"); return; }
   landedRank = result.rank;
+  if (proof) {
+    const reply = await submitCatch();
+    if (lifecycle !== castLifecycle) return;
+    landedRank = reply?.credit;
+    if (!landedRank) toast(reply?.error ? "เก็บปลาแล้ว · ยืนยันอันดับไม่ได้" : "เก็บปลาแล้ว · รอส่งผลจัดอันดับ");
+  }
   landedAutoSale = result.autoSale;
   landedXP = result.xp;
   const completed = result.completed;
@@ -507,6 +523,7 @@ function renderBuff() {
 
 initUI();
 await saveReady;
+startRanking();
 if (inRift() && !riftOpen(game.rift)) {
   locationId = "river";
   localStorage.setItem("lastLocation",locationId);
@@ -528,10 +545,16 @@ renderWater(); renderBook(); renderBuff(); setPhase("ready"); restoreRiftAttempt
 // Ignore the click synthesized on release, even when landing has already
 // restored the cast button under a finger that is still down.
 let battlePress = false;
+// Cancel WebKit's long-press preview while retaining the native click to cast.
+// Pointer events still deliver the pull and its release, even off the button.
+button.addEventListener("touchstart", event => {
+  if (battleActive() && event.cancelable) event.preventDefault();
+}, {passive:false});
 button.addEventListener("pointerdown", event => {
   if (event.button !== 0 || !event.isPrimary) return;
   battlePress = battleActive();
   if (!battlePress) return;
+  if (event.pointerType === "touch" && event.cancelable) event.preventDefault();
   pointer = event.pointerId;
   button.setPointerCapture(pointer);
   setPull(battle, true);

@@ -197,7 +197,7 @@ function editProfile() {
   const body = panel("แก้ไขโปรไฟล์", `<form id="profileEditor">
     <div class="identity-fields">
       <img class="large-avatar" id="profilePreview" src="${portraitSrc(selected)}" alt="">
-      <label for="playerName">ชื่อในเกม
+      <label for="playerName">ชื่อในเกม · แสดงในอันดับ
         <input id="playerName" name="playerName" value="${esc(profileLabel())}" maxlength="128"
           autocomplete="off" spellcheck="false" aria-describedby="profileFeedback">
       </label>
@@ -251,6 +251,7 @@ function editProfile() {
       if (!form.isConnected) return;
       if (ok) {
         profile();
+        document.dispatchEvent(new Event("club-identity"));
         toast("บันทึกโปรไฟล์แล้ว");
       } else status.textContent = "ยังใช้รูปนี้ไม่ได้ กรุณาเลือกรูปใหม่";
     } catch {
@@ -262,7 +263,7 @@ function editProfile() {
 }
 
 function profile() {
-  const { enabled, ambience, volume } = settings();
+  const { enabled, ambience, music, volume } = settings();
   const account = window.gameAuth;
   const body = panel("โปรไฟล์และการตั้งค่า", `<button type="button" class="profile-heading" id="editProfile">
     <img class="large-avatar" id="profilePortrait" src="${portraitSrc(game.anglerProfile.avatar)}" alt="">
@@ -274,12 +275,18 @@ function profile() {
     <div><dt>จำนวนปลาที่จับได้</dt><dd>${num(game.totalCasts.value)} ตัว</dd></div><div><dt>น้ำหนักรวม</dt><dd>${num(game.totalWeight.value)} กก.</dd></div><div><dt>ตัวที่หนักที่สุด</dt><dd>${game.heaviestFish.value ? esc(game.heaviestFish.value.name) + " · " + num(game.heaviestFish.value.weight) + " กก." : "—"}</dd></div></dl>
     <h3 class="subhead">เสียงและเอฟเฟกต์</h3>
     <label class="setting">เสียงเกม<input type="checkbox" id="settingSound" ${enabled ? "checked" : ""}></label>
+    <label class="setting">เพลงประกอบ<input type="checkbox" id="settingMusic" ${music ? "checked" : ""}></label>
     <label class="setting">เสียงน้ำรอบตัว<input type="checkbox" id="settingWater" ${ambience ? "checked" : ""}></label>
     <label class="setting">ความดัง<input type="range" id="settingVolume" min="0" max="100" value="${Math.round(volume*100)}"></label>
     <label class="setting">เอฟเฟกต์ภาพ<select id="settingMotion"><option value="system">ตามอุปกรณ์</option><option value="high">เต็มรูปแบบ</option><option value="medium">ปานกลาง</option><option value="low">ลดการเคลื่อนไหว</option></select></label>
     ${account?.isGoogleLoginEnabled ? `<button id="accountAction" class="soft-btn">${account.profile ? "ออกจากระบบ" : "เข้าสู่ระบบด้วย Google"}</button>` : ""}`);
   $("editProfile").onclick = editProfile;
-  body.querySelector("#settingSound").onchange = e => setAudio("enabled", e.target.checked);
+  body.querySelector("#settingSound").onchange = e => {
+    setAudio("enabled", e.target.checked);
+    $("settingVolume").value = Math.round(settings().volume * 100);
+    if (e.target.checked) sound("bite");
+  };
+  body.querySelector("#settingMusic").onchange = e => setAudio("music", e.target.checked);
   body.querySelector("#settingWater").onchange = e => setAudio("ambience", e.target.checked);
   body.querySelector("#settingVolume").oninput = e => setAudio("volume", Number(e.target.value) / 100);
   $("settingVolume").onchange = () => sound("inspect");

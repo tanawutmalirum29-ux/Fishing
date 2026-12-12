@@ -98,6 +98,8 @@ function nextMove(b) {
 // Only a release on the tell followed by an uninterrupted wait through the
 // surge can earn a counter. Polling the held state alone can't earn one.
 export function setPull(b, held, cancelled = false) {
+  if (b.proof && !b.outcome && (cancelled || held !== b.holding) && b.proof.inputs.length < 2048)
+    b.proof.inputs.push([b.proof.ticks, cancelled ? 2 : Number(held)]);
   if (cancelled) b.counter = false;
   if (held === b.holding || b.outcome) return;
   b.holding = held;
@@ -176,10 +178,54 @@ function step(b, dt) {
 }
 
 export function advanceBattle(b, seconds) {
+  // Ranked fights run fixed steps so a short list of inputs can be
+  // reproduced exactly by the Worker, independent of screen refresh rate.
+  if (b.proof) {
+    b.fraction += seconds * 120;
+    while (b.fraction >= 1 && !b.outcome) {
+      b.fraction--;
+      b.proof.ticks++;
+      step(b, 1/120);
+    }
+    return;
+  }
   // Substep slow frames so a surge cannot skip the red zone.
   while (seconds > 0 && !b.outcome) {
     const dt = Math.min(seconds, 1/120);
     step(b, dt);
     seconds -= dt;
   }
+}
+
+export function rankedBattle(ticket, gear) {
+  let seed = ticket.seed;
+  const random = () => ((seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 2**32);
+  const b = createBattle(ticket.fish, gear, random);
+  b.fraction = 0;
+  b.proof = { ticket:ticket.id, ticks:0, inputs:[] };
+  return b;
+}
+
+// Replay only bounded, ordered button transitions. No score, HP, timing
+// bonus or catch outcome is accepted directly from the client.
+export function replayBattle(ticket, gear, proof, elapsedMs) {
+  const {ticks,inputs} = proof || {};
+  if (proof?.ticket !== ticket.id || !Number.isInteger(ticks) || ticks < 1 ||
+      ticks > 120 * 300 || ticks * 1000 > (elapsedMs + 80) * 120 ||
+      !Array.isArray(inputs) || inputs.length > 2048) return null;
+  const b = rankedBattle(ticket,gear);
+  let tick = 0;
+  function advanceTo(end) {
+    while (tick < end && !b.outcome) { step(b,1/120); tick++; }
+  }
+  for (const input of inputs) {
+    if (!Array.isArray(input) || input.length !== 2) return null;
+    const [at,action] = input;
+    if (!Number.isInteger(at) || at < tick || at > ticks || ![0,1,2].includes(action)) return null;
+    advanceTo(at);
+    if (b.outcome) return null;
+    setPull(b,action === 1,action === 2);
+  }
+  advanceTo(ticks);
+  return tick === ticks && b.outcome ? { outcome:b.outcome,hp:fishHP(b) } : null;
 }
