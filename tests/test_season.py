@@ -10,6 +10,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from play_battle import land_fish
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MID_SEASON = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
@@ -75,23 +77,7 @@ class SeasonalFishing(unittest.TestCase):
         return self.page.evaluate("JSON.parse(localStorage.gameData)")
 
     def land(self):
-        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
-        self.page.evaluate("""() => new Promise((resolve, reject) => {
-          const deadline = performance.now() + 45000;
-          function hit() {
-            const phase = document.querySelector('#scene').dataset.state;
-            if (phase === 'caught') return resolve();
-            if (phase === 'escaped' || performance.now() > deadline) return reject(Error(phase));
-            if (phase === 'reeling') {
-              const zone = document.querySelector('#zone').getBoundingClientRect();
-              const needle = document.querySelector('#needle').getBoundingClientRect();
-              const x = needle.x + needle.width / 2;
-              if (x > zone.left + 4 && x < zone.right - 4) document.querySelector('#actionButton').click();
-            }
-            requestAnimationFrame(hit);
-          }
-          hit();
-        })""")
+        land_fish(self.page)
         self.page.wait_for_function("JSON.parse(localStorage.gameData).totalCasts.value === 1")
 
     def test_rollover_pays_once_across_tabs_and_skin_equipment_persists(self):

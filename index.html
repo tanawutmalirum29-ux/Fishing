@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#f7f6ee">
+  <meta name="theme-color" content="#0a1f30">
   <title>ท่าตกปลา · Cast Club</title>
   <link rel="icon" type="image/x-icon" href="./favicon.ico?v=2">
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png?v=2">
@@ -15,6 +15,7 @@
   <link rel="preload" as="image" href="./assets/scenes/river.webp">
   <script type="module" src="./js/spa.js"></script>
   <link rel="stylesheet" href="./css/season.css">
+  <link rel="stylesheet" href="./css/battle.css">
 </head>
 <body data-page="game">
   <header id="clubHeader" class="site-bar"></header>
@@ -32,8 +33,11 @@
             <div class="place-tag"><i class="icon i-geo-alt" aria-hidden="true"></i><strong id="waterName">ลำธาร</strong><span class="place-type" id="waterType">น้ำจืด</span></div>
             <button id="locationButton" class="map-btn"><i class="icon i-map" aria-hidden="true"></i> เปลี่ยนจุด</button>
           </div>
-          <div class="float-anchor" id="floatAnchor" aria-hidden="true"><div class="ripples"></div><img class="bobber" src="./assets/ui/bobber.png" alt=""></div>
-          <div id="splashLayer" class="splash-layer" aria-hidden="true"></div>
+          <div id="lineEnd" aria-hidden="true">
+            <div class="float-anchor" id="floatAnchor" aria-hidden="true"><div class="ripples"></div><img class="bobber" src="./assets/ui/bobber.png" alt=""></div>
+            <div id="splashLayer" class="splash-layer"></div>
+          </div>
+          <div class="battle-flash" id="battleFlash" aria-hidden="true" hidden></div>
           <div id="catchReveal" class="catch-reveal" hidden></div>
         </div>
         <div class="dock-outfit" aria-label="อุปกรณ์ตกปลา">
@@ -45,18 +49,25 @@
         <div class="play-console">
           <div class="session-line">
             <div class="session-state"><span class="state-dot"></span><strong id="phaseTitle">พร้อมเหวี่ยงเบ็ด</strong></div>
-            <span id="hits" class="hits" aria-label="จังหวะที่สำเร็จ" hidden></span>
+            <div class="catch-progress" id="catchProgress" hidden>
+              <label for="catchBar">ดึงได้</label>
+              <progress id="catchBar" max="100" value="0"></progress>
+              <b id="catchPercent">0%</b>
+            </div>
           </div>
           <div class="meter-slot" aria-label="พื้นที่มินิเกมตกปลา">
-            <div id="meter" class="meter" hidden aria-label="แถบจังหวะเย่อปลา">
-              <span id="zone" class="target-zone"></span><span id="needle" class="needle"></span>
+            <div id="meter" class="tension" hidden>
+              <span>แรงตึง</span>
+              <div id="tensionBar" class="tension-track" role="meter" aria-label="แรงตึงสายเบ็ด" aria-valuemin="0" aria-valuemax="100" aria-valuenow="42">
+                <span class="tension-marker" id="tensionMarker"></span>
+                <span class="danger-timer" id="dangerTimer"></span>
+              </div>
+              <b id="tensionPercent">42%</b>
             </div>
             <button id="retryButton" class="text-btn retry" hidden></button>
           </div>
-          <div class="action-line">
-            <p class="hint" id="phaseHint">กด <kbd>Space</kbd> หรือแตะปุ่มเพื่อเหวี่ยงเบ็ด</p>
-            <button id="actionButton" class="cast-btn" disabled><i class="icon i-water" aria-hidden="true"></i> เหวี่ยงเบ็ด <span class="cast-price">1 เหยื่อ</span></button>
-          </div>
+          <p class="hint" id="phaseHint">กด <kbd>Space</kbd> หรือแตะปุ่มเพื่อเหวี่ยงเบ็ด</p>
+          <button id="actionButton" class="cast-btn" aria-keyshortcuts="Space" aria-describedby="phaseHint" disabled><i class="icon i-water" aria-hidden="true"></i> เหวี่ยงเบ็ด <span class="cast-price">1 เหยื่อ</span></button>
         </div>
         <span id="liveCast" class="sr-only" role="status"></span>
       </section>

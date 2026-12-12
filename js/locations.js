@@ -52,7 +52,6 @@ export const buffRates = Object.freeze([
   Object.freeze([34, 33, 18.91, 8, 6, 0.95, 0.095]),
   Object.freeze([0, 33, 24.91, 13, 10, 2.5, 0.5])
 ]);
-export const hitsByRarity = { common: 2, rare: 3, epic: 4, legendary: 5, mythical: 6, secret: 8, cosmic: 9 };
 
 // All clients use the same UTC half-hour slots, irrespective of time zone.
 // Client time can be manipulated and future buffs predicted: not anti-cheat.
@@ -198,6 +197,7 @@ export function drawFish(pool, random = Math.random) {
   const base = weightAtMass(startMass + quantile * mass);
   return { name: fish.name, rarity: fish.rarity, location: pool.location, status,
     weight: Number((base * multiplier).toFixed(2)),
+    // Legacy field required for saved rift receipts and retry validation.
     barSpeed: 200 + Math.min(fish.maxWeight * 0.5, 500) };
 }
 export function rollFish(location, rod = rods[0], lure = lures[0]) {

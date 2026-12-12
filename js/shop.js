@@ -1,5 +1,5 @@
 import { coin, esc, icon, num } from "./art.js";
-import { baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote, skinArt, skinHue } from "./equipment.js";
+import { baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, rodStats, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote, skinArt, skinHue } from "./equipment.js";
 import { buyItem, claimEmergencyBait, equipItems, game, purchaseLoadout } from "./save.js";
 import { horizontalList } from "./horizontal-list.js";
 import { closePanel, panel, toast } from "./ui.js";
@@ -100,6 +100,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     for (const key of ["rod", "lure"]) body.querySelector(`[data-fit-art="${key}"]`).innerHTML = productArt(key, current[key]);
     if (rod.skin) body.querySelector('[data-fit-art="rod"]').innerHTML =
       `<img class="gear-art" src="${skinArt(rod.skin)}" style="filter:hue-rotate(${skinHue(rod.skin.season)}deg)" alt="สกินที่ติดตั้งบนคันเบ็ด" decoding="async">`;
+    const { power, flex, strength, reel } = rodStats(rod);
     const stats = [
       ["น้ำหนักขั้นต่ำ", rod.min ? num(rod.min) + " กก." : "ตามธรรมชาติ"],
       ["น้ำหนักสูงสุด", num(rod.max) + " กก."],
@@ -110,6 +111,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     ];
     body.querySelector("#fitStats").innerHTML = `<dl class="fit-stats">${stats.map(([key, value]) =>
       `<div><dt>${key}</dt><dd>${value}</dd></div>`).join("")}</dl>
+      <p class="fit-note battle-stats">พลัง +${power}% · ยืดหยุ่น +${flex}% · ทน +${strength}% · รอก +${reel}%</p>
       ${lure.effect ? `<p class="fit-effect">${icon("stars")} ${esc(lure.effect)}</p>` : ""}`;
     const quote = loadoutQuote(game.tackle, current);
     quotedCost = quote.cost;

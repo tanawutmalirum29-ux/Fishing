@@ -1,4 +1,5 @@
 import "../auth.js";
+import { fishProfile, styles } from "./battle.js";
 import "./viewport.js";
 import { closeStyledSelect, installStyledControls, syncStyledSelect } from "./controls.js";
 import { paginate } from "./pagination.js";
@@ -157,8 +158,10 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
   sound("inspect", Math.max(0, rarityKeys.indexOf(fish.rarity)));
   const water = waterById(fish.location || species.location);
   const entry = game.museum[fish.name];
+  const profile = fishProfile(species);
   const rows = [
     ["แหล่งน้ำ",water.name],
+    ["การต่อสู้", `ระดับ ${profile.tier+1} · สาย${styles[profile.style]}`],
     ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"]] : []),
     ...(species.minWeight != null ? [["น้ำหนักพื้นฐาน",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`]] : []),
     ["จับได้แล้ว",num(entry?.count) + " ตัว"],
