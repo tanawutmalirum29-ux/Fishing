@@ -9,6 +9,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from play_battle import land_fish
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -73,26 +75,80 @@ class FishingFlows(unittest.TestCase):
         return self.page.evaluate("JSON.parse(localStorage.getItem('gameData'))")
 
     def land_fish(self):
-        self.page.wait_for_selector('#scene[data-state="reeling"]')
-        # Use the visible meter and actual action button even when CI frames arrive late.
-        self.page.evaluate("""() => new Promise((resolve, reject) => {
-          const deadline = performance.now() + 30000;
-          function hit() {
-            const phase = document.querySelector('#scene').dataset.state;
-            if (phase === 'caught') return resolve();
-            if (phase === 'escaped' || performance.now() > deadline) return reject(Error(phase));
-            if (phase === 'reeling') {
-              const zone = document.querySelector('#zone').getBoundingClientRect();
-              const needle = document.querySelector('#needle').getBoundingClientRect();
-              const x = needle.x + needle.width / 2;
-              if (x > zone.left + 3 && x < zone.right - 3) {
-                document.querySelector('#actionButton').click();
-              }
-            }
-            requestAnimationFrame(hit);
-          }
-          hit();
-        })""")
+        land_fish(self.page)
+
+    def test_timed_potions_from_shop_to_bag_and_sale(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.seed({"gameData": {"money": 9000}})
+        self.home()
+        page.locator('nav a[href="#shop"]').click()
+        page.locator('[data-kind="boost"]').click()
+        for kind in ["money", "money", "xp", "weight", "luck"]:
+            page.locator(f'[data-item="{kind}"]').click()
+        page.locator("#openBag").click()
+        expect(page.locator("#bagSummary")).to_contain_text("5 ขวด")
+        self.assertEqual(self.saved()["money"], 1500)
+        self.assertEqual(self.saved()["bag"]["expiresAt"], {})
+        for kind in ["money", "xp", "weight", "luck"]:
+            page.locator(f'[data-use="{kind}"]').click()
+            # Wait for the locked save to complete before jumping the clock.
+            expect(page.locator(f'#bagGrid [data-potion="{kind}"] time')).to_have_text("05:00")
+        money = page.locator('#bagGrid [data-potion="money"]')
+        start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
+        page.clock.set_fixed_time(start + timedelta(seconds=65))
+        expect(money.locator("time")).to_have_text("03:55")
+        money.get_by_text("ต่อเวลา 5 นาที").click()
+        expect(money.locator("time")).to_have_text("08:55")
+        page.reload()
+        expect(money.locator("time")).to_have_text("08:55")
+        expect(page.locator("#bagSummary")).to_contain_text("0 ขวด")
+        page.locator('.bag-actions a[href="#game"]').click()
+        expect(page.locator("#dockBoosts time")).to_have_count(4)
+        page.clock.set_fixed_time(start + timedelta(minutes=5))
+        expect(page.locator("#dockBoosts time")).to_have_count(1)
+        expect(page.locator("#dockBoosts time")).to_have_text("05:00")
+        page.locator("#actionButton").click()
+        page.wait_for_selector('#scene[data-state="waiting"]')
+        page.clock.set_fixed_time(start + timedelta(minutes=10))
+        self.land_fish()
+        expect(page.locator("#dockBoosts")).to_be_hidden()
+        fish = self.saved()["inventory"][0]
+        self.assertEqual(fish["boosts"], ["money"])
+        page.locator('nav a[href="#storage"]').click()
+        expect(page.locator("[data-sell] .sale-boost")).to_be_visible()
+        price = page.evaluate("""async fish => {
+            const {priceOf} = await import('./js/economy.js');
+            return priceOf({...fish, boosts:[]}) * 1.25;
+        }""", fish)
+        before = self.saved()["money"]
+        page.locator("[data-sell]").click()
+        page.locator("#confirmSale").click()
+        expect(page.locator(".collection-empty")).to_be_visible()
+        self.assertAlmostEqual(self.saved()["money"], before + price)
+
+    def test_expedition_claim_travel_and_preview_matching_gear(self):
+        page = self.page
+        self.seed({"gameData": {"money": 4700, "museum": {"ปลาคาร์ปปีกหยก": {"count": 1}}}})
+        page.goto(self.url + "#bag")
+        expect(page.locator("#expeditionCount")).to_have_text("1 / 6")
+        page.locator('[data-reward="1"]').click()
+        expect(page.locator('[data-reward="1"]')).to_be_disabled()
+        self.assertEqual(self.saved()["bag"]["items"], {"money": 1, "xp": 1})
+        page.locator('[data-target="882"]').click()
+        page.locator("#visitTarget").click()
+        page.wait_for_function("localStorage.getItem('lastLocation') === 'sea'")
+        page.locator('nav a[href="#shop"]').click()
+        page.locator('[data-preview="jade"]').click()
+        page.locator("#tryPair").click()
+        expect(page.locator('[data-fit="lure"]')).to_have_value("dragonfly")
+        expect(page.locator("#wearSet")).to_have_attribute("data-cost", "4700")
+        self.assertEqual(self.saved()["money"], 4700)
+        page.locator("#wearSet").click()
+        expect(page.locator("#clubDialog")).not_to_be_visible()
+        self.assertEqual(self.saved()["money"], 0)
+        self.assertEqual(self.saved()["tackle"]["rod"], "jade")
+        self.assertEqual(self.saved()["tackle"]["lure"], "dragonfly")
 
     def test_cast_catch_quest_museum_and_sale(self):
         self.seed({"quests": [{"id": 0, "description": "จับปลา 1 ตัว", "type": "catchCount",
@@ -102,6 +158,11 @@ class FishingFlows(unittest.TestCase):
         self.land_fish()
         state = self.saved()
         self.assertEqual(state["money"], 1600)
+        self.assertEqual(state["completedDockQuests"], 1)
+        self.page.locator("#profileButton").click()
+        self.page.locator("#editProfile").click()
+        expect(self.page.locator('[data-portrait="octopus"]')).to_have_attribute("data-locked", "false")
+        self.page.locator("#dialogClose").click()
         self.assertEqual(state["tackle"]["bait"], 9)
         self.assertEqual(state["totalCasts"]["value"], 1)
         fish = state["inventory"][0]
@@ -128,33 +189,159 @@ class FishingFlows(unittest.TestCase):
         self.page.reload()
         expect(self.page.locator("#collectionCount")).to_contain_text("ค้นพบ 1")
 
+    def test_touch_drag_release_counter_and_no_accidental_recast(self):
+        # Advance rAF deterministically, including through the counter window.
+        page = self.page
+        start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.clock.pause_at(start + timedelta(seconds=5))
+        page.set_viewport_size({"width": 390, "height": 844})
+        expires = int((start.timestamp() + 300) * 1000)
+        self.seed({"gameData": {"bag": {"expiresAt": dict.fromkeys(["money","xp","weight","luck"],expires)}}})
+        self.home()
+        timers = page.locator("#dockBoosts")
+        expect(timers.locator("time")).to_have_count(4)
+        initial_timers = timers.bounding_box()
+        touch = self.context.new_cdp_session(page)
+        touch.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+
+        def finger(action, target="#actionButton"):
+            rect = page.locator(target).bounding_box()
+            center = {"x": rect["x"] + rect["width"]/2, "y": rect["y"] + rect["height"]/2}
+            touch.send("Input.dispatchTouchEvent", {
+                "type": "touch" + action,
+                "touchPoints": [] if action == "End" else [center],
+            })
+
+        # The first river species is a dasher. Lock its opening swim duration.
+        page.evaluate("window.originalRandom = Math.random; Math.random = () => 0.00001")
+        page.locator("#actionButton").click(force=True)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "casting")
+        page.clock.run_for(1200)
+        page.evaluate("Math.random = window.originalRandom")
+        expect(page.locator("#phaseTitle")).to_contain_text("พุ่งกระชาก")
+        health = page.locator("#fishHealth")
+        expect(health).to_have_attribute("aria-valuenow", "100")
+        self.assertEqual(timers.bounding_box(), initial_timers)
+        first = page.locator("#tensionBar").evaluate("el => parseFloat(el.style.getPropertyValue('--start'))")
+        finger("Start")
+        page.clock.run_for(700)
+        self.assertLess(int(health.get_attribute("aria-valuenow")), 100)
+        self.assertGreater(page.locator("#tensionBar").evaluate("el => parseFloat(el.style.getPropertyValue('--start'))"), first)
+        finger("Move", "#scene")
+        finger("End")
+        page.clock.run_for(400)
+        expect(page.locator("#actionButton")).to_have_attribute("aria-pressed", "false")
+        finger("Start")
+        page.clock.run_for(450)
+        expect(page.locator("#scene")).to_have_attribute("data-move", "warning")
+        finger("End")
+        page.clock.run_for(1150)
+        expect(page.locator("#scene")).to_have_attribute("data-move", "rest")
+        before = page.locator("#catchBar").evaluate("el => el.value")
+        finger("Start")
+        page.clock.run_for(50)
+        expect(page.locator("#battleFlash")).to_have_text("PERFECT!")
+        self.assertGreater(page.locator("#catchBar").evaluate("el => el.value"), before + 10)
+        page.clock.run_for(1000)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "caught")
+        finger("End")
+        page.clock.run_for(300)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "caught")
+        self.assertEqual(self.saved()["tackle"]["bait"], 9)
+        self.assertEqual(self.saved()["totalCasts"]["value"], 1)
+        expect(health).to_be_hidden()
+        self.assertEqual(timers.bounding_box(), initial_timers)
+        hp = self.saved()["inventory"][0]["hp"]
+        self.assertTrue(0 < hp < 100)
+        expect(page.locator("#catchReveal")).to_contain_text(f"ปลาเป็น · {hp} HP")
+
     def test_escape_and_retry_charge_once(self):
         self.seed({"gameData": {"money": 5000}})
         self.home()
         self.page.locator("#actionButton").click()
         self.page.wait_for_selector('#scene[data-state="reeling"]')
         expect(self.page.locator("#locationButton")).to_be_disabled()
-        self.page.evaluate("""() => new Promise(resolve => {
-          function miss() {
-            const z = document.querySelector('#zone').getBoundingClientRect();
-            const n = document.querySelector('#needle').getBoundingClientRect();
-            if (n.right < z.left - 20 || n.left > z.right + 20) {
-              document.querySelector('#actionButton').click();
-              return resolve();
-            }
-            requestAnimationFrame(miss);
-          }
-          miss();
-        })""")
+        self.page.keyboard.down("Space")
+        expect(self.page.locator("#phaseTitle")).to_have_text("สายเบ็ดขาด!")
+        self.page.keyboard.up("Space")
         expect(self.page.locator("#retryButton")).to_be_visible()
         escaped_name = self.page.locator("#phaseHint").inner_text().split(" หลุด")[0]
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 9)
+        injury = next(iter(self.saved()["pendingFishing"].values()))["fish"]["hp"]
+        self.assertLess(injury, 100)
         self.page.locator("#retryButton").click()
+        expect(self.page.locator("#fishHealth")).to_have_attribute("aria-valuenow", str(injury))
         self.land_fish()
+        self.assertLessEqual(self.saved()["inventory"][0]["hp"], injury)
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 4)
         self.assertEqual(self.saved()["inventory"][0]["name"], escaped_name)
+
+    def test_dead_fish_freezes_the_meter_until_pulled_ashore(self):
+        page = self.page
+        start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.clock.pause_at(start + timedelta(seconds=5))
+        self.seed({"gameData": {"tackle": {"bait": 80}}})
+        self.home()
+        # Keep the same fish on paid retries and pull against it until it dies.
+        page.evaluate("Math.random = () => 0.00001")
+        scene = page.locator("#scene")
+        for attempt in range(8):
+            page.locator("#retryButton" if attempt else "#actionButton").click(force=True)
+            expect(scene).to_have_attribute("data-state", "casting")
+            page.clock.run_for(1200)
+            expect(scene).to_have_attribute("data-state", "reeling")
+            page.keyboard.down("Space")
+            for _ in range(25):
+                page.clock.run_for(100)
+                if scene.get_attribute("data-move") == "dead" or scene.get_attribute("data-state") != "reeling":
+                    break
+            page.keyboard.up("Space")
+            if scene.get_attribute("data-move") == "dead":
+                break
+            expect(scene).to_have_attribute("data-state", "escaped")
+        expect(scene).to_have_attribute("data-move", "dead")
+        expect(page.locator("#fishHealth")).to_have_attribute("aria-valuenow", "0")
+        expect(page.locator("#battleFlash")).to_be_hidden()
+        expect(page.locator("#phaseHint")).to_have_text("กดค้างเพื่อดึงขึ้นฝั่ง")
+        meter = """() => [tensionBar.style.cssText, tensionMarker.style.left,
+                            lineEnd.style.transform, tensionPercent.textContent]"""
+        frozen = page.evaluate(meter)
+        progress = page.locator("#catchBar").evaluate("bar => bar.value")
+        page.clock.run_for(2500)
+        self.assertEqual(page.evaluate(meter), frozen)
+        self.assertEqual(page.locator("#catchBar").evaluate("bar => bar.value"), progress)
+        expect(scene).to_have_attribute("data-state", "reeling")
+        page.keyboard.down("Space")
+        page.clock.run_for(100)
+        self.assertGreater(page.locator("#catchBar").evaluate("bar => bar.value"), progress)
+        self.assertEqual(page.evaluate(meter), frozen)
+        page.clock.run_for(900)
+        page.keyboard.up("Space")
+        expect(scene).to_have_attribute("data-state", "caught")
+        expect(page.locator("#catchReveal")).to_contain_text("ปลาตาย · ราคา 50%")
+        self.assertEqual(self.saved()["inventory"][0]["hp"], 0)
+
+    def test_dead_and_legacy_fish_price_in_storage_and_batch_sale(self):
+        fish = {"name": "ปลากระดี่", "weight": 1, "rarity": "common"}
+        self.seed({"gameData": {"money": 20, "inventory": [fish, {**fish, "hp": 0}]}})
+        page = self.page
+        page.goto(self.url + "#storage")
+        rows = page.locator("#collectionGrid .fish-card")
+        expect(rows.filter(has_text="ปลาเป็น").locator(".sell-btn")).to_contain_text("6 G")
+        dead = rows.filter(has_text="ปลาตาย")
+        expect(dead.locator(".sell-btn")).to_contain_text("3 G")
+        dead.locator(".specimen").click()
+        expect(page.locator("#dialogBody")).to_contain_text("ปลาตาย · ราคาขาย 50%")
+        page.locator("#dialogClose").click()
+        page.locator("#sellBatch").click()
+        expect(page.locator("#dialogBody")).to_contain_text("ปลาตาย 1 ตัว")
+        page.locator("#confirmSale").click()
+        expect(rows).to_have_count(0)
+        self.assertEqual(self.saved()["money"], 29)
 
     def test_legacy_save_and_overlapping_sales(self):
         small = {"name": "ปลากระดี่", "weight": 1, "rarity": "common"}
@@ -238,6 +425,88 @@ class FishingFlows(unittest.TestCase):
         self.land_fish()
         expect(self.page.locator("#dockRod")).to_have_text("ไม้ไผ่")
         expect(self.page.locator("#dockBait")).to_have_text("19")
+
+    def test_mod_preview_purchase_and_dock(self):
+        self.seed({"gameData": {"money": 7200}})
+        page = self.page
+        page.goto(self.url + "#shop/mod")
+        expect(page.locator('[data-category="mod"].shop-card')).to_have_count(12)
+        page.locator('[data-preview="cushion"]').click()
+        expect(page.locator(".battle-stats")).to_contain_text("30%")
+        page.locator('[data-fit="rod"]').select_option("jade")
+        page.locator("#tryPair").click()
+        expect(page.locator('[data-fit="mod"]')).to_have_value("cushion")
+        expect(page.locator(".battle-stats")).to_contain_text("38.4%")
+        expect(page.locator("#wearSet")).to_have_attribute("data-cost", "7200")
+        page.locator("#wearSet").click()
+        expect(page.locator("#clubDialog")).not_to_be_visible()
+        self.assertEqual(self.saved()["money"], 0)
+        page.reload()
+        expect(page.locator('[data-item="cushion"]')).to_be_disabled()
+        page.locator('nav a[href="#game"]').click()
+        expect(page.locator("#dockMod")).to_contain_text("สายถนอมปลา")
+        page.locator("#dockMod").click()
+        page.locator('[data-item="standard"]').click()
+        expect(page.locator('[data-item="standard"]')).to_have_attribute("data-action", "worn")
+        page.locator('[data-item="cushion"]').click()
+        expect(page.locator('[data-item="cushion"]')).to_have_attribute("data-action", "worn")
+        self.assertEqual(self.saved()["tackle"]["mod"], "cushion")
+
+    def test_upgraded_mod_equips_alone_and_survives_reload(self):
+        self.seed({"gameData": {"money": 1000000}})
+        page = self.page
+        page.goto(self.url + "#shop/mod")
+        page.locator('[data-preview="chrono"]').click()
+        expect(page.locator(".battle-stats")).to_contain_text("+0.10")
+        page.locator("#wearSet").click()
+        expect(page.locator("#clubDialog")).not_to_be_visible()
+        page.locator('[data-item="pearl"]').click()
+        expect(page.locator('[data-item="pearl"]')).to_have_attribute("data-action", "equip")
+        self.assertEqual(self.saved()["tackle"]["mod"], "chrono")
+        page.locator('[data-item="pearl"]').click()
+        expect(page.locator('[data-item="pearl"]')).to_have_attribute("data-action", "worn")
+        self.assertEqual(self.saved()["money"], 625000)
+        self.assertCountEqual(self.saved()["tackle"]["ownedMods"], ["standard","chrono","pearl"])
+        page.reload()
+        expect(page.locator('[data-item="chrono"]')).to_have_attribute("data-action", "equip")
+        page.locator('[data-preview="pearl"]').click()
+        expect(page.locator(".battle-stats")).to_contain_text("34%")
+        expect(page.locator(".battle-stats")).not_to_contain_text("สวนกลับ")
+        page.locator("#dialogClose").click()
+        page.locator('nav a[href="#game"]').click()
+        expect(page.locator("#dockModArt")).to_have_attribute("src", "./assets/tackle/mod-pearl.webp")
+
+    def test_touch_before_game_load_and_after_load(self):
+        context = self.browser.new_context(viewport={"width":1024,"height":690}, has_touch=True, is_mobile=True)
+        try:
+            page = context.new_page()
+            held = []
+            page.route("**/js/spa.js", lambda route: held.append(route))
+            page.goto(self.url, wait_until="commit")
+            page.wait_for_selector("#scene")
+            session = context.new_cdp_session(page)
+            for stage in ["loading", "ready"]:
+                if stage == "loading":
+                    self.assertTrue(held)
+                    expect(page.locator("#clubHeader")).to_be_empty()
+                else:
+                    held[0].continue_()
+                    expect(page.locator("#clubHeader nav")).to_be_visible()
+                for distance in range(30, 250, 20):
+                    session.send("Input.dispatchTouchEvent", {
+                        "type": "touchStart" if distance == 30 else "touchMove",
+                        "touchPoints": [{"x": 400 + sign*distance, "y": 275} for sign in [-1,1]],
+                    })
+                session.send("Input.dispatchTouchEvent", {"type":"touchEnd", "touchPoints":[]})
+                page.touchscreen.tap(300, 240)
+                page.touchscreen.tap(300, 240)
+                session.send("Input.dispatchTouchEvent", {"type":"touchStart", "touchPoints":[{"x":65,"y":95}]})
+                page.wait_for_timeout(750)
+                session.send("Input.dispatchTouchEvent", {"type":"touchEnd", "touchPoints":[]})
+                self.assertEqual(page.evaluate("visualViewport.scale"), 1, stage)
+                self.assertEqual(page.evaluate("getSelection().toString()"), "", stage)
+        finally:
+            context.close()
 
     def test_loadout_purchase_charges_only_unowned_and_equips_atomically(self):
         self.seed({"gameData": {"money": 70000, "tackle": {"ownedRods": ["bamboo", "fiber"]}}})
@@ -449,6 +718,66 @@ class FishingFlows(unittest.TestCase):
         # The guide's X still exits normally.
         self.page.locator("#dialogClose").click()
         expect(self.page.locator("#clubDialog")).not_to_be_visible()
+
+    def test_music_loop_output_resume_and_independent_settings(self):
+        self.context.add_init_script("""(() => {
+          const audio = window.probe = {music:[], interrupted:false,resumes:0};
+          const start = AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start = function(...args) {
+            if (this.loop && this.loopEnd > 90) {
+              audio.music.push(this);
+              audio.ctx = this.context;
+              const analyser = audio.analyser = this.context.createAnalyser();
+              this.connect(analyser);
+              audio.active = () => {
+                const samples = new Float32Array(analyser.fftSize);
+                analyser.getFloatTimeDomainData(samples);
+                return samples.some(v => Math.abs(v) > .002);
+              };
+            }
+            return start.apply(this,args);
+          };
+          const realState = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype,'state').get;
+          Object.defineProperty(AudioContext.prototype,'state',{
+            get(){ return audio.interrupted ? 'interrupted' : realState.call(this); }
+          });
+          const resume = AudioContext.prototype.resume;
+          AudioContext.prototype.resume = function() {
+            audio.resumes++;
+            audio.interrupted = false;
+            return resume.call(this);
+          };
+        })()""")
+        self.home()
+        page = self.page
+        page.locator("#profileButton").click()
+        page.wait_for_function("probe.music.length === 1 && probe.active()", timeout=12000)
+        self.assertTrue(page.evaluate("""() => {
+          const src = probe.music[0], buf = src.buffer;
+          const a = buf.getChannelData(0), begin = Math.round(src.loopStart*buf.sampleRate);
+          const end = Math.round(src.loopEnd*buf.sampleRate);
+          return end-begin === 96*buf.sampleRate && end < buf.length &&
+            Math.abs(a[begin] - a[end-1]) < .05;
+        }"""))
+        page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        page.wait_for_function("probe.ctx.state === 'suspended'")
+        page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+        page.wait_for_function("probe.ctx.state === 'running' && probe.active()")
+        page.evaluate("""async () => {
+          await probe.ctx.suspend();
+          probe.interrupted = true;
+          window.dispatchEvent(new Event('focus'));
+        }""")
+        page.wait_for_function("probe.ctx.state === 'running' && probe.active()")
+        self.assertEqual(page.evaluate("probe.music.length"),1)
+        page.locator("#settingMusic").uncheck()
+        self.assertTrue(page.locator("#settingWater").is_checked())
+        self.assertEqual(page.evaluate("localStorage.getItem('club.audio.music')"),"off")
+        page.locator("#settingMusic").check()
+        page.wait_for_function("probe.music.length === 2 && probe.active()")
+        page.reload()
+        page.locator("#profileButton").click()
+        expect(page.locator("#settingMusic")).to_be_checked()
 
     def test_habitat_sound_changes_and_stops_in_settings(self):
         self.context.add_init_script("""(() => {

@@ -4,6 +4,12 @@ import { fishData } from "./fish-data.js";
 // Each entry pairs one catalog species with its own commissioned or matching portrait.
 // A missing entry is intentional. It must never resolve to another species' artwork.
 const portraits = new Map([
+  ["ปลาคาร์ปปีกหยก","river-881-9fd127423805"],
+  ["ปลาสิงโตปะการังชมพู","sea-882-45cf15f51116"],
+  ["ฉลามรอยแยกลาวา","lava-883-495d61880804"],
+  ["ปลาโคมกลุ่มดาว","deepsea-884-d0b58639e39d"],
+  ["สเตอร์เจียนธารน้ำแข็ง","frostlake-885-848736f9723f"],
+  ["ปลากัดกล้วยไม้ฝัน","dreamgrove-886-b075d2e5d856"],
   ["ปลาฝันใส","dreamgrove-801-7af3dade742e"],
   ["ปลาสะท้อนใจ","dreamgrove-802-7c053c0b8d8b"],
   ["ปลาความคิด","dreamgrove-803-e328a2e8e673"],

@@ -27,15 +27,14 @@ export const tiers = [
   ["Platinum",1500,50000,200], ["Diamond",2500,100000,350,"rare"],
   ["Master",3500,200000,500,"epic"], ["Grandmaster",5000,350000,750,"legendary"]
 ].map(([name,min,gold,bait,skin]) => ({ name,min,gold,bait,skin,tickets:0 }));
-// Preserve the first seven rank thresholds, but add five Grandmaster stars
-// before Poseidon becomes available at 6,000 RP and a simulated Top-100 finish.
+// Poseidon requires 6,000 RP and a Top-100 finish.
 export const POSEIDON_MIN_RP = 6000;
 export const rankNames = [...tiers.map(t => t.name), "Poseidon"];
 export const rankStarCount = name => name === "Master" || name === "Grandmaster" ? 5 : 3;
 export function rankStarMilestones(name) {
   const index = rankNames.indexOf(name);
   if (index < 0) return [];
-  // Poseidon stars come ONLY from the closing leaderboard position, never RP.
+  // Poseidon uses the same place brackets as season payouts.
   if (name === "Poseidon") return [];
   const start = tiers[index].min;
   const finish = tiers[index+1]?.min ?? POSEIDON_MIN_RP;
@@ -46,9 +45,10 @@ export function rankStage(rp,place=0) {
   const name = rewardFor(rp,place).name;
   const milestones = rankStarMilestones(name);
   if (name === "Poseidon") {
-    const stars = place <= 5 ? 3 : place <= 20 ? 2 : 1;
+    const index = podium.findIndex(p => place <= p.maxPlace);
+    const stars = podium.length - index;
     return { name, stars, maxStars:3, nextRP:null,
-      nextPlace:stars === 1 ? 20 : stars === 2 ? 5 : null, milestones:[] };
+      nextPlace:podium[index-1]?.maxPlace ?? null, milestones:[] };
   }
   const stars = Math.max(1,milestones.filter(point => rp >= point).length);
   return { name, stars, maxStars:milestones.length,
@@ -96,34 +96,16 @@ export function readSeason(raw) {
     reachedAt:Number.isFinite(raw.reachedAt) ? raw.reachedAt : seasonEnd(raw.id)-1
   };
 }
-function newSeason(id) {
+export function newSeason(id) {
   return { id, rp:0, landed:0, rare:0, epic:0, species:[], reachedAt:0 };
 }
-const prefixes = ["Coral","Ocean","Pearl","Moon","Blue","Reef","Kelp","Tide","Storm","Sand","Wave","Gold"];
-const suffixes = ["Fin","Hunter","Ray","Skipper","Sail","King","Drifter","Whale","Diver","Goby"];
-// A reproducible field of practice anglers. The final standings are identical
-// whether the player was online at the cutoff or returned several seasons later.
-export function practiceBoard(season, now) {
-  const start = seasonStart(season.id);
-  const elapsed = Math.max(0, Math.min(SEASON_MS - 1, now - start));
-  const players = [];
-  for (let i = 0; i < 120; i++) {
-    const seed = (Math.imul(i + 1, 2654435761) ^ Math.imul(season.id + 1, 2246822519)) >>> 0;
-    const delay = (seed % 2880) * 60000;
-    const active = SEASON_MS - 1 - delay;
-    const target = Math.round(3650 + 11800 * (1-i/119) ** 1.22 + (seed % 240));
-    const points = Math.floor(target * Math.max(0, elapsed - delay) / active);
-    if (points) players.push({ id:i, name:prefixes[i % 12] + suffixes[Math.floor(i / 12)], rp:points,
-      reachedAt:start + delay + Math.ceil(points * active / target) });
-  }
-  if (season.landed) players.push({id:120,name:"คุณ",self:true,rp:season.rp,reachedAt:season.reachedAt});
-  return players.sort((a,b) => b.rp-a.rp || a.reachedAt-b.reachedAt || a.id-b.id);
-}
-export function standing(season, now) {
-  const board = practiceBoard(season, now);
-  const place = board.findIndex(p => p.self) + 1;
+// A static/offline installation can show the local player alone. Only the
+// shared board supplies opponents, the top-100 cutoff and an online place.
+export function standing(season, live = null) {
+  const board = live?.board ?? (season.landed ? [{ self:true,name:"คุณ",rp:season.rp }] : []);
+  const place = live?.place ?? (season.landed ? 1 : 0);
   const reward = rewardFor(season.rp,place);
-  const cutoff = board.filter(p => !p.self)[99]?.rp || 0;
+  const cutoff = live?.cutoff || 0;
   const stage = rankStage(season.rp,place);
   const nextRank = tiers.find(t => t.min > season.rp)?.name || "Poseidon";
   let next = stage.stars < stage.maxStars ? reward.name + " " + (stage.stars + 1) + " ดาว" : nextRank;
@@ -143,25 +125,27 @@ export function settleSeason(state, now) {
   const season = state.season;
   if (!season) { state.season = newSeason(id); return; }
   if (season.id >= id) return;
-  // History is the payout receipt. Keeping it in the same saved state as the
-  // reward also protects against reprocessing an already settled season.
-  if (season.landed && !state.rankWallet.history.some(entry => entry.id === season.id)) {
-    const { place,reward } = standing(season,seasonEnd(season.id)-1);
-    const wallet = state.rankWallet;
-    wallet.history.unshift({ id:season.id, rp:season.rp, place, rank:reward.name });
-    wallet.tickets += reward.tickets;
-    state.money += reward.gold;
-    state.tackle.bait += reward.bait;
-    if (reward.skin) {
-      const key = season.id + "/" + reward.skin;
-      if (state.tackle.skins.some(s => s.key === key)) wallet.shards++;
-      else state.tackle.skins.push({ key, tier:reward.skin, season:season.id, rodId:skinRod[reward.skin] });
-    }
-  }
+  // Once connected, only a final server placement can settle a season.
+  if (!state.onlineRank && season.landed) paySeason(state,season,1);
   state.season = newSeason(id);
 }
-export function creditCatch(season, fish, now) {
-  const previous = rankStage(season.rp,standing(season,now).place);
+export function paySeason(state, season, place) {
+  if (!place || !season.landed || state.rankWallet.history.some(entry => entry.id === season.id)) return;
+  const reward = rewardFor(season.rp,place);
+  const wallet = state.rankWallet;
+  wallet.history.push({ id:season.id, rp:season.rp, place, rank:reward.name });
+  wallet.history.sort((a,b) => b.id - a.id);
+  wallet.tickets += reward.tickets;
+  state.money += reward.gold;
+  state.tackle.bait += reward.bait;
+  if (reward.skin) {
+    const key = season.id + "/" + reward.skin;
+    if (state.tackle.skins.some(s => s.key === key)) wallet.shards++;
+    else state.tackle.skins.push({ key, tier:reward.skin, season:season.id, rodId:skinRod[reward.skin] });
+  }
+}
+export function creditCatch(season, fish, now, place = 1) {
+  const previous = rankStage(season.rp,place);
   const before = missions.map(m => missionCount(season,m));
   season.landed++;
   if (fish.rarity !== "common") season.rare++;
@@ -171,7 +155,10 @@ export function creditCatch(season, fish, now) {
   const direct = fishRP[fish.rarity] + (statusRP[fish.status] || 0);
   season.rp += direct + bonus;
   season.reachedAt = now;
-  const current = rankStage(season.rp,standing(season,now).place);
-  const label = current.name === "Poseidon" ? " ดาวรุ้งติดปีก" : " ดาวทอง";
-  return { direct, bonus, promoted:current.name !== previous.name || current.stars > previous.stars ? current.name + " " + current.stars + label : null };
+  return { direct, bonus, promoted:promotionLabel(previous,rankStage(season.rp,place)) };
+}
+
+export function promotionLabel(before,after) {
+  if (after.name === before.name && after.stars <= before.stars) return null;
+  return after.name + " " + after.stars + (after.name === "Poseidon" ? " ดาวรุ้งติดปีก" : " ดาวทอง");
 }

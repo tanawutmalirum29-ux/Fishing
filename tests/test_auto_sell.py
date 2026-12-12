@@ -89,29 +89,9 @@ class CanvasAndAutoSale(unittest.TestCase):
                     "data-state", "reeling", timeout=15000
                 )
                 self.assert_static_layout(original)
-                # Deliberately miss the needle to display the retry control.
-                # The retry button shares the permanent meter slot.
-                self.page.evaluate("""() => new Promise((resolve, reject) => {
-                  const deadline = performance.now() + 8000;
-                  const tryMiss = () => {
-                    const phase = document.querySelector('#scene').dataset.state;
-                    if (phase === 'escaped') return resolve();
-                    if (phase === 'caught' || performance.now() > deadline)
-                      return reject(Error('failed to miss: ' + phase));
-                    const needle = parseFloat(document.querySelector('#needle').style.left);
-                    const zone = document.querySelector('#zone');
-                    const begin = parseFloat(zone.style.left);
-                    const end = begin + parseFloat(zone.style.width);
-                    // reel() accepts a tolerance of 0.8% on either side;
-                    // a >=3% gap avoids rAF timing differences in Firefox.
-                    if (needle < begin - 3 || needle > end + 3) {
-                      document.querySelector('#actionButton').click();
-                    }
-                    requestAnimationFrame(tryMiss);
-                  };
-                  tryMiss();
-                })""")
-                expect(self.page.locator("#scene")).to_have_attribute("data-state", "escaped")
+                # Leave the line slack until the fish slips off.
+                expect(self.page.locator("#scene")).to_have_attribute("data-state", "escaped", timeout=12000)
+                expect(self.page.locator("#phaseTitle")).to_contain_text("สายหย่อน")
                 expect(self.page.locator("#retryButton")).to_be_visible()
                 self.assert_static_layout(original)
                 self.assertEqual(self.page.evaluate("window.scrollY"), 0)
@@ -191,14 +171,17 @@ class CanvasAndAutoSale(unittest.TestCase):
     def test_tap_focus_has_no_orange_outline_and_keyboard_remains_visible(self):
         self.page.locator("#guideButton").click()
         expect(self.page.locator("#clubDialog")).to_be_visible()
-        for locator in [
-            self.page.locator("#guideRarity + .club-select-trigger"),
-            self.page.locator("#dialogClose")
-        ]:
-            locator.click()
+        trigger = self.page.locator("#guideRarity + .club-select-trigger")
+        trigger.click()
+        close_picker = self.page.locator(".club-select-menu [data-dismiss]")
+        expect(close_picker).to_be_visible()
+        for locator in [trigger, close_picker]:
             outline = locator.evaluate("(el) => getComputedStyle(el).outlineColor")
             self.assertNotIn("187, 104, 56", outline)
             self.assertNotIn("189, 101, 45", outline)
+        close_picker.click()
+        expect(self.page.locator("#clubDialog")).to_be_visible()
+        self.page.locator("#dialogClose").click()
         expect(self.page.locator("#clubDialog")).not_to_be_visible()
         self.page.locator("#teasers [data-species]").first.click()
         expect(self.page.locator("#clubDialog")).to_be_visible()

@@ -1,6 +1,8 @@
+import { POTION_MINUTES } from "./items.js";
+import { deadPricePercent } from "./fish-rules.js";
 import { sound } from "./audio.js";
 import { card, esc, rarityOptions, icon, num } from "./art.js";
-import { buffSchedule, fishAt, locationList, sceneUrl, waterById } from "./locations.js";
+import { buffSchedule, compareGuideFish, fishAt, locationList, sceneUrl, waterById } from "./locations.js";
 import { quests, reroll, rerollRemaining } from "./progression.js";
 import { closePanel, horizontalPanel, pagedPanel, panel, showFish, toast } from "./ui.js";
 import { syncStyledSelect } from "./controls.js";
@@ -10,8 +12,13 @@ export function showHelp() {
   panel("วิธีตกปลา", `<ol class="how-to">
     <li><b>เลือกจุดตกปลา</b><p>แตะ “เปลี่ยนจุด” เพื่อเลือกแหล่งน้ำ แต่ละแห่งมีปลาให้ค้นพบต่างกัน</p></li>
     <li><b>เหวี่ยงเบ็ดแล้วรอทุ่นจม</b><p>กดปุ่มเหวี่ยงเบ็ดหรือ Space ใช้เหยื่อกินตามคันเบ็ด (ทั่วไป 1 ชิ้น สายฟาร์ม 2–5 ชิ้น) ปลาหลุดแล้วลองตัวเดิมได้ด้วยเหยื่อ 5 ชิ้น</p></li>
-    <li><b>เย่อปลาในช่วงสีเขียว</b><p>กดเมื่อเข็มทับแถบลายสีเขียวให้ครบตามจำนวนจังหวะ ปลาหายากต้องเย่อหลายครั้ง</p></li>
+    <li><b>คุมแรงตึงให้จับได้ 100%</b><p>กดปุ่มหรือ Space ค้างเพื่อดึง ปล่อยเพื่อผ่อนสาย ปลาจะว่ายหนีได้บ้าง ดึงแถวปลายขวาของแถบเขียวจะเร็วที่สุด อย่าค้างในสีแดง ขวาสุดสายขาด ซ้ายสุดสายหย่อนจนปลาหลุด</p></li>
+    <li><b>ดูเลือดปลาที่ทุ่น</b><p>แถบเขียวจะหดตอนปลาสู้และขยายคืนตอนพัก ทุกครั้งที่ดึงปลาจะเสียเลือด ยิ่งดึงเลยสีเขียว ฝืนตอนปลาพุ่ง หรือใช้คันเบ็ดใกล้พิกัดน้ำหนัก ยิ่งเสียเลือดเร็ว เย่อตัวเดิมเลือดจะไม่ฟื้น ถ้าเหลือ 0 HP ปลาจะตาย แถบแรงตึงจะหยุด กดค้างดึงขึ้นฝั่งได้เลย ปล่อยแล้วดึงต่อได้โดยปลาไม่หลุด ขายได้ ${deadPricePercent}% ของราคาปกติ</p></li>
+    <li><b>อ่านอาการปลา</b><p>สายพุ่งกระชากต้องรีบผ่อน สายพละกำลังให้รอช่วงอ่อนแรง สายเจ้าเล่ห์จะแกล้งนิ่งก่อนพุ่ง ส่วนบอสจะสลับท่าและดิ้นแรงขึ้นเมื่อใกล้ฝั่ง ดูสายของปลาแต่ละชนิดได้ในคู่มือปลา</p></li>
+    <li><b>Perfect Counter</b><p>เมื่อคันเบ็ดสั่นและขึ้นคำว่า “ปล่อย!” ให้ปล่อยปุ่ม รอจนปลาหยุดพุ่งแล้วกดดึงทันทีเพื่อรับโบนัสความคืบหน้า</p></li>
+    <li><b>เลือกคันเบ็ดให้เหมาะกับปลา</b><p>พลังช่วยดึงเร็วขึ้น ความยืดหยุ่นช่วยซับแรงกระชากและลดการเสียเลือด ความทนช่วยยืดเวลาก่อนสายขาด และรอกช่วยคุมแรงดึงกับผ่อนสาย ดูค่าที่หน้า “ลองจัดชุด” ซื้อของแต่งได้ที่ร้าน ใช้ได้ทุกคันทีละ 1 ชิ้น เลือกสายถนอมปลาเพื่อลดการเสียเลือด ไกด์นำสายเพื่อขยายแถบเขียว หรือรอกกำลังเพื่อดึงเร็วขึ้น</p></li>
     <li><b>เก็บปลาหรือขาย</b><p>ปลาที่จับได้จะเข้าคลังและบันทึกในพิพิธภัณฑ์ นำเงินจากการขายปลาไปซื้อคันเบ็ด เหยื่อล่อ หรือเหยื่อกินในร้านค้า</p></li>
+    <li><b>น้ำยาบูสต์และกระเป๋า</b><p>ซื้อจากร้านค้าแล้วเปิดกระเป๋ากดใช้ ขวดละ ${POTION_MINUTES} นาทีตามเวลาจริง ใช้ชนิดเดิมเพื่อต่อเวลา หรือใช้ต่างชนิดพร้อมกันได้ เก็บปลาจากภารกิจหกสายน้ำเพื่อรับน้ำยาและเงินเพิ่ม</p></li>
     <li><b>จัดอุปกรณ์และเติมเหยื่อ</b><p>คันเบ็ดกำหนดช่วงน้ำหนัก สายฟาร์มการันตีขั้นต่ำแต่ลดโอกาสปลาระดับสูง เหยื่อล่อให้โบนัส ทั้งสองชิ้นใช้ซ้ำได้ เหยื่อกินฟื้น 1 ชิ้นทุก 5 นาทีในเลเวล 1 ลดลงตามเลเวล (เร็วสุด 1 นาที 30 วินาทีตั้งแต่เลเวล 30) เมื่อมีต่ำกว่าเพดานตามเลเวล เหยื่อที่ซื้อเก็บเกินเพดานได้</p></li>
   </ol><button class="primary-btn wide-btn" id="gotIt">พร้อมแล้ว</button>`);
   $("gotIt").onclick = closePanel;
@@ -58,7 +65,8 @@ export function guide(id, rarity = "all", query = "", anchor = 0) {
     <select id="guideRarity" aria-label="กรองคู่มือปลาตามระดับ">${rarityOptions()}</select>`;
   const {body, list} = horizontalPanel("คู่มือปลา · " + waterById(id).name, tools, "guide-grid", rows =>
     rows.length ? rows.map(f => card({ ...f, location:id })).join("") : '<p class="empty-text">ไม่พบปลาที่ตรงกับการค้นหา</p>', {initialAnchor: anchor});
-  const filtered = () => fishAt(id).filter(f => (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim()));
+  const species = [...fishAt(id)].sort(compareGuideFish);
+  const filtered = () => species.filter(f => (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim()));
   $("guideRarity").value = rarity;
   syncStyledSelect($("guideRarity"));
   list.update(filtered());
@@ -68,7 +76,7 @@ export function guide(id, rarity = "all", query = "", anchor = 0) {
     const button = e.target.closest("[data-species]");
     if (!button) return;
     const index = list.anchor;
-    showFish({ ...fishAt(id).find(f => f.name === button.dataset.species), location:id },
+    showFish({ ...species.find(f => f.name === button.dataset.species), location:id },
       () => guide(id, rarity, query, index), { closeReturnsToBack: true });
   };
 }

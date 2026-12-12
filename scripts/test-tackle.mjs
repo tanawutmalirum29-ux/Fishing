@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BAIT_INTERVAL, MIN_BAIT_INTERVAL, baitRefillInterval, baitLimit, readTackle, settleBait, rods, lures, castBaitCost } from "../js/equipment.js";
+import { BAIT_INTERVAL, MIN_BAIT_INTERVAL, baitRefillInterval, baitLimit, readTackle, settleBait, catalog, rods, lures, castBaitCost } from "../js/equipment.js";
 import { priceOf } from "../js/economy.js";
 import { fishStatuses, maximumBaseWeight, maxCatchWeightByStatus } from "../js/fish-rules.js";
 import { locationList, fishingPool, drawFish, rarityKeys, fishingOdds, displayOdds, simulationBuff, activeBuff, buffSchedule, buffTierForRound, BUFF_ROUND_MS, BUFF_ACTIVE_MS } from "../js/locations.js";
@@ -34,6 +34,39 @@ assert.equal(save.game.money, 35000);
 assert.ok(!save.game.tackle.ownedLures.includes("gold"));
 assert.equal(save.game.tackle.rod, "carbon");
 assert.deepEqual(await save.purchaseLoadout({rod:"invalid",lure:"wood"}, 0), {ok:false,cost:0});
+// One permanent attachment at a time. A retry keeps HP and can use a new set.
+assert.equal(save.game.tackle.mod, "standard");
+assert.equal(await save.equipItems({mod:"guide"}), false);
+assert.equal(await save.buyItem("mod","guide"), true);
+assert.equal(await save.buyItem("mod","guide"), false);
+assert.deepEqual(await save.purchaseLoadout({...selection,mod:"cushion"},2499), {ok:false,cost:0});
+assert.deepEqual(await save.purchaseLoadout({...selection,mod:"cushion"},2500), {ok:true,cost:2500});
+assert.equal(save.game.money,28000);
+const injured = await save.beginCast("river");
+assert.equal(injured.fish.hp,100);
+assert.equal(injured.mod.id,"cushion");
+assert.equal(await save.equipItems({mod:"guide"}),true);
+assert.equal(await save.escapeCast(injured.id,17),true);
+assert.equal((await save.beginCast("river",injured.fish)).error,"stale");
+const second = await save.beginCast("river",{...injured.fish,hp:17});
+assert.equal(second.mod.id,"guide");
+const dead = await save.finishCast(second.id,undefined,0);
+assert.equal(dead.fish.hp,0);
+const stored = save.game.inventory.at(-1);
+assert.equal(stored.fishingSnapshot.mod,"cushion");
+assert.equal(stored.fishingSnapshot.finalGear.mod,"guide");
+const fullPrice = priceOf({...stored,hp:undefined});
+assert.equal(priceOf({...stored,hp:1}), fullPrice);
+assert.equal(priceOf(stored), fullPrice / 2);
+assert.equal(priceOf({...stored,boosts:["money"]}), fullPrice / 2 * 1.25);
+assert.equal((await save.sellFish([stored.id])).earnings, fullPrice / 2);
+await save.configureAutoSell({enabled:true,maxRarity:"cosmic"});
+const auto = await save.beginCast("river");
+const balance = save.game.money;
+const result = await save.finishCast(auto.id,undefined,0);
+assert.equal(result.autoSale,priceOf(auto.fish)/2);
+assert.equal(save.game.money,balance + result.autoSale);
+assert.equal(save.game.recentCatches[0].hp,0);
 localStorage.setItem("gameData", JSON.stringify(originalState));
 await save.changeSave(() => {});
 const sync = () => save.changeSave(() => {});
@@ -174,11 +207,22 @@ assert.deepEqual(Object.values(maxCatchWeightByStatus), [33330, 46662, 66660, 93
 const expectedRodRanges = {
   bamboo: [0, 500], fiber: [0, 2000], carbon: [0, 5000], titanium: [0, 15000],
   dragon: [0, 33330], abyss: [0, 66660], celestial: [0, 126654], cosmic: [0, 166650],
-  hunter: [100, 5000], titan: [500, 15000], leviathan: [1500, 33330], sovereign: [3000, 66660]
+  hunter: [100, 5000], titan: [500, 15000], leviathan: [1500, 33330], sovereign: [3000, 66660],
+  jade: [0, 1100], phoenix: [0, 9500]
 };
 assert.deepEqual(Object.fromEntries(rods.map(rod => [rod.id, [rod.min, rod.max]])), expectedRodRanges);
-assert.deepEqual(rods.map(castBaitCost), [1,1,1,1,1,1,1,1,2,3,4,5]);
-assert.deepEqual(rods.map(r=>r.luck), [0,5,10,20,100,250,500,1000,10,20,30,40]);
+assert.deepEqual(rods.map(castBaitCost), [1,1,1,1,1,1,1,1,2,3,4,5,1,1]);
+assert.deepEqual(rods.map(r=>r.luck), [0,5,10,20,100,250,500,1000,10,20,30,40,2,15]);
+assert.deepEqual(new Set(catalog.rod),new Set(rods));
+assert.deepEqual(new Set(catalog.lure),new Set(lures));
+for (let i=1; i<catalog.rod.length; i++) {
+  const prev = catalog.rod[i-1], next = catalog.rod[i];
+  assert.ok(prev.max < next.max || prev.max === next.max && prev.min <= next.min, next.id);
+}
+for (let i=1; i<catalog.lure.length; i++) {
+  const prev = catalog.lure[i-1], next = catalog.lure[i];
+  assert.ok(next.effect ? !prev.effect || prev.price <= next.price : !prev.effect && prev.luck <= next.luck, next.id);
+}
 const cosmicRod = rods.find(rod => rod.id === "cosmic");
 // Exercise every status at the actual upper endpoint in each map, rather than
 // depending on a random draw to find the very rare rainbow state.

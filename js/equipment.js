@@ -1,4 +1,5 @@
 import { maxCatchWeightByStatus as maxWeight } from "./fish-rules.js";
+import { potions } from "./items.js";
 
 // Luck is a bonus to the draw weights. Kilograms are measured after fish status.
 function rod(id, name, min, max, luck, price, color, tipY = 0.1, baitCost = 1) {
@@ -18,8 +19,52 @@ export const rods = [
   // Specialist rods trade maximum, rare-fish odds and bait efficiency for a guaranteed minimum.
   rod("titan", "Titan", 500, 15000, 20, 5000000, "#d29163", 0.13, 3),
   rod("leviathan", "Leviathan", 1500, maxWeight["ธรรมดา"], 30, 25000000, "#59c0b9", 0.16, 4),
-  rod("sovereign", "Sovereign", 3000, maxWeight["มรกต"], 40, 100000000, "#caa2d9", 0.1, 5)
+  rod("sovereign", "Sovereign", 3000, maxWeight["มรกต"], 40, 100000000, "#caa2d9", 0.1, 5),
+  rod("jade", "วารีหยก", 0, 1100, 2, 3500, "#40d3b9", 0.11),
+  rod("phoenix", "ฟีนิกซ์", 0, 9500, 15, 125000, "#ff8354", 0.12)
 ];
+// Percentage bonuses bundled with each rod, including its fitted reel.
+// Specialised rods favour lifting power over shock absorption.
+const battleStats = {
+  //          power, flex, strength, reel
+  bamboo:       [0,  0,  0,  0],
+  fiber:        [3,  7,  4,  3],
+  carbon:       [6, 10,  7,  6],
+  titanium:     [9, 12, 12,  8],
+  dragon:      [12, 14, 16, 10],
+  abyss:       [15, 18, 20, 12],
+  celestial:   [18, 21, 24, 14],
+  cosmic:      [21, 25, 28, 16],
+  hunter:      [10,  5,  8,  6],
+  titan:       [14,  8, 14,  8],
+  leviathan:   [18, 11, 19, 10],
+  sovereign:   [23, 14, 24, 12],
+  jade:         [1, 12,  8,  6],
+  phoenix:     [17,  6,  9,  8]
+};
+// A single reusable attachment travels with the player across rod changes.
+export const mods = [
+  { id:"standard", name:"มาตรฐาน", price:0, effect:"ไม่มีโบนัส" },
+  { id:"cushion", name:"สายถนอมปลา", price:2500, effect:"ลดการเสียเลือด 30%", protection:30 },
+  { id:"guide", name:"ไกด์นำสาย", price:4500, effect:"ขยายแถบเขียว 5%", green:.05 },
+  { id:"winch", name:"รอกกำลัง", price:8500, effect:"พลังดึง +10%", power:10 },
+  { id:"tide", name:"นาฬิกาคลื่น", price:12000, effect:"สวนกลับ +0.08 วิ", counter:.08 },
+  { id:"shell", name:"เกราะหอยคราม", price:24000, effect:"ความทนสาย +12%", strength:12 },
+  { id:"feather", name:"ขนนกวารี", price:55000, effect:"ยืดหยุ่น +5%", flex:5 },
+  { id:"bearing", name:"ลูกปืนสุริยัน", price:95000, effect:"ความไวรอก +6%", reel:6 },
+  { id:"pearl", name:"สายไข่มุก", price:150000, effect:"ลดการเสียเลือด 34%", protection:34, upgradeOf:"cushion" },
+  { id:"chrono", name:"นาฬิกาดารา", price:225000, effect:"สวนกลับ +0.10 วิ", counter:.10, upgradeOf:"tide" },
+  { id:"prism", name:"ไกด์ดวงดาว", price:450000, effect:"ขยายแถบเขียว 6%", green:.06, upgradeOf:"guide" },
+  { id:"solar", name:"รอกมังกรเพลิง", price:850000, effect:"พลังดึง +12%", power:12, upgradeOf:"winch" }
+];
+export function rodStats(rod, mod) {
+  const [power, baseFlex, strength, reel] = battleStats[rod.id];
+  const flex = baseFlex + (mod?.flex || 0);
+  return { power:power + (mod?.power || 0), flex, strength:strength + (mod?.strength || 0),
+    reel:reel + (mod?.reel || 0),
+    protection:1 - (1 - flex/100) * (1 - (mod?.protection || 0)/100) };
+}
+
 function lure(id, name, luck, price, effect = "", bonus = 0) {
   return { id, name, luck, price, effect, bonus };
 }
@@ -36,15 +81,31 @@ export const lures = [
   lure("mutant", "เหยื่อกลายพันธุ์", 0, 1250000, "เพิ่มน้ำหนักสุ่มสถานะพิเศษ ×2", 2),
   lure("eclipse", "เหยื่อจักรวาลลึกลับ", 0, 35000000, "เพิ่มน้ำหนักสุ่ม Secret / Cosmic ×3", 3),
   lure("swift", "เหยื่อความเร็ว", 0, 120000, "ลดเวลารอปลากินเบ็ด 35%", 0.35),
-  lure("control", "เหยื่อควบคุม", 0, 200000, "ขยายช่องเย่อ 6% ของแถบ", 0.06)
+  lure("control", "เหยื่อควบคุม", 0, 200000, "ขยายช่วงแรงตึงสีเขียวอีก 6%", 0.06),
+  lure("dragonfly", "เหยื่อแมลงปอ", 0, 1200, "เพิ่มเวลาสวนกลับ 0.16 วินาที", 0.16),
+  lure("shrimp", "เหยื่อกุ้งเพลิง", 0, 3500, "ค่าน้ำหนักสุ่มปลาหกสายน้ำ ×3", 3)
 ];
+export const gearSets = [
+  { rod:"jade", lure:"dragonfly", featured:true, effect:"ขยายแถบเขียวอีก 4%", green:0.04 },
+  { rod:"phoenix", lure:"shrimp", featured:true, effect:"ค่าน้ำหนักสุ่มปลาหกสายน้ำเป็น ×5", attraction:5 },
+  { rod:"fiber", lure:"silver", effect:"ขยายแถบเขียวอีก 2%", green:0.02 },
+  { rod:"titanium", lure:"control", effect:"เพิ่มเวลาสวนกลับ 0.1 วินาที", counter:0.10 }
+];
+export const gearSet = (rod, lure) => gearSets.find(set => set.rod === rod.id && set.lure === lure.id);
 export const baitPacks = [
   { id: "pocket", name: "ซองพกพา", quantity: 10, price: 1000 },
   { id: "tin", name: "กระป๋องเหยื่อ", quantity: 100, price: 10000 },
   { id: "box", name: "ลังเสบียง", quantity: 1000, price: 95000 },
   { id: "supply", name: "ชุดเสบียงใหญ่", quantity: 10000, price: 900000 }
 ];
-export const catalog = { rod: rods, lure: lures, bait: baitPacks };
+// Use the same progression in every picker and the shop. At the same
+// weight limit, show the general rod before the minimum-weight specialist.
+export const catalog = {
+  rod: [...rods].sort((a,b) => a.max - b.max || a.min - b.min || a.luck - b.luck || a.price - b.price),
+  lure: [...lures].sort((a,b) => Number(!!a.effect) - Number(!!b.effect) || a.luck - b.luck || a.price - b.price),
+  mod: mods, bait: baitPacks, boost: potions
+};
+export const gearSlots = { rod:"ownedRods", lure:"ownedLures", mod:"ownedMods" };
 export const CAST_BAIT = 1;
 export const castBaitCost = rod => rod?.baitCost ?? CAST_BAIT;
 // Fixed relative rarity weights (not absolute odds). A minimum-weight rod is
@@ -80,17 +141,20 @@ export function equipped(tackle) {
   let rod = rods.find(item => item.id === tackle.rod);
   const skin = tackle.skins?.find(s => s.key === tackle.skinByRod?.[rod?.id] && s.rodId === rod?.id && Object.hasOwn(skinLuck,s.tier));
   if (rod && skin) rod = { ...rod, luck:rod.luck + skinLuck[skin.tier], skin, tipY:0.05 };
-  return { rod, lure:lures.find(item => item.id === tackle.lure) };
+  return { rod, lure:lures.find(item => item.id === tackle.lure),
+    mod:mods.find(item => item.id === (tackle.mod ?? "standard")) };
 }
 // One shared price calculation for previews and the locked save transaction.
 // Equipment already owned is never charged again, even when not equipped.
 export function loadoutQuote(tackle, selection) {
-  const {rod, lure} = equipped(selection);
-  if (!rod || !lure) return null;
+  const gear = equipped({ ...selection, mod:selection.mod ?? tackle.mod });
   const missing = [];
-  if (!tackle.ownedRods.includes(rod.id)) missing.push({kind:"rod", item:rod});
-  if (!tackle.ownedLures.includes(lure.id)) missing.push({kind:"lure", item:lure});
-  return {rod, lure, missing, cost:missing.reduce((total, {item}) => total + item.price, 0)};
+  for (const [kind, owned] of Object.entries(gearSlots)) {
+    const item = gear[kind];
+    if (!item) return null;
+    if (!tackle[owned].includes(item.id)) missing.push({kind, item});
+  }
+  return {...gear, missing, cost:missing.reduce((total, {item}) => total + item.price, 0)};
 }
 function ownedIds(items, ids) {
   return items.filter((item, index) => index === 0 || (Array.isArray(ids) && ids.includes(item.id))).map(item => item.id);
@@ -98,17 +162,19 @@ function ownedIds(items, ids) {
 export function readTackle(raw = {}) {
   const ownedRods = ownedIds(rods, raw?.ownedRods);
   const ownedLures = ownedIds(lures, raw?.ownedLures);
+  const ownedMods = ownedIds(mods, raw?.ownedMods);
   const skins = [...new Map((Array.isArray(raw?.skins) ? raw.skins : [])
     .filter(s => s && Object.hasOwn(skinRod,s.tier) && Number.isSafeInteger(s.season)
       && s.key === s.season + "/" + s.tier && (s.rodId === undefined || s.rodId === skinRod[s.tier]))
     .map(({key,tier,season}) => [key,{key,tier,season,rodId:skinRod[tier]}])).values()];
   const skinOwners = new Map(skins.map(s => [s.key,s.rodId]));
   return {
-    ownedRods, ownedLures,
+    ownedRods, ownedLures, ownedMods,
     skins,
     skinByRod: Object.fromEntries(Object.entries(raw?.skinByRod || {})
       .filter(([id,key]) => ownedRods.includes(id) && skinOwners.get(key) === id)),
     rod: ownedRods.includes(raw?.rod) ? raw.rod : ownedRods[0],
+    mod: ownedMods.includes(raw?.mod) ? raw.mod : ownedMods[0],
     lure: ownedLures.includes(raw?.lure) ? raw.lure : ownedLures[0],
     bait: Number.isSafeInteger(raw?.bait) && raw.bait >= 0 ? raw.bait : STARTER_BAIT,
     nextBaitAt: Number.isFinite(raw?.nextBaitAt) ? raw.nextBaitAt : null,

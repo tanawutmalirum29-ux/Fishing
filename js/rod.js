@@ -1,8 +1,66 @@
 const canvas = document.querySelector("#rod");
 const ctx = canvas.getContext("2d");
-let state = "ready", pull = 0;
+let state = "ready", pull = 0, fish = null;
 const portrait = document.getElementById("dockRodArt");
-let equippedRod;
+let equippedRod, skin;
+
+// Tint once per equipped skin. Filtering every slice of a bent rod would
+// allocate a separate intermediate surface for each slice on every frame.
+function rodImage() {
+  const filter = portrait.style.filter;
+  if (!filter || filter === "hue-rotate(0deg)") return portrait;
+  if (skin?.src !== portrait.currentSrc || skin.filter !== filter) {
+    const image = document.createElement("canvas");
+    image.width = portrait.naturalWidth;
+    image.height = portrait.naturalHeight;
+    const paint = image.getContext("2d");
+    paint.filter = filter;
+    paint.drawImage(portrait, 0, 0);
+    skin = {src:portrait.currentSrc, filter, image};
+  }
+  return skin.image;
+}
+
+// Bend the illustrated shaft itself. Adjacent strips follow tangents to
+// a common arc, with zero displacement at the guides on either end.
+function bendPortrait(image, w, h) {
+  const tip = .99*w, span = .96*w;
+  const bow = x => {
+    const t = Math.min(1, Math.max(0, (tip-x)/span));
+    return -w*.32*pull*t*(1-t);
+  };
+  const step = Math.ceil(w/18);
+  for (let x = 0; x < w; x += step) {
+    const end = Math.min(w, x + step);
+    const slope = (bow(end) - bow(x))/(end - x);
+    ctx.save();
+    ctx.transform(1, slope, 0, 1, 0, bow(x));
+    ctx.drawImage(image, x, 0, end-x, h, 0, 0, end-x+.7, h);
+    ctx.restore();
+    ctx.translate(end-x, 0);
+  }
+}
+
+function shadow(x, y) {
+  const size = .8 + fish.tier*.09;
+  ctx.save();
+  ctx.translate(x, y + 5);
+  ctx.scale(size * fish.direction, size);
+  ctx.fillStyle = "rgba(3,27,40,.52)";
+  ctx.beginPath();
+  ctx.moveTo(32, 0);
+  ctx.quadraticCurveTo(18, -11, -1, -7);
+  ctx.lineTo(-12, -11);
+  ctx.lineTo(-9, -5);
+  ctx.lineTo(-23, -2);
+  ctx.lineTo(-37, -9);
+  ctx.lineTo(-34, 0);
+  ctx.lineTo(-37, 8);
+  ctx.lineTo(-23, 2);
+  ctx.quadraticCurveTo(15, 15, 32, 0);
+  ctx.fill();
+  ctx.restore();
+}
 
 function draw() {
   const cssWidth = canvas.clientWidth;
@@ -29,17 +87,20 @@ function draw() {
     ctx.strokeStyle = color; ctx.lineWidth = weight; ctx.lineCap = "round"; ctx.stroke();
   };
   const lifting = state === "casting" || state === "caught";
-  const bend = state === "reeling" ? 0.045 + pull*0.035 : 0;
-  const tip = lifting ? [0.81,0.34] : [0.72,0.48+bend];
-  const mid = lifting ? [0.86,0.54] : [0.82,0.59+bend*0.3];
+  const shake = fish?.shake || 0;
+  const bend = pull*.14 + shake;
+  const tip = lifting ? [0.81,0.34] : [.72 - .28*bend, .48+bend];
+  const mid = lifting ? [0.86,0.54] : [.82 + .16*bend, .59-bend*.18];
   const grip = [0.95,0.91];
   if (["ready","waiting","reeling"].includes(state)) {
-    const endY = height*.73 - 15;
+    const endX = width*(fish?.x ?? .53), waterY = height*(fish?.y ?? .73);
+    const endY = waterY - Math.min(18, 12*width/cssWidth);
+    if (fish) shadow(endX, waterY);
     ctx.beginPath();
     ctx.moveTo(tip[0]*width, tip[1]*height);
-    ctx.quadraticCurveTo(width*.63,height*(state === "reeling" ? .57 : .64),width*.53,endY);
-    ctx.strokeStyle = "rgba(26,60,60,.46)"; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.strokeStyle = "rgba(246,250,220,.8)"; ctx.lineWidth = .75; ctx.stroke();
+    ctx.quadraticCurveTo((width*tip[0]+endX)/2, (height*tip[1]+endY)/2 + height*.115*(1-pull), endX,endY);
+    ctx.strokeStyle = "rgba(9,34,44,.6)"; ctx.lineWidth = 1.9; ctx.stroke();
+    ctx.strokeStyle = pull >= .9 ? "#ff826b" : "#faffed"; ctx.lineWidth = .9; ctx.stroke();
   }
   if (equippedRod && portrait.complete && portrait.naturalWidth) {
     // Anchor the illustrated tip to the line. Mirror the catalogue portrait
@@ -52,8 +113,10 @@ function draw() {
     ctx.translate(tip[0] * width, tip[1] * height);
     ctx.rotate(Math.atan2(buttY, buttX) - Math.atan2(dy, dx));
     ctx.scale(-size, size);
-    ctx.filter = portrait.style.filter || "none";
-    ctx.drawImage(portrait, -w * 0.99, -h * equippedRod.tipY);
+    const image = rodImage();
+    ctx.translate(-w*.99, -h*equippedRod.tipY);
+    if (fish && pull > .02) bendPortrait(image,w,h);
+    else ctx.drawImage(image, 0, 0);
     ctx.restore();
     return;
   }
@@ -74,9 +137,21 @@ function draw() {
   ctx.fillStyle = "#b6b39a"; ctx.beginPath(); ctx.arc(.946*width,.947*height,2.1,0,2*Math.PI); ctx.fill();
 }
 portrait.addEventListener("load", draw);
-new ResizeObserver(draw).observe(canvas);
-window.addEventListener("resize", draw, { passive: true });
-export function poseRod(next, tension = 0) {
+// The scene determines the canvas size. Resizing the backing store during
+// observer delivery can cause a second layout in the same frame on WebKit.
+let redrawPending = false;
+function queueRedraw() {
+  if (redrawPending) return;
+  redrawPending = true;
+  requestAnimationFrame(() => {
+    redrawPending = false;
+    draw();
+  });
+}
+new ResizeObserver(queueRedraw).observe(canvas.parentElement);
+window.addEventListener("resize", queueRedraw, { passive: true });
+export function poseRod(next, tension = 0, motion = null) {
+  fish = motion;
   state = next;
   pull = tension;
   draw();

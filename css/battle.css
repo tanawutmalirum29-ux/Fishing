@@ -1,0 +1,280 @@
+/* Keep the scene, rod and thumb target stable across the cast. */
+.play-card { container-type: inline-size; }
+.play-console {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(210px,29cqw,310px);
+  grid-template-rows: 30px 32px 28px;
+  grid-template-areas: "state action" "gauge action" "hint action";
+  align-items: center;
+  column-gap: clamp(16px,4cqw,48px);
+  background: radial-gradient(ellipse at 78% 120%,#15506680,transparent 70%), #0e273a;
+}
+.session-line { grid-area: state; min-width: 0; gap: 8px; }
+.session-state, .meter-slot, .session-state strong, .play-console .hint { min-width: 0; }
+.session-state strong, .play-console .retry { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.state-dot { flex: none; }
+.meter-slot { grid-area: gauge; }
+.play-console .retry { max-width: 100%; margin: 0; padding-block: 3px; }
+.play-console .hint {
+  grid-area: hint;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.3;
+}
+.play-console .cast-btn {
+  grid-area: action;
+  min-width: 0;
+  min-height: 0;
+  height: 56px;
+  padding: 4px 9px;
+  border-radius: 12px;
+  font-size: clamp(17px,2.2cqw,21px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.cast-btn:disabled { background: #25495c; border-color: #385d70; color: var(--muted); box-shadow: 0 2px 0 #071a28; }
+.cast-btn[aria-pressed="true"]:not(:disabled) {
+  background: linear-gradient(#74f3cc,#35d8bf);
+  border-color: #8efeed;
+  box-shadow: 0 1px 0 #167776;
+  transform: translateY(2px);
+  color: #083231;
+}
+.cast-btn[aria-pressed="true"] kbd { border-color: #188980; }
+.cast-btn[aria-pressed="true"] .icon { animation: winding .8s linear infinite; }
+.cast-btn[data-ease="true"][aria-pressed="true"]:not(:disabled) {
+  color: #401b1b;
+  background: #ff9380;
+  border-color: #ffb9a6;
+  box-shadow: 0 2px 0 #923833;
+}
+html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
+@keyframes winding { to { transform: rotate(360deg); } }
+
+.scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
+  grid-template-rows: 45px 45px;
+  grid-template-areas: "state action" "hint action";
+}
+.scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .meter-slot { display: none; }
+.scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .session-line { align-self: end; }
+.scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .hint { align-self: start; padding-top: 5px; }
+.scene[data-state="escaped"] ~ .play-console .state-dot { background: #ff807b; }
+.scene[data-state="reeling"] ~ .play-console .hint { font-size: 16px; font-weight: 600; color: var(--green); }
+.play-console #phaseHint[data-cue="alert"] { color: #ff9983; }
+.play-console #phaseHint:is([data-cue="strain"],[data-cue="feint"]) { color: var(--gold); }
+
+.catch-progress, .tension {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: auto minmax(0,1fr) 4ch;
+  align-items: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+.catch-progress { width: 50%; }
+.catch-progress progress { height: 10px; }
+.catch-progress b, .tension b { text-align: right; font: 700 14px/1 var(--mono); }
+.catch-progress b, .tension.green b { color: var(--green); }
+.tension.danger b { color: #ff8a80; }
+#fishHealth {
+  --life: var(--green);
+  position: absolute;
+  top: min(12px, calc(18% - 24px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--life);
+  background: #061827ed;
+  border: 1px solid #ffffff55;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #06182766;
+  font-variant-numeric: tabular-nums;
+}
+#fishHealth i {
+  width: clamp(44px,9cqw,88px);
+  height: 6px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--life) var(--hp), #385367 var(--hp));
+}
+#fishHealth[data-level="hurt"] { --life: var(--gold); }
+#fishHealth:is([data-level="low"],[data-level="dead"]), .catch-reveal[data-dead="true"] .catch-label { color: #ff9287; --life: #ff9287; }
+.scene[data-move="dead"] :is(.bobber,.ripples), .scene[data-move="dead"] .ripples::after { animation-play-state: paused; }
+.scene[data-move="dead"] ~ .play-console .tension { opacity: .55; }
+.scene[data-move="dead"] ~ .play-console .cast-btn .icon { animation: none; }
+.tension-track {
+  position: relative;
+  height: 16px;
+  border-radius: 5px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #0e223757 calc(10% - 2px) 10%),
+    linear-gradient(90deg, #e06b69 var(--slack), #326083 var(--slack) var(--start),
+      #28ae89 var(--start), #68ef91 var(--end), #ffb350 var(--end) var(--red), #fa6257 var(--red));
+  box-shadow: inset 0 0 0 1px #ffffff33, 0 0 0 3px #061d2d;
+}
+.tension-track::before {
+  content: "";
+  position: absolute;
+  left: var(--start);
+  width: calc(var(--end) - var(--start));
+  inset-block: 0;
+  background: repeating-linear-gradient(120deg, transparent 0 6px, #f9ffec35 6px 10px);
+}
+.tension-marker {
+  position: absolute;
+  inset-block: -5px;
+  width: 7px;
+  border: 1px solid #153149;
+  border-radius: 3px;
+  transform: translateX(-50%);
+  background: white;
+  box-shadow: 0 0 4px #03162c;
+}
+.danger-timer {
+  position: absolute;
+  inset: auto 0 -6px;
+  height: 3px;
+  border-radius: 2px;
+  background: #ff786d;
+  transform-origin: left;
+}
+.battle-flash {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 4px 18px;
+  color: #fff6e6;
+  border-radius: 10px;
+  background: #9d3129f2;
+  border: 1px solid #ffaf90;
+  box-shadow: 0 4px 14px #05182955;
+  font-size: clamp(16px,3cqw,26px);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.battle-flash:is([data-tone="bonus"], [data-tone="perfect"]) {
+  color: #ffde7d;
+  background: #092e42ed;
+  border-color: var(--gold);
+  text-shadow: 0 0 10px #ffa40072;
+}
+.battle-flash[data-tone="perfect"] {
+  font: italic clamp(17px,4cqw,36px)/1.25 "Archivo Black", sans-serif;
+  animation: counter-pop .28s ease-out;
+}
+@keyframes counter-pop {
+  from { transform: translate(-50%,-50%) scale(.65); }
+  65% { transform: translate(-50%,-50%) scale(1.12); }
+}
+
+@container (width < 580px) {
+  .play-console {
+    grid-template-columns: minmax(0,1fr) 52%;
+    grid-template-rows: 28px 32px 54px;
+    grid-template-areas: "state state" "gauge gauge" "hint action";
+    column-gap: 8px;
+    padding: 9px 12px 11px;
+  }
+  .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
+    grid-template-rows: 28px 32px 54px;
+    grid-template-areas: "state state" "hint hint" "action action";
+  }
+  .play-console .cast-btn { height: 46px; font-size: clamp(12px,4.5cqw,16px); gap: 7px; }
+  .play-console .cast-btn kbd, .cast-key { display: none; }
+  .catch-progress, .tension { font-size: clamp(10px,3.6cqw,12px); gap: 6px; }
+  .tension-track { height: 13px; }
+  .catch-progress b, .tension b { font-size: inherit; }
+  .session-state strong { font-size: clamp(12px,4.5cqw,16px); }
+  .scene[data-state="reeling"] ~ .play-console .hint { font-size: clamp(11px,3.8cqw,14px); }
+  .play-console .hint { font-size: clamp(11px,3.7cqw,12px); }
+  .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .hint {
+    padding-top: 0;
+    align-self: center;
+    line-height: 1.25;
+  }
+  .play-console .retry { font-size: 13px; }
+}
+@container (width < 345px) {
+  .play-console { padding-inline: 9px; }
+  .play-console .cast-btn { padding-inline: 4px; gap: 4px; }
+  .catch-progress { width: 45%; }
+}
+@media (max-height: 510px) {
+  #fishHealth { height: 18px; top: min(6px, calc(18% - 18px)); font-size: 11px; }
+  .play-console, .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
+    grid-template-rows: 22px 30px 36px;
+    padding-block: 5px 7px;
+  }
+  .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
+    grid-template-rows: 44px 44px;
+    grid-template-areas: "state action" "hint action";
+  }
+  .play-console .cast-btn { height: 34px; font-size: clamp(12px,4.5cqw,14px); }
+  .play-console .hint, .scene[data-state="reeling"] ~ .play-console .hint { font-size: 12px; }
+  .tension-track { height: 11px; }
+  .battle-flash { top: 59%; padding: 0 10px; font-size: 15px; }
+  @container (width < 580px) {
+    .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
+      grid-template-rows: 20px 32px 36px;
+      grid-template-areas: "state state" "hint hint" "action action";
+    }
+    .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .session-line { align-self: center; }
+    .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .hint { font-size: 11px; line-height: 16px; }
+    .play-console .hint { font-size: 11px; }
+    .play-console .retry { font-size: 12px; }
+  }
+}
+
+/* Leave a separate row for the map controls, alert and moving health meter. */
+@container water (width < 560px) or (height < 230px) {
+  .scene-toolbar { inset: 7px 7px auto; gap: 6px; }
+  .place-tag, .map-btn { font-size: clamp(11px,3.7cqw,13px); gap: 4px; padding: 3px 6px; }
+  .catch-reveal { padding: 5px 7px; gap: 6px; }
+  .catch-reveal strong { font-size: clamp(12px,4.6cqw,16px); }
+  .catch-label, .catch-reveal > div > span:last-child { font-size: clamp(10px,3.5cqw,12px); }
+  .landed-art { width: clamp(36px,16cqw,62px); height: 42px; flex: none; }
+  #fishHealth { font-size: clamp(10px,3.5cqw,12px); }
+}
+@container water (height < 260px) {
+  .scene:not([data-state="reeling"]) .battle-flash { display: none; }
+  .battle-flash, .battle-flash[data-tone="perfect"] {
+    top: 45%; padding: 1px 8px; font-size: clamp(13px,8cqh,17px); line-height: 1.35;
+  }
+}
+@container water (height < 165px) {
+  .scene-toolbar { inset: 4px 5px auto; }
+  .place-tag, .map-btn { min-height: 26px; font-size: 11px; }
+  .catch-reveal { padding-block: 3px; line-height: 1.3; }
+  .catch-reveal strong { font-size: 13px; }
+  .catch-label, .catch-reveal > div > span:last-child { font-size: 11px; }
+  #fishHealth { height: 18px; top: min(5px, calc(18% - 18px)); }
+}
+
+/* Keep the moving HP badge clear of the stationary potion timers. */
+.scene:has(#dockBoosts:not([hidden])) #fishHealth { top: min(12px, calc(18% - 71px)); }
+@container water (height < 405px) {
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth { top: -60px; }
+  .scene:has(#dockBoosts:not([hidden])) .battle-flash { top: 32%; }
+}
+@container water (height < 210px) {
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth { top: -49px; height: 18px; }
+  .float-anchor .bobber { max-height: 30px; }
+}
+@container water (height < 155px) {
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth {
+    left: 16px; top: -13px; transform: none; gap: 3px; padding-inline: 4px; font-size: 10px;
+  }
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth i { width: 34px; }
+  .scene:has(#dockBoosts:not([hidden])) .battle-flash { top: 45%; }
+}

@@ -1,11 +1,13 @@
+import "./test-online.mjs";
 import assert from "node:assert/strict";
 import {
-  SEASON_MS, creditCatch, missions, podium, POSEIDON_MIN_RP, practiceBoard, rankStage, rankStarMilestones, readRankWallet,
+  SEASON_MS, creditCatch, missions, podium, POSEIDON_MIN_RP, rankStage, rankStarMilestones, readRankWallet,
   readSeason, rewardFor, historyReward, seasonEnd, seasonId, seasonLabel, seasonStart,
   settleSeason, standing, tiers
 } from "../js/rank-season.js";
 import { equipped, readTackle, skinRod } from "../js/equipment.js";
 import { riftOpen, RIFT_ATTEMPTS, RIFT_COST, RIFT_DURATION } from "../js/rift.js";
+import { cleanPlayerName, readPlayerProfile, portraits, canWearPortrait } from "../js/profiles.js";
 import { priceOf } from "../js/economy.js";
 
 let checks = 0;
@@ -19,6 +21,28 @@ function stateAt(id = 0) {
   settleSeason(state,seasonStart(id));
   return state;
 }
+
+check("profile unlocks follow permanent rewards and reject invalid or unearned choices", () => {
+  const state = { ...stateAt(), bag:{claimed:[]}, museum:{} };
+  const allowed = id => canWearPortrait(state,portraits.find(p => p.id === id));
+  assert.equal(portraits.filter(p => allowed(p.id)).length,4);
+  for (const avatar of ["tide","octopus","unknown","../art"]) {
+    assert.deepEqual(readPlayerProfile({name:"  ปลา   สวย ",avatar},state),{name:"ปลา สวย",avatar:"angler"});
+  }
+  state.completedDockQuests = 1;
+  assert.ok(allowed("octopus"));
+  state.bag.claimed.push(1);
+  assert.ok(allowed("turtle"));
+  state.museum = Object.fromEntries(Array.from({length:10},(_,i) => [i,{count:1}]));
+  assert.ok(allowed("otter"));
+  state.rankWallet.history.push({rank:"Bronze"});
+  assert.ok(allowed("captain") && !allowed("koi"));
+  state.rankWallet.history.push({rank:"Gold"});
+  assert.ok(allowed("koi") && !allowed("tide"));
+  assert.equal(cleanPlayerName("  \u200b\u200d   "),"");
+  assert.equal(cleanPlayerName("ปิ".repeat(20)),"ปิ".repeat(20));
+  assert.equal(cleanPlayerName("ปิ".repeat(21)),"");
+});
 
 check("UTC season boundaries and year labels", () => {
   assert.equal(seasonId(seasonStart(0)-1),-1);
@@ -66,22 +90,15 @@ check("normal ranks have gold RP stars; Poseidon rainbow stars only track placem
   assert.deepEqual(Object.values(skinRod),["fiber","titanium","dragon","abyss","celestial","cosmic"]);
 });
 
-check("ties at position 100 favor the earlier earned score", () => {
+check("only server entries populate the shared board and cutoff", () => {
   const season = stateAt().season;
-  const deadline = seasonEnd(0)-1;
-  const cutoff = practiceBoard(season,deadline)[99];
-  assert.ok(cutoff.rp >= 5000);
-  Object.assign(season,{landed:1,rp:cutoff.rp,reachedAt:cutoff.reachedAt-1});
-  assert.equal(standing(season,deadline).place,100);
-  assert.equal(standing(season,deadline).reward.name,cutoff.rp>=POSEIDON_MIN_RP ? "Poseidon" : "Grandmaster");
-  season.reachedAt = cutoff.reachedAt+1;
-  assert.equal(standing(season,deadline).place,101);
-  assert.equal(standing(season,deadline).reward.name,"Grandmaster");
-  assert.ok(standing(season,deadline).needed>=0);
-  Object.assign(season,{rp:POSEIDON_MIN_RP,reachedAt:deadline});
-  assert.equal(standing(season,deadline).reward.name,"Poseidon");
-  const atCutoff = practiceBoard(season,deadline);
-  assert.deepEqual(practiceBoard(season,seasonEnd(10)),atCutoff);
+  assert.equal(standing(season).board.length,0);
+  Object.assign(season,{landed:1,rp:6500});
+  const online = {board:[{name:"Fisher",rp:6700}],place:101,cutoff:6600};
+  assert.deepEqual(standing(season,online).board,online.board);
+  assert.equal(standing(season,online).reward.name,"Grandmaster");
+  assert.equal(standing(season,online).needed,101);
+  assert.equal(standing(season,{...online,place:100}).reward.name,"Poseidon");
 });
 
 check("all six missions credit once and only on the crossing catch", () => {
@@ -371,14 +388,17 @@ await asyncCheck("a skinned rift receipt retains its original gear after reload 
     readyRift(state);
     state.tackle.skins=[{key:"0/cosmic",tier:"cosmic",season:0,rodId:"cosmic"}];
     state.tackle.skinByRod={cosmic:"0/cosmic"};
+    state.tackle.ownedMods=["standard","guide"];
+    state.tackle.mod="guide";
   });
   await save.openRift();
   const cast=await save.beginCast("rift");
   assert.equal(cast.rod.luck,1012);
   assert.equal(cast.snapshot.skin,"0/cosmic");
   await save.equipSkin("cosmic",null);
-  await save.equipItems({rod:"bamboo"});
+  await save.equipItems({rod:"bamboo",mod:"standard"});
   const resumed=await other.beginCast("rift");
+  assert.equal(resumed.mod.id,"guide");
   assert.equal(resumed.id,cast.id);
   assert.deepEqual(resumed.rod,cast.rod);
   assert.deepEqual(resumed.snapshot,cast.snapshot);

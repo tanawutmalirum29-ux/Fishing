@@ -1,5 +1,9 @@
 import { fishData } from "./fish-data.js";
 
+// Older saves have no HP. Keep their full sale value.
+export const fishHP = fish => Number.isFinite(fish.hp) ? Math.max(0, Math.min(100, Math.ceil(fish.hp))) : 100;
+export const deadPricePercent = 50;
+
 // The multiplier affects landed weight; the third value is the existing relative
 // draw weight, not a percentage. Keep the two concepts independent.
 export const fishStatuses = Object.freeze([

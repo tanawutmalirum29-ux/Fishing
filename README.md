@@ -1,48 +1,130 @@
 # Cast Club
 
-Cast Club is a Thai-language fishing game with 13 regular fishing locations and the ticketed Forbidden Sea. Cast with the action button or Space, then reel when the needle crosses the striped zone. Landed fish go into storage and their records appear in the museum.
+Cast Club is a Thai-language fishing game with 13 regular fishing locations and the ticketed Forbidden Sea. Cast with the action button or Space. Once a fish bites, hold to reel in and release to ease the line. Landed fish go into storage and their records appear in the museum.
 
 ## Play locally
 
-Start `python3 -m http.server 3000` in the repository and open `http://localhost:3000/`. The game uses native HTML, CSS, JavaScript modules and Web Audio. The artwork and fonts are bundled. Guest play requires no application server or npm dependencies.
+Run `npx wrangler@4.172.1 dev --local` and open `http://127.0.0.1:8787/` to play with a local shared leaderboard. The game uses HTML, CSS, JavaScript modules and Web Audio. The artwork, music and fonts are bundled. For offline practice, `python3 -m http.server 3000` serves the game at `http://localhost:3000/` with local scores only.
 
 | Page | Address |
 | --- | --- |
 | Fishing dock | `index.html` |
 | Tackle shop and fitting room | `index.html#shop` |
+| Rod attachments | `index.html#shop/mod` |
+| Potion shop | `index.html#shop/boost` |
+| Bag and Six Waters expedition | `index.html#bag` |
 | Fish storage and sales | `storage.html` |
 | Species museum | `museum.html` |
 | Rank seasons, missions, rewards and history | `index.html#tournament` |
+
+The viewport and touch rules run inline before any stylesheet, module or asset loads. They suppress page pinch gestures, double-tap zoom, selection, image dragging and copy menus during play. If a browser restores an enlarged page, the gesture lock allows a return to normal scale. Browser and operating system accessibility settings can override these controls.
+
+The bag uses two panels side by side where space permits. Narrow or short screens switch between potions and expedition rewards using tabs, with no vertical scroll. The dock scales labels to the available width and height. The fitting room, filters, sorting and graphics settings open illustrated card pickers. Tap an image or use the arrow keys and Enter. Escape returns to the previous dialog without changing the selection.
 
 On short screens the dock keeps casting and reeling in view. The field guide, quests, and recent catches have their own buttons. The location picker, fish guide, shop (rods/lures), storage, museum, and tournament challenges/standings use local horizontal scrolling, with no scrollbar or page controls. The guide restores its search, rarity and scroll position when returning from fish details. All four consumable bait packs fit on one screen. Headers, navigation, filters and the document remain fixed. A bulk sale applies to all entries matching the current filter. The confirmation shows the quantity and price.
 
 Each illustrated species has its own entry in `js/portraits.js`. The game shows text for species without a matching portrait. When adding art, verify the Thai catalog name and identifying features and register a separate file in `assets/fish/`. River, Sea, Deep Sea, Sky Realm, Lava, Candyland and Ancient Sea portraits use `<location>-<questIndex>-<git-blob-sha-prefix>.webp`; when artwork changes, remove the superseded path and register the new one so browser and CDN caches cannot serve the previous image.
 
-Use the speaker to mute the game. The angler profile contains volume, habitat ambience and motion settings. Synthesized sound starts after an interaction. Optional Google sign-in uses the Firebase configuration in `auth.js`. That configuration is empty by default.
+Use the speaker to mute the game. The angler profile has independent music and habitat switches, master volume and motion settings. Tap or press a key to enable playback. Leaving the tab pauses audio and returning resumes the same musical phrase. The soundtrack in `assets/audio/harbor.mp3` loops from second 1 to 97 with one second of extra music on each side to avoid MP3 padding. Regenerate the track with `python3 scripts/compose-music.py` using NumPy, SciPy and ffmpeg.
+
+Optional Google sign-in uses the Firebase configuration in `auth.js`. That configuration is empty by default.
+
+## Fish Battle
+
+Hold the action button or Space to pull. Release to reduce tension and let the fish swim back. Progress reaches 100% for a catch. The right side of the striped green band gives the fastest pull. Above 90% tension the line can break, and below 12% the fish can slip off. A red bar shows how much of the grace period has elapsed. Open a dialog or another game screen to pause the fight. The ticketed sea's real-time expiry still applies.
+
+The fish guide shows each species’ fighting style. Dashers give a brief warning before a surge. Power fish resist steadily and give longer openings when tired. A feint looks like a rest, but pulling hard during it increases the next surge. Cosmic bosses cycle through all three patterns and fight harder near shore. For a **Perfect Counter**, release during the warning, stay released through the surge and pull as soon as the fish rests. The extra progress has no direct effect on season scores.
+
+The green band contracts when the fish strains or surges. It widens again as the fish rests. Both the meter and the simulation use the moving boundaries. A fish starts with 100 HP, shown beneath the float. Holding the button causes damage, especially while pulling against a surge or exceeding the green band. Damage increases above 60% of the rod’s weight limit. Releasing the line avoids damage. A flexible rod reduces damage and a stronger pull can finish the fight sooner.
+
+At zero HP the tension meter freezes and the line cannot snap or go slack. Hold to land the fish in at most 0.8 seconds. Releasing pauses progress until the next pull. A dead fish sells for 50% of its normal value, including any money boost, in single, bulk and automatic sales. XP and catch records are unchanged. A paid retry keeps the remaining HP. Fish from older saves without HP retain full value.
+
+Each rod includes a reel. The fitting room shows the four rod bonuses and total damage reduction. Power increases progress, flexibility reduces sudden pulls, strength extends the line's breaking grace period and reel efficiency improves both tension control and release. The Control lure expands the green range by six percentage points. The saved `barSpeed` field is retained for legacy receipt validation only.
+
+Run `node scripts/test-battle.mjs` for input, gear and timing regressions. The seeded simulation samples the HUD every 100 ms across all species with standardised bamboo stats, independent of weight eligibility. The tier 1–7 targets are 3–5, 4–7, 6–10, 8–14, 12–20, 18–30 and 25–45 seconds of active fighting. The engine allows faster catches with good equipment and technique.
 
 ## Tackle and bait
 
-The shop has 12 permanent rods, 13 permanent lures and four packs of the same consumable bait. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the chosen pair in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts; Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+The shop has 14 permanent rods, 15 permanent lures, 11 optional attachments plus the standard setup, four bait packs and four timed potions. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the selected items in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts. Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+
+The guide groups fish from Common to Cosmic and orders each tier by maximum base weight, then minimum weight. This only changes presentation. The draw order and quest IDs stay stable. The shop, fitting room and skin picker order rods by weight capacity, showing general rods first at equal limits. The lure list shows luck upgrades in ascending order, then specialist effects by price.
+
+Each rod has one attachment slot with a free standard setup. Attachments are permanent, switchable and compatible with every rod. A special version replaces the regular version and can be bought directly. Rod, lure and matching set bonuses still apply. The shop purchase button adds an item to the collection. The fitting room can buy and equip a complete selection in one action.
+
+| Effect | Regular | Special |
+| --- | --- | --- |
+| Reduce damage remaining after rod flexibility | สายถนอมปลา · 30% · 2,500 G | สายไข่มุก · 34% · 150,000 G |
+| Widen the green band | ไกด์นำสาย · 5 percentage points · 4,500 G | ไกด์ดวงดาว · 6 points · 450,000 G |
+| Increase pulling power | รอกกำลัง · +10% · 8,500 G | รอกมังกรเพลิง · +12% · 850,000 G |
+| Extend the Perfect Counter window | นาฬิกาคลื่น · +0.08 s · 12,000 G | นาฬิกาดารา · +0.10 s · 225,000 G |
+
+Three independent attachments offer additional choices in that same slot.
+
+| Attachment | Effect | Price |
+| --- | --- | --- |
+| เกราะหอยคราม | +12% line strength | 24,000 G |
+| ขนนกวารี | +5% flexibility | 55,000 G |
+| ลูกปืนสุริยัน | +6% reel speed | 95,000 G |
+
+Run `node scripts/simulate-attachments.mjs` to compare all 12 options with the same 3,744 fish and movement seeds per option. Six loadouts visit each of 13 waters, with decisions every 120–480 ms. The report includes fight time per cast, HP among landed fish and gross sales per cast. Times exclude casting, waiting and the interval between attempts. Gear prices and bait costs are excluded.
 
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes at level 1, decreasing by approximately 7–8 seconds per level to a minimum of 90 seconds at level 30. Offline refills use the interval saved with the timer. Legacy five-minute timers settle elapsed time at the old rate before converting the remaining fraction to the current level's interval; level-ups also preserve that fraction. The shop displays actual bait stock / automatic refill limit (for example, 44/32), including when players buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 
-Rod limits apply to the natural species and status weight ranges. Status weight multipliers are normal ×5, gold ×7, emerald ×10, diamond ×14, crystal ×19 and rainbow ×25; their relative roll weights are unchanged. The maximum active base weight is 6,666 kg, so the new maximum catch is 166,650 kg. The four late-game standard rods (Dragon, Abyss, Celestial, Cosmic) derive their caps from the maximum active species at normal, emerald, crystal and rainbow respectively. Specialist rods guarantee 100, 500, 1,500 and 3,000 kg respectively and retain their lower caps. They target farming rather than rare collections: relative mythical, secret and cosmic draw weights are multiplied by 0.7, 0.025 and 0.005 before normalization. Dragon/Abyss/Celestial/Cosmic luck is +100/+250/+500/+1000% to the relative tier-weight formula, not a direct catch probability. Prices and historical catches are unchanged. Existing catches and records retain their original weight; only new casts use the updated rules. Luck adjusts the relative draw weights by rarity. The five specialist lures target heavier fish, special statuses, Secret/Cosmic fish, bite time or reel-zone width. All catch records, sales, quests and tournament progress use the landed weight.
+Rod limits apply to the natural species and status weight ranges. Status weight multipliers are normal ×5, gold ×7, emerald ×10, diamond ×14, crystal ×19 and rainbow ×25; their relative roll weights are unchanged. The maximum active base weight is 6,666 kg, so the new maximum catch is 166,650 kg. The four late-game standard rods (Dragon, Abyss, Celestial, Cosmic) derive their caps from the maximum active species at normal, emerald, crystal and rainbow respectively. Specialist rods guarantee 100, 500, 1,500 and 3,000 kg respectively and retain their lower caps. They target farming rather than rare collections: relative mythical, secret and cosmic draw weights are multiplied by 0.7, 0.025 and 0.005 before normalization. Dragon/Abyss/Celestial/Cosmic luck is +100/+250/+500/+1000% to the relative tier-weight formula, not a direct catch probability. Prices and historical catches are unchanged. Existing catches and records retain their original weight; only new casts use the updated rules. Luck adjusts the relative draw weights by rarity. Specialist lures affect weight, status, rarity, bite time, the green tension range, counters or expedition targets. All catch records, sales, quests and tournament progress use the landed weight.
+
+### Bag and timed potions
+
+Buying a bottle adds one item to the bag. Open `#bag` and use it to start a five-minute timer. Using another bottle of the same kind adds five minutes to the remaining time and keeps the same strength. Different types work together. The bag and dock show the time left. Timers use the device clock and continue across reloads, inactive tabs and time away from the game.
+
+| Potion | Price | Effect on new casts |
+| --- | ---: | --- |
+| Money | 1,000 G | +25% sale value, including manual, batch and automatic sales |
+| XP | 1,250 G | +50% catch XP rounded up. Quest XP stays unchanged. |
+| Weight | 1,750 G | Keep the heavier of two rolls, or the heaviest of three with Giant. Natural ranges and rod limits still apply. |
+| Luck | 2,500 G | Add 60 percentage points to the gear luck stat. In the Forbidden Sea this affects special status odds while the tier split stays fixed. |
+
+Each fresh cast stores the active effects with its fish. They last through the fight, retries, a resumed Forbidden Sea fight and later sales. Using a bottle after casting only affects future fish. Per-item counts, expiry timestamps in milliseconds and claimed expedition goals live under `gameData.bag`. Old saves get an empty bag. Additional material IDs can be stored separately from the fish collection.
+
+### Six Waters and gear sets
+
+Tap a species in the bag to see its habitat and travel there. The museum tracks discoveries even on auto-sale. Claim one Money and one XP bottle for the first target, two Weight and two Luck bottles for three distinct targets, and 125,000 G for all six. Each milestone pays once.
+
+The fitting room can preview matching pairs before purchase. Jade (3,500 G) with Dragonfly (1,200 G) widens the green zone by four percentage points on top of the lure’s 0.16-second counter bonus. Fire Shrimp (3,500 G) triples the draw weight of the expedition fish at its home water. Pairing it with Phoenix (125,000 G) raises that factor to five. Fiber with Silver adds two percentage points to the green zone. Titanium with Control adds 0.10 seconds to the counter window.
+
+Run `node scripts/test-bag.mjs` to check purchases, stacking, simultaneous use from two documents, expiration, delayed sales, gear effects, expedition rewards and saved fights.
 
 ### Location buffs and live odds
 
 The first 15 minutes of every UTC half-hour slot are boosted; the next 15 minutes are a break. The integer Unix slot selects the location by modulo the current catalog length and a deterministic 32-bit hash selects level 1/2/3 with nominal weights 90%/9.9%/0.1%. The round never restarts at midnight. All clients on the same catalog version and correct clocks agree. Adding locations changes the modulo rotation at deployment; coordinate catalog releases if continuity across versions matters. Client time and future buffs are predictable/manipulable, not server-authoritative.
 
-The shared fishing pool multiplies the existing per-species rarity weight (including legacy count rescaling) by (1 + (rod luck + lure luck)/100 * tier/6), the applicable rod rarity-focus and specialist lure factors, status weight and the eligible natural weight mass. The normalized pool is used by the draw and fitting room. Giant takes the greater of two conditional weight draws. Each successive buff uses nondecreasing likelihood ratios by rarity, so higher tiers cannot lower any upper-tail rarity probability for an eligible loadout. Base rarity weights, equipment prices and specialist lure bonuses are unchanged; rod luck and bait costs follow the balance rules above; status multipliers and rod caps follow the weight rules above. Secret/Cosmic boost weights have been moderated to address near-certain high-rarity combinations; level 3 still excludes common fish.
+The shared fishing pool multiplies the existing per-species rarity weight (including legacy count rescaling) by (1 + (rod luck + lure luck + potion luck)/100 * tier/6), the applicable rod rarity-focus and specialist lure factors, status weight and the eligible natural weight mass. The normalized pool is used by the draw and fitting room. Giant takes the greater of two conditional weight draws. Each successive buff uses nondecreasing likelihood ratios by rarity, so higher tiers cannot lower any upper-tail rarity probability for an eligible loadout. Base rarity weights, equipment prices and specialist lure bonuses are unchanged; rod luck and bait costs follow the balance rules above; status multipliers and rod caps follow the weight rules above. Secret/Cosmic boost weights have been moderated to address near-certain high-rarity combinations; level 3 still excludes common fish.
 
 A paid cast persists its original result, equipment, luck and buff slot in a document-scoped receipt. Escape permits one paid retry at a time, retaining the specimen; landing consumes the active receipt before another call can settle it. Reopening the page abandons the old attempt (as before); guest progress is local. Web Locks or an IndexedDB write transaction serialize same-origin save mutations when available. On a browser lacking both, cross-tab concurrency is not guaranteed. Quest and tournament keys remain separate localStorage records; this is not a crash-atomic server transaction. The fitting room shows odds for the next cast, not a reroll of an active specimen.
 
-Run `node scripts/test-tackle.mjs` to validate all 13 × 12 × 13 × 4 = 8,112 loadouts, upper-tail probabilities, countdown boundaries and receipts. `node scripts/simulate-buffs.mjs` compares the old/new buff weights, with seeded landed-catch samples, across every gear/map combination. The simulation assumes every cast lands, excludes gifts and quest rewards, and uses the existing 100 G unit bait cost times the rod’s consumption. Actual success rates, device performance and long-term economy require playtesting.
+Run `node scripts/test-tackle.mjs` to validate all 13 × 14 × 15 × 4 = 10,920 loadouts, upper-tail probabilities, countdown boundaries and receipts. `node scripts/simulate-buffs.mjs` compares the old/new buff weights, with seeded landed-catch samples, across every gear/map combination. The simulation assumes every cast lands, excludes gifts and quest rewards, and uses the existing 100 G unit bait cost times the rod’s consumption. Actual success rates, device performance and long-term economy require playtesting.
 
 ### Economy sample
 
-Run `node scripts/simulate-tackle.mjs` for a seeded simulation of 2,028,000 landed fish across every rod, lure and location. Use `--all` for all gear pairs. This sample visits the 13 locations equally, lands every cast, sells the catch and pays 100 G per bait (1–5 per cast). Gifts, retries, buffs and quest rewards are excluded.
+Run `node scripts/simulate-tackle.mjs` for a seeded simulation of 2,730,000 landed fish across every rod, lure and location. Use `--all` for all gear pairs. This sample visits the 13 locations equally, lands every cast, sells the catch and pays 100 G per bait (1–5 per cast). Gifts, retries, buffs and quest rewards are excluded.
 
-The earlier numerical sample used the previous status multipliers and equipment caps; rerun the simulation for the current balance instead of treating those historical figures as current. XP above 2,000 kg still follows its gentler curve. Rank seasons replace the former daily tournament; completion times depend on reeling success, location and buffs.
+Run `node scripts/simulate-potions.mjs` to compare five-minute sessions with ten gear pairs across the 13 regular waters. Each scenario runs 64 sessions per water with seeded draws, live combat and fish health rules, standard attachments, the normal cast animation, mean bite delay, a two-second gap between casts, 15% extra misses and paid bait. The model excludes gifts, refills, retries, location buffs and quests. These are simulated averages in G after bait and potion costs.
+
+| Gear | No potions | Money only | All four |
+| --- | ---: | ---: | ---: |
+| Bamboo + Wood | 4,335 | 5,372 | 1,710 |
+| Jade + Dragonfly | 6,276 | 7,819 | 4,706 |
+| Titanium + Control | 22,503 | 28,102 | 30,161 |
+| Sovereign + Giant | 249,975 | 313,890 | 314,195 |
+
+A Money bottle recovers its price at 4,000 G of base sales from affected casts. Its average net gain in this model is 24–26% across the ten pairs. An early player focusing on gold earns more by buying Money alone. Stacking all four costs 6,500 G and trades some early gold for XP and collection progress. Short sessions and frequent escapes can leave a bottle below break-even.
+
+The second table in the simulation isolates each other potion. Bamboo and Wood earn about 1,272 extra catch XP from a single XP bottle. A Weight bottle raises average catch weight by about 11% on Bamboo and 3% on Sovereign with Giant. For Titanium and Control, Luck moves the share of Epic or better catches from 19.42% to 21.97%. The Weight and Luck prices aim for a small gold gain with this midgame pair, while earlier players can try both via the expedition rewards.
+
+## Player profile
+
+Tap the top-right portrait, choose **แก้ไข**, enter a display name of 1–20 characters and select a portrait. Press **บันทึกโปรไฟล์** to update the header and the public name and portrait on the seasonal leaderboard. This profile is stored in the local game save. It leaves the sign-in account and player ID unchanged.
+
+The angler, sailor cat, penguin and diver are available immediately. Tap a locked portrait to see the requirement. Finishing a dock quest since this update unlocks the octopus, claiming the first Six Waters reward unlocks the turtle, and collecting ten species unlocks the otter. Season payouts unlock the captain from Bronze, the koi from Gold and the sea king at Poseidon. Existing collection records and season receipts count. Portraits are cosmetic.
 
 ## Rank seasons and the Forbidden Sea
 
@@ -68,31 +150,40 @@ Forbidden Sea does not grant additional RP.
 
 Bronze, Silver, Gold, Platinum and Diamond use **1–3 normal gold stars**
 based on RP between each rank's existing minimum and the next rank.
-Master and Grandmaster use **1–5 gold stars**; Master milestones are
+Master and Grandmaster use **1–5 gold stars**. Master milestones are
 3,500 / 3,800 / 4,100 / 4,400 / 4,700 RP, and Grandmaster milestones are
 5,000 / 5,200 / 5,400 / 5,600 / 5,800 RP. Only Poseidon uses the
 **rainbow winged-star** sprite from this owner's ZombiesVsTowers game.
-Poseidon requires 6,000 RP and simulated Top 100 to enter, but its stars
-**do not depend on RP after qualifying**: ranks **21–100 = 1 rainbow star**,
-**6–20 = 2 rainbow stars**, and **1–5 = 3 rainbow stars**. The reward
-brackets and skin awards follow these same placement bands.
+Poseidon requires 6,000 RP and a Top 100 placement. Positions 21–100
+earn one rainbow star, 6–20 earn two and 1–5 earn three.
 
-The rewards overview keeps all eight crests and names in one non-scrolling
-rank grid (4 × 2 on tablets/desktops, 2 × 4 in portrait phones), with the
-current rank highlighted. Selecting a rank reveals its stars and rewards
-in a scrollable inline detail area on the same screen, without a modal.
-All original rank payout amounts remain unchanged.
+The rewards tab highlights the player's rank and keeps all eight crests
+and names on one screen. Wider cards also show reward icons and amounts.
+Select a rank to see its star requirements, payouts, compatible rods and
+portrait unlocks below the grid. History uses the same reward artwork.
 
-Players must land at least one regular fish during a season to receive its reward.
-Only the final eligible reward bracket is paid. The guest leaderboard uses 120
-deterministic **simulated rivals**, labeled in the UI. Equal scores favor the player
-who reached that score first. The closing standings are calculated at the season's
-cutoff even when the player returns several seasons later. Inactive skipped seasons
-do not pay rewards. Payout history, currency, bait, tickets and skins are written
-together under the existing save lock; the receipt prevents paying a closed season
-twice across tabs or reloads. These are browser-local saves and a practice competition;
-online accounts, authoritative standings and Workers/D1 reward settlement are not
-implemented by this release.
+Landing the first verified regular catch enters a guest in the online season.
+The board displays the top 100 plus the guest's own row if below 100. Equal RP
+favors whoever reached that score first. The board refreshes every 15 seconds
+while visible. There are no generated rivals. The guest key in `club.rank.guest`
+belongs to this browser and origin. Clearing site data loses access to that entry.
+Only the public game name, portrait, RP and placement appear to other players.
+A guest without a name receives an alias.
+
+The Worker issues each fish and checks the timed pull and release sequence using
+the same fixed-step battle simulation before calculating RP and mission bonuses.
+One active ranked cast per guest is supported. Submitting its result again returns
+the original receipt. A failed connection queues the result for retry for the
+lifetime of the cast ticket (one hour). Catches made without a server ticket
+and earlier local scores stay off the shared board. Gear ownership and potions
+still live in the local save. The server checks catalog IDs and uses catalog stats,
+so possession of items and uniqueness of a guest across browsers remain unverified.
+
+Only the final eligible reward bracket is paid. The server returns closed seasonal
+placements on the next sync. The local save lock and receipt history keep the
+currency, bait, tickets and skins from being granted twice. Inactive seasons
+pay nothing. Run `node scripts/test-online.mjs` on Node 22.13+ for the SQLite
+standings, replay, tie, retry and payout tests.
 
 The six rod skins add 2/4/6/8/10/12 percentage points of rod luck for
 Rare/Epic/Legendary/Mythical/Secret/Cosmic respectively. **Each skin is bound
@@ -146,7 +237,7 @@ python3 -m unittest discover -s tests -v
 
 Set `CHROMIUM_EXECUTABLE` to use a system Chromium binary. To run the layout suite in another installed Playwright browser, set `BROWSER_ENGINE=firefox` or `BROWSER_ENGINE=webkit` and run `python3 -m unittest discover -s tests -p test_viewports.py -v`. The workflow can also be started from the Actions tab.
 
-## Deploy to Cloudflare Pages
+## Deploy offline practice to Cloudflare Pages
 
 Connect `tanawutmalirum29-ux/Fishing` from **Workers & Pages → Create → Pages → Connect to Git**. [Cloudflare dashboard](https://dash.cloudflare.com/)
 
@@ -171,7 +262,15 @@ For an existing Pages project, set the build command and output directory above,
 Kanit, Archivo Black and Bootstrap Icons include their licenses in `assets/fonts/`.
 
 
-## Deploy PR previews with Cloudflare Workers
+## Deploy shared rankings with Cloudflare Workers
+
+Deploy the repository root with `npx wrangler deploy`. The `rank-v1` migration in
+`wrangler.jsonc` creates the SQLite-backed `FishingRanks` Durable Object and binds
+it as `RANKS`. The Worker handles `/api/rank/*` and serves the game from `dist/`.
+A static Pages upload only supports local play. Run `node scripts/test-worker-routes.mjs`
+against local Wrangler to check the API, MIME types, music and artwork.
+
+### Preview branches
 
 Cloudflare **Workers Builds** uses the Preview command to deploy non-production branches, including this pull request. Use **Settings > Build** on the Worker connected to this repository:
 
@@ -197,9 +296,9 @@ a local Wrangler Worker and verifies GET and HEAD requests, content types,
 normal page routes, and the absence of attachment responses. A live
 Cloudflare deployment still needs to be checked after merging.
 
-The regular catalog has **585 distinct fish across 13 locations**, exactly 45 per location (10 Common, 10 Rare, 10 Epic, 6 Legendary, 4 Mythical, 3 Secret, 2 Cosmic).
+The regular catalog has **591 distinct fish across 13 locations**. Each location has 45 base species (10 Common, 10 Rare, 10 Epic, 6 Legendary, 4 Mythical, 3 Secret, 2 Cosmic). River, Sea, Lava, Deep Sea, Frost Lake and Dream Grove each have one additional expedition species.
 The Forbidden Sea adds **six exclusive fish**, bringing the museum catalog and
-one-to-one WebP portrait coverage to **591 species**. Its ticketed pool is excluded
+one-to-one WebP portrait coverage to **597 species**. Its ticketed pool is excluded
 from the regular location buff rotation and normal species quest catalog.
 The old name/rarity-based fallback art was removed by PR #1; do not
 reintroduce it to disguise missing artwork. The trim retires 296 unillustrated species, adds eight distinct variants using existing same-location/tier weight ranges, and preserves the previous aggregate rarity probabilities. Retired and unknown fish are permanently removed from saved inventory, museum, recent catches and pending receipts. A versioned migration resets aggregate catch count, total weight and heaviest catch once for every pre-migration save (old sold catches cannot be separated accurately); valid species records, player XP, money, tackle and other account progress remain. New catches accumulate normally across reloads. Saved species quests that can no longer be completed are replaced individually, obsolete quest archives are deleted, and surviving quest IDs and other saved progress remain intact. See
@@ -213,8 +312,8 @@ art, register it in `js/portraits.js` and regenerate the report with
 
 ## Single-page navigation (no reload between screens)
 
-All five Cast Club screens are embedded in `index.html` and routed in the browser with
-`#game`, `#shop`, `#storage`, `#museum`, and `#tournament`. The shared top bar,
+All six Cast Club screens are embedded in `index.html` and routed in the browser with
+`#game`, `#shop`, `#bag`, `#storage`, `#museum`, and `#tournament`. The shared top bar,
 account, audio graph, saved game state and fishing scene remain mounted across
 navigation. The browser's Back and Forward buttons follow the screen history;
 refreshing a route such as `/index.html#museum` restores that screen.
@@ -245,7 +344,7 @@ an Apple touch icon; all are included in the Workers/Pages `dist/` build.
 
 ## Stable fishing view and automatic sale
 
-The reel meter and retry button occupy the same permanent slot in the fishing
+The tension meter and retry button occupy the same permanent slot in the fishing
 console. The scene image and rod canvas do not resize when moving between
 ready, casting, waiting, reeling, caught and escaped phases, including iPad
 Safari and small landscape viewports. Touch taps do not retain an orange

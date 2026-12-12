@@ -46,26 +46,21 @@
   padding:8px clamp(10px,1.5vw,22px); min-height:44px; border:0; border-radius:10px; font-weight:700; }
 .rank-actions small { font-size:12px; }
 .rift-door { background:linear-gradient(90deg,#0f273be8,#132b5180),url("../assets/scenes/rift.webp") center 61% / cover; color:#f0f9ff; }
-.skin-desk { background:#efe7d1 url("../assets/season/rod-legendary.webp") 64% 50% / auto 118% no-repeat; color:#352816; }
-.skin-desk span,.skin-desk small { background:#f8efdaea; padding:0 4px; border-radius:4px; }
+.skin-desk { background:#18394d url("../assets/season/rod-legendary.webp") 64% 50% / auto 118% no-repeat; color:var(--ink); }
+.skin-desk span,.skin-desk small { background:#091d2ddd; padding:0 4px; border-radius:4px; }
 .rank-tabs { flex-wrap:wrap; gap:4px; }
 .rank-tabs button { flex:1 1 0; min-width:0; justify-content:center; padding-inline:6px; }
 .rank-tabs #tourSummary { flex-basis:100%; margin:0; font-size:clamp(10px,1vw,13px); line-height:1.3; }
-.tour-grid[data-list="rewards"] { --tile-height:116px; }
+.tour-grid[data-list="rewards"] { --tile-height:148px; }
 .tour-grid[data-list="history"] { --tile-height:174px; }
 .rank-reward { display:flex; flex-direction:column; justify-content:center; min-width:0; gap:5px;
   padding:clamp(8px,1.2vw,18px); border:1px solid var(--line); background:var(--card); border-radius:12px; }
-.rank-reward.current-reward { border-color:#b99549; background:#faf0d6; }
+.rank-reward.current-reward { border-color:#b99549; background:#483923; }
 .rank-reward > div { min-width:0; }
-.reward-art { display:flex; flex:none; align-items:center; justify-content:center; gap:4px; }
-.reward-art .rank-badge { width:clamp(32px,5vh,58px); }
-.rank-reward img { display:block; object-fit:contain; width:calc(100% - 64px); max-width:160px; height:clamp(24px,5vh,58px); min-height:0; }
 .rank-reward small,.skin-option small { display:block; color:var(--muted); font-size:12px; }
 .rank-reward p,.rank-note { margin:2px 0; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
 .tour-grid:not([data-density="full"]) .rank-reward { flex-direction:row; align-items:center; padding:6px; }
-.tour-grid:not([data-density="full"]) .reward-art { flex-direction:column; width:48px; }
 .tour-grid:not([data-density="full"]) .rank-reward .rank-badge { width:42px; }
-.tour-grid:not([data-density="full"]) .rank-reward img { width:48px; height:24px; }
 .tour-grid[data-density="slim"] .rank-reward { gap:6px; }
 .tour-grid[data-density="slim"] .rank-reward strong { font-size:14px; }
 .tour-grid[data-density="slim"] .rank-reward p,.tour-grid[data-density="slim"] .rank-reward small { font-size:11px; line-height:1.3; }
@@ -99,164 +94,108 @@
   .rank-tabs button { min-height:28px; }
 }
 
-/* Reward catalog: only the insignia and rank name are visible until tapped. */
+/* Use the same reward icons in the catalog, payouts and season history. */
+.standing img, .rank-portraits img { width:30px; height:30px; border-radius:50%; flex:none; }
+.rank-portraits, .rank-loot, .rank-loot > span { display:flex; align-items:center; }
+.rank-portraits { gap:8px; margin:10px 0; font-size:14px; flex-wrap:wrap; }
+.rank-portraits img { width:36px; height:36px; border:1px solid #d8b873; }
+.rank-loot { --loot-size:24px; gap:5px; flex-wrap:wrap; justify-content:center; font:700 12px var(--mono); }
+.rank-loot > span { padding:3px 6px; gap:4px; color:#ffdf9c; white-space:nowrap; background:#081b2bb8; border-radius:7px; }
+.rank-loot img { width:var(--loot-size); height:var(--loot-size); object-fit:contain; }
+.rank-loot .loot-skin img { width:calc(var(--loot-size) * 1.9); }
+.rank-payout .rank-loot { --loot-size:clamp(26px,5vw,39px); font-size:clamp(12px,2.3vw,16px); }
+.rank-payout small { color:var(--muted); }
+.rank-reward:not(.rank-choice) .rank-loot { justify-content:flex-start; margin-top:4px; }
+.rank-reward .rank-loot { --loot-size:20px; font-size:11px; gap:4px; }
+.rank-reward .rank-loot > span { padding:2px 4px; gap:2px; }
+/* The eight crests stay visible together. Show the payout preview when
+   there is room and keep the complete payout in the inline details. */
+.tour-grid[data-list="rewards"][data-single-page="true"] { grid-auto-flow:row; }
 .tour-grid .rank-choice, .tour-grid:not([data-density="full"]) .rank-choice {
-  display:flex; flex-direction:column; justify-content:center; align-items:center;
-  gap:5px; text-align:center; min-width:0; min-height:0; width:100%;
-  padding:7px; cursor:pointer; font-family:inherit; color:var(--ink);
-  border:2px solid var(--line); border-radius:12px;
-  background:var(--card); transition:border-color .15s ease,background .15s ease;
+  container:rank-card / size; align-items:center; gap:4px; padding:3px; text-align:center;
+  border:2px solid var(--line); transition:border-color .15s ease,background .15s ease;
 }
-.rank-choice > .rank-badge,.tour-grid:not([data-density="full"]) .rank-choice > .rank-badge {
-  width:clamp(48px,7vh,76px);
+.tour-grid[data-density] .rank-choice > .rank-badge { width:clamp(16px,54cqh,96px); }
+.tour-grid[data-density] .rank-choice strong { font-size:clamp(10px,10cqw,17px); line-height:1.12; }
+.tour-grid[data-density="compact"] .rank-choice { flex-direction:column; }
+.rank-choice .rank-loot { display:none; }
+@container rank-card (min-height:148px) and (min-width:155px) {
+  .rank-choice .rank-loot { display:flex; }
+  .tour-grid[data-density] .rank-choice > .rank-badge { width:min(42cqh,96px); }
 }
-.rank-choice > strong { font-size:clamp(12px,1.4vw,17px); letter-spacing:.01em; line-height:1.2; }
+@container rank-card (max-height:55px) {
+  .tour-grid[data-density] .rank-choice > .rank-badge { width:clamp(12px,78cqh,34px); }
+  .tour-grid[data-density] .rank-choice strong { font-size:clamp(9px,9cqw,14px); }
+}
 .tour-grid .rank-choice.current-reward,.tour-grid:not([data-density="full"]) .rank-choice.current-reward {
   border-color:#c99b36; outline:2px solid #ffe6a1; outline-offset:-5px;
-  background:linear-gradient(150deg,#fff4c8,#e1f3e9);
+  background:linear-gradient(150deg,#483923,#154348);
   box-shadow:inset 0 0 0 1px #b68d48,0 0 12px #dfc36b77;
 }
 .rank-choice:hover,.rank-choice:focus-visible { border-color:#4f9b98; }
 .rank-detail-crest { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
 .rank-detail-crest .rank-badge { width:clamp(64px,15vw,94px); }
 .rank-detail-crest strong { font-size:clamp(20px,4vw,28px); }
-.rank-detail-own { margin:5px 0; color:#2c7d69; font-weight:700; }
+.rank-detail-own { margin:5px 0; color:var(--green); font-weight:700; }
 .rank-star-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:6px; margin:8px 0 17px; }
 .rank-star-step { display:grid; place-items:center; align-content:center; gap:5px; padding:8px 3px; min-width:0;
-  border:1px solid var(--line); border-radius:9px; background:#f3f0e7; --rank-star-size:12px; }
-.rank-star-step .winged-stars-five { --rank-star-size:10px; }
+  border:1px solid var(--line); border-radius:9px; background:var(--raised); --rank-star-size:12px; }
 .rank-star-step strong { font-size:12px; }
 .rank-star-step small { font:11px var(--mono,monospace); color:var(--muted); white-space:nowrap; }
-.rank-star-step.earned { border-color:#b99549; background:#fff0c9; }
+.rank-star-step.earned { border-color:#b99549; background:#483923; }
 .rank-payouts { display:grid; gap:7px; margin:10px 0 12px; }
 .rank-payout { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; }
-.rank-payout strong { font-size:14px; flex:0 0 80px; }
-.rank-payout img { display:block; width:72px; height:42px; object-fit:contain; }
-.rank-payout p { margin:0; font-size:13px; flex:1 1 160px; }
+.rank-payout strong { font-size:14px; flex:0 0 95px; white-space:nowrap; }
 .skin-option.incompatible { opacity:.52; cursor:not-allowed; }
 .skin-option.incompatible small { font-weight:600; }
 @media(max-width:580px) {
   .rank-detail-crest { gap:9px; }
+  .rank-payout { display:grid; grid-template-columns:auto 1fr; gap:4px; padding:6px; }
+  .rank-payout strong { font-size:13px; }
+  .rank-payout small { grid-area:1/2; justify-self:end; text-align:right; font-size:11px; }
+  .rank-payout .rank-loot { grid-column:1/-1; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:3px; }
+  .rank-payout .rank-loot > span { flex-direction:column; justify-content:center; gap:3px; padding:3px 1px; font-size:clamp(10px,3vw,13px); }
+  .rank-payout .loot-skin img { width:100%; height:42px; }
   .rank-star-step { --rank-star-size:10px; padding:6px 2px; }
-  .tour-grid[data-list="rewards"] { --tile-height:102px; }
+  .tour-grid[data-list="rewards"] { --tile-height:128px; }
 }
 @media(max-width:360px) {
   .rank-star-display { --rank-star-size:8px; }
   .rank-star-display :is(.winged-stars,.gold-stars) { --rank-star-size:8px; }
 }
 
-/* Show all eight reward ranks in a fixed 4x2 grid on tablet/desktop, or
-   2x4 on portrait phones. The separate, scrollable detail strip opens below
-   the catalog in this screen, not as a modal. */
-.rank-screen.has-rank-detail {
-  grid-template-rows:auto auto auto minmax(0,1fr) minmax(0,.9fr);
-}
-.rank-detail-inline[hidden] { display:none !important; }
-.tour-grid[data-list="rewards"][data-single-page="true"] {
-  --tile-height:0px;
-  grid-auto-flow:row;
-  overflow:hidden;
-  overscroll-behavior:none;
-}
-.tour-grid[data-list="rewards"] .rank-choice,
-.tour-grid[data-list="rewards"]:not([data-density="full"]) .rank-choice {
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  align-items:center;
-  gap:2px;
-  padding:2px 5px;
-  min-width:0;
-  min-height:0;
-}
-.tour-grid[data-list="rewards"] .rank-choice > .rank-badge,
-.tour-grid[data-list="rewards"]:not([data-density="full"]) .rank-choice > .rank-badge {
-  width:clamp(20px,5.4vh,60px);
-  max-height:60%;
-}
-.tour-grid[data-list="rewards"] .rank-choice > strong { font-size:clamp(10px,1.25vw,16px); line-height:1.08; }
-.tour-grid[data-list="rewards"] .rank-choice[aria-expanded="true"] {
-  border-color:#377969;
-  box-shadow:0 0 0 2px #8ac8b9 inset;
-}
+.rank-screen.has-rank-detail { grid-template-rows:auto auto auto minmax(0,1fr) minmax(0,.9fr); }
+.tour-grid .rank-choice[aria-expanded="true"] { border-color:var(--green); background:var(--mint); }
 .rank-detail-inline {
-  display:grid;
-  grid-template-columns:minmax(130px,.75fr) minmax(190px,1fr) minmax(230px,1.35fr);
-  align-items:start;
-  gap:5px clamp(8px,1vw,16px);
-  min-height:0;
-  min-width:0;
-  overflow-y:auto;
-  overflow-x:hidden;
-  scrollbar-width:thin;
-  padding:clamp(7px,1.2vw,13px);
-  background:linear-gradient(110deg,#fdf8e9,#eaf4ee);
-  border:1px solid #c6d5c8;
-  border-radius:12px;
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);
+  align-content:start; gap:10px 20px; min-height:0; min-width:0;
+  overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:clamp(9px,1.2vw,16px); background:var(--card); border:1px solid var(--line); border-radius:12px;
 }
-.rank-detail-inline h3 { margin:0 0 5px; font-size:13px; line-height:1.2; }
-.rank-detail-inline .rank-detail-crest { margin:0; gap:6px; padding-right:25px; }
-.rank-detail-inline .rank-detail-crest .rank-badge { width:clamp(36px,5vw,55px); }
-.rank-detail-inline .rank-detail-crest strong { font-size:clamp(15px,2vw,23px); }
-.rank-detail-inline .rank-detail-crest .rank-note { font-size:11px; }
-.rank-detail-inline .rank-detail-own { font-size:11px; margin:3px 0 0; }
-.rank-detail-inline .rank-detail-close {
-  position:absolute;
-  top:7px; right:7px; min-width:26px; min-height:26px;
-  padding:0 5px; font-size:22px; line-height:1;
-}
-.rank-detail-inline { position:relative; }
-.rank-detail-inline .rank-star-steps {
-  display:flex; flex-wrap:wrap; gap:4px;
-  margin:0;
-}
-.rank-detail-inline .rank-star-step {
-  flex:1 1 50px;
-  min-width:46px;
-  gap:4px;
-  padding:5px 3px;
-  --rank-star-size:11px;
-}
-.rank-detail-inline .rank-star-step small {
-  white-space:normal; text-align:center; line-height:1.15;
-  font-size:10px;
-}
-.rank-detail-inline .rank-payouts { display:grid; gap:3px; margin:0; }
-.rank-detail-inline .rank-payout {
-  display:flex; flex-wrap:nowrap;
-  gap:4px 6px;
-  padding:3px 5px;
-}
-.rank-detail-inline .rank-payout strong { font-size:11px; flex:0 0 68px; }
-.rank-detail-inline .rank-payout img { flex:none; width:39px; height:26px; }
-.rank-detail-inline .rank-payout p { flex:1 1 80px; font-size:11px; line-height:1.2; }
-.rank-detail-footnote { grid-column:1/-1; margin:0; color:var(--muted); font-size:11px; }
+.rank-detail-inline h3 { margin:0 0 6px; font-size:14px; }
+.rank-detail-inline .rank-detail-crest { margin:0; gap:8px; padding-right:30px; }
+.rank-detail-inline .rank-detail-crest .rank-badge { width:clamp(38px,5vw,58px); }
+.rank-detail-inline .rank-detail-crest strong { font-size:clamp(16px,2vw,22px); }
+.rank-detail-inline .rank-detail-crest p { font-size:12px; margin:0; }
+.rank-detail-close { position:absolute; top:7px; right:7px; min-width:34px; min-height:34px; padding:0; font-size:22px; }
+.rank-detail-stars { grid-column:1; }
+.rank-detail-inline .rank-star-steps { display:flex; flex-wrap:wrap; gap:4px; margin:0; }
+.rank-detail-inline .rank-star-step { flex:1 1 62px; gap:4px; padding:6px 3px; --rank-star-size:11px; }
+.rank-detail-inline .rank-star-step small { white-space:normal; text-align:center; font-size:11px; }
+.rank-detail-rewards { grid-area:1/2/4; }
+.rank-detail-inline .rank-payouts { margin:0; gap:5px; }
+.rank-detail-inline .rank-payout { gap:4px 6px; padding:5px 7px; }
+.rank-detail-inline .rank-payout strong { font-size:13px; flex:0 0 85px; }
+.rank-detail-inline .rank-payout .rank-loot { --loot-size:23px; font-size:12px; }
+.rank-detail-inline .rank-payout small { font-size:11px; }
+.rank-detail-inline .rank-portraits { margin:0; font-size:12px; }
+.rank-detail-inline .rank-portraits img { width:30px; height:30px; }
+.rank-detail-footnote { grid-column:1/-1; color:var(--muted); font-size:12px; }
 @media(max-width:760px) {
-  .rank-detail-inline { grid-template-columns:minmax(115px,.8fr) minmax(170px,1.2fr); }
-  .rank-detail-inline .rank-detail-rewards { grid-column:1/-1; }
-}
-@media(max-width:580px) {
-  .rank-screen.has-rank-detail {
-    grid-template-rows:auto auto auto minmax(0,1.15fr) minmax(0,.85fr);
-  }
-  .rank-detail-inline {
-    display:block;
-    padding:7px 9px;
-  }
-  .rank-detail-inline > * + * { margin-top:8px; }
-  .rank-detail-inline .rank-detail-crest { padding-right:28px; }
-  .rank-detail-inline .rank-detail-crest .rank-badge { width:35px; }
-  .rank-detail-inline .rank-star-step { flex:1 1 53px; }
-}
-@media(max-height:600px) {
-  .rank-screen.has-rank-detail {
-    grid-template-rows:auto auto auto minmax(0,1.1fr) minmax(0,.9fr);
-  }
-  .tour-grid[data-list="rewards"] .rank-choice > .rank-badge,
-  .tour-grid[data-list="rewards"]:not([data-density="full"]) .rank-choice > .rank-badge {
-    width:clamp(16px,5vh,34px);
-  }
-  .tour-grid[data-list="rewards"] .rank-choice > strong { font-size:10px; }
+  .rank-detail-inline { display:block; }
+  .rank-detail-inline > * + * { margin-top:10px; }
+  .rank-detail-inline .rank-portraits { margin-top:10px; }
+  .rank-screen.has-rank-detail { grid-template-rows:auto auto auto minmax(0,1.15fr) minmax(0,.85fr); }
 }
 
 /* On short phone screens, release hero and tab-summary space while a rank
@@ -286,17 +225,18 @@
   .rank-screen.has-rank-detail .tour-grid[data-list="rewards"]:not([data-density="full"]) .rank-choice {
     gap:0; padding:0 2px;
   }
-  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] .rank-choice > .rank-badge,
-  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"]:not([data-density="full"]) .rank-choice > .rank-badge {
-    width:clamp(12px,3.2vh,25px);
-  }
-  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] .rank-choice > strong {font-size:9px; line-height:1;}
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] .rank-choice { gap:3px; }
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] { gap:3px; }
+}
+@media (max-width: 540px), (max-height: 510px) {
+  .rank-title h1 { font-size: clamp(17px,5.9vmin,23px); }
+  .rank-actions button, .standing { font-size: clamp(12px,4vmin,15px); }
+  .rank-actions small, .rank-clock, #rankPosition { font-size: clamp(10px,3.3vmin,12px); }
 }
 
-/* Four rows of compact reward tiles need a tighter gutter on small browsers
-   when their inline detail panel is expanded. */
-@media(max-width:580px) and (max-height:540px) {
-  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"][data-single-page="true"] {
-    gap:2px;
-  }
+.standing .rank { width:auto; min-width:31px; padding:0 4px; border-radius:16px; }
+.standing.empty-board { justify-content:center; font-size:clamp(11px,3.4vw,14px); text-align:center; line-height:1.35; }
+@media(max-width:480px) {
+  .standing { gap:5px; padding:6px; }
+  .standing img { width:25px; height:25px; }
 }

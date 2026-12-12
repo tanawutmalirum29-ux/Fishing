@@ -1,32 +1,44 @@
 import assert from "node:assert/strict";
 import { fishData, catalogLimits, legacyRarityCounts, legacyFishCount } from "../js/fish-data.js";
 import { retiredFish } from "../js/retired-fish.js";
-import { speciesByName, retiredSpeciesByName, speciesRollWeight, rarityKeys, fishAt, locationList, rollFish, buffRates } from "../js/locations.js";
+import { speciesByName, retiredSpeciesByName, speciesRollWeight, rarityKeys, fishAt, compareGuideFish, locationList, rollFish, buffRates } from "../js/locations.js";
 import { generateAllQuests } from "../js/quest/questData.js";
 import { riftWater, riftSpecies } from "../js/rift.js";
 
 const all = Object.values(fishData).flat();
-assert.equal(all.length, 585);
-assert.equal(speciesByName.size, 591);
+const additions = { river:"rare", sea:"rare", deepsea:"epic", dreamgrove:"epic", lava:"legendary", frostlake:"legendary" };
+assert.equal(all.length, 591);
+assert.equal(speciesByName.size, 597);
 assert.equal(riftSpecies.length, 6);
 assert.ok(!locationList.some(water => water.id === riftWater.id), "The ticketed sea must stay outside the regular buff rotation");
 assert.deepEqual(fishAt(riftWater.id), riftSpecies);
+// All 597 fish, including the six expedition additions and the ticketed sea.
+for (const {id} of [...locationList,riftWater]) {
+  const source = fishAt(id);
+  const guide = [...source].sort(compareGuideFish);
+  for (let i=1; i<guide.length; i++) {
+    const a = guide[i-1], b = guide[i];
+    if (a.rarity !== b.rarity) assert.ok(rarityKeys.indexOf(a.rarity) < rarityKeys.indexOf(b.rarity),id);
+    else if (a.maxWeight !== b.maxWeight) assert.ok(a.maxWeight < b.maxWeight,id);
+    else assert.ok(a.minWeight <= b.minWeight,id);
+  }
+}
 for (const fish of riftSpecies) {
   assert.equal(speciesByName.get(fish.name), fish);
   assert.ok(!all.some(regular => regular.name === fish.name), "Rift species must be distinct from the regular catalog");
 }
 assert.equal(retiredFish.length, 296);
 assert.equal(retiredSpeciesByName.size, 296);
-assert.equal(all.filter(f => f.questIndex >= legacyFishCount).length, 8);
-assert.equal(new Set(all.map(f => f.questIndex)).size, 585);
+assert.equal(all.filter(f => f.questIndex >= legacyFishCount).length, 14);
+assert.equal(new Set(all.map(f => f.questIndex)).size, 591);
 const normal = [40.9, 35.19, 15.9, 5, 2.9, 0.1, 0.01];
 const buffs = buffRates;
 for (const {id} of locationList) {
   const list = fishAt(id);
-  assert.equal(list.length, 45);
+  assert.equal(list.length, additions[id] ? 46 : 45);
   for (const rarity of rarityKeys) {
     const n = list.filter(f => f.rarity === rarity).length;
-    assert.equal(n, catalogLimits[rarity]);
+    assert.equal(n, catalogLimits[rarity] + Number(additions[id] === rarity));
     const i = rarityKeys.indexOf(rarity);
     const rate = id === "clocktower" && rarity === "epic" ? 13.9 : normal[i];
     assert.ok(Math.abs(n * speciesRollWeight(id, rarity) - legacyRarityCounts[id][rarity] * rate) < 1e-8);
@@ -39,7 +51,7 @@ for (const {id} of locationList) {
   }
 }
 const pool = generateAllQuests();
-assert.equal(pool.length, 585*30+35);
+assert.equal(pool.length, 591*30+35);
 assert.equal(new Set(pool.map(q => q.id)).size, pool.length);
 const fishNameOf = q => q.type === "catchFishName" ? q.fishName : q.conditions?.find(c => c.field === "fishName")?.value;
 assert.ok(!pool.some(q => riftSpecies.some(fish => fish.name === fishNameOf(q))), "Normal quests must not require ticket-only species");

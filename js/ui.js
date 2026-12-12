@@ -1,9 +1,12 @@
 import "../auth.js";
+import { fishProfile, styles } from "./battle.js";
+import { deadPricePercent, fishHP } from "./fish-rules.js";
 import "./viewport.js";
 import { closeStyledSelect, installStyledControls, syncStyledSelect } from "./controls.js";
 import { paginate } from "./pagination.js";
 import { horizontalList } from "./horizontal-list.js";
-import { museumDiscoveryCounts, game, xpForLevel } from "./save.js";
+import { portraits, portraitSrc, canWearPortrait, cleanPlayerName, nameLimit } from "./profiles.js";
+import { museumDiscoveryCounts, game, xpForLevel, savePlayerProfile } from "./save.js";
 import { rarityKeys, speciesByName, waterById } from "./locations.js";
 import { coin, esc, fishArt, icon, num, rarityLabel } from "./art.js";
 import { settings, setAudio, sound } from "./audio.js";
@@ -15,7 +18,8 @@ let backAction, closeAction, toastTimer, panelPages;
 const nav = [
   ["game","#game","water","ท่าตกปลา"],
   ["shop","#shop","shop","ร้านค้า"],
-  ["storage","#storage","backpack2","คลังปลา"],
+  ["bag","#bag","backpack2","กระเป๋า"],
+  ["storage","#storage","basket2","คลังปลา"],
   ["museum","#museum","journal-bookmark","พิพิธภัณฑ์"],
   ["tournament","#tournament","trophy","แข่งขัน"]
 ];
@@ -24,7 +28,7 @@ export function setActivePage(page) {
     if (link.getAttribute("href") === "#" + page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  const titles = { game:"ท่าตกปลา", shop:"ร้านอุปกรณ์ตกปลา", storage:"คลังปลา", museum:"พิพิธภัณฑ์ปลา", tournament:"ทัวร์นาเมนต์" };
+  const titles = { game:"ท่าตกปลา", shop:"ร้านอุปกรณ์ตกปลา", bag:"กระเป๋านักตกปลา", storage:"คลังปลา", museum:"พิพิธภัณฑ์ปลา", tournament:"ทัวร์นาเมนต์" };
   document.title = (titles[page] || titles.game) + " · Cast Club";
 }
 function setMotion() {
@@ -43,7 +47,7 @@ export function initUI() {
     <nav aria-label="เมนูหลัก">${nav.map(([id, href, glyph, name]) => `<a href="${href}" aria-label="${id === "tournament" ? "ทัวร์นาเมนต์" : name}"${id === "tournament" ? ' id="tourButton"' : ""}${page === id ? ' aria-current="page"' : ""}>${icon(glyph)}<span>${name}</span></a>`).join("")}</nav>
     <div class="account-tools"><span class="wallet">${coin}<span id="walletAmount">0</span><small>G</small></span>
       <button id="audioButton" class="icon-btn round-tool"></button>
-      <button id="profileButton" class="avatar" aria-label="โปรไฟล์และการตั้งค่า"><img src="./assets/ui/angler.png" alt=""></button>
+      <button id="profileButton" class="avatar" aria-label="โปรไฟล์และการตั้งค่า"><img src="${portraitSrc(game.anglerProfile.avatar)}" alt=""></button>
     </div></div>`;
   document.body.insertAdjacentHTML("beforeend", `<dialog id="clubDialog" aria-labelledby="dialogTitle">
     <div class="dialog-frame"><div class="dialog-head"><button id="dialogBack" class="icon-btn" aria-label="ย้อนกลับ" hidden>${icon("arrow-left")}</button>
@@ -69,7 +73,9 @@ export function initUI() {
     if (settings().enabled) sound("bite");
   };
   $("profileButton").onclick = profile;
-  document.addEventListener("club-profile", () => { if ($("profileName")) profile(); });
+  document.addEventListener("club-profile", () => { updateIdentity(); if ($("profileName")) profile(); });
+  document.addEventListener("club-save", updateIdentity);
+  updateIdentity();
   document.addEventListener("club-save", updateWallet);
   narrowBar.addEventListener("change", updateWallet);
   document.addEventListener("club-audio", updateAudio);
@@ -157,9 +163,13 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
   sound("inspect", Math.max(0, rarityKeys.indexOf(fish.rarity)));
   const water = waterById(fish.location || species.location);
   const entry = game.museum[fish.name];
+  const profile = fishProfile(species);
   const rows = [
     ["แหล่งน้ำ",water.name],
-    ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"]] : []),
+    ["การต่อสู้", `ระดับ ${profile.tier+1} · สาย${styles[profile.style]}`],
+    ...(Array.isArray(fish.boosts) && fish.boosts.includes("money") ? [["บูสต์เงิน","ราคาขายเพิ่ม 25%"]] : []),
+    ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"],
+      ["สภาพปลา", fishHP(fish) ? `ปลาเป็น · ${fishHP(fish)}/100 HP` : `ปลาตาย · ราคาขาย ${deadPricePercent}%`]] : []),
     ...(species.minWeight != null ? [["น้ำหนักพื้นฐาน",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`]] : []),
     ["จับได้แล้ว",num(entry?.count) + " ตัว"],
     ...(entry ? [["สถิติหนักสุด",num(entry.heaviest) + " กก."]] : [])
@@ -168,26 +178,115 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
     rows.push(["วันที่ทำสถิติ", new Date(entry.lastCaught).toLocaleDateString("th-TH", {day:"numeric",month:"long",year:"numeric"})]);
   }
   const art = fishArt(fish, true);
-  panel(fish.name, `${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}</div>` : ""}
+  return panel(fish.name, `${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}</div>` : ""}
     ${rarityLabel(fish.rarity)}<dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, {back, closeReturnsToBack});
 }
+const profileLabel = () => game.anglerProfile.name || window.gameAuth?.profile?.username || "นักตกปลารับเชิญ";
+
+function updateIdentity() {
+  const src = portraitSrc(game.anglerProfile.avatar);
+  for (const image of document.querySelectorAll("#profileButton img, #profilePortrait")) {
+    if (image.getAttribute("src") !== src) image.src = src;
+  }
+  $("profileButton").title = profileLabel();
+  if ($("profileName")) $("profileName").textContent = profileLabel();
+}
+
+function editProfile() {
+  let selected = game.anglerProfile.avatar;
+  const body = panel("แก้ไขโปรไฟล์", `<form id="profileEditor">
+    <div class="identity-fields">
+      <img class="large-avatar" id="profilePreview" src="${portraitSrc(selected)}" alt="">
+      <label for="playerName">ชื่อในเกม · แสดงในอันดับ
+        <input id="playerName" name="playerName" value="${esc(profileLabel())}" maxlength="128"
+          autocomplete="off" spellcheck="false" aria-describedby="profileFeedback">
+      </label>
+    </div>
+    <div class="portrait-collection">
+      <h3>เลือกรูปโปรไฟล์ <small>ปลดล็อก ${portraits.filter(p => canWearPortrait(game,p)).length}/${portraits.length}</small></h3>
+      <div class="portrait-grid">${portraits.map(item => {
+        const locked = !canWearPortrait(game,item);
+        const label = item.name + " · " + (locked ? item.requirement : item.requirement ? "ปลดล็อกแล้ว" : "ฟรี");
+        return `<button type="button" data-portrait="${item.id}" data-locked="${locked}"
+          title="${label}" aria-label="${label}" aria-pressed="${selected === item.id}">
+          <img src="${portraitSrc(item.id)}" alt="">${icon(locked ? "lock" : "check2")}</button>`;
+      }).join("")}</div>
+    </div>
+    <p id="profileFeedback" role="status"></p>
+    <button id="saveProfile" class="primary-btn" type="submit">บันทึกโปรไฟล์</button>
+  </form>`, {back:profile});
+  const form = body.querySelector("#profileEditor");
+  const status = $("profileFeedback");
+  const input = $("playerName");
+  const save = $("saveProfile");
+  function describe(item) {
+    const locked = !canWearPortrait(game,item);
+    status.classList.toggle("notice",locked);
+    status.textContent = item.name + " · " + (locked ? item.requirement : item.requirement ? "ปลดล็อกแล้ว" : "ฟรี");
+  }
+  describe(portraits.find(item => item.id === selected));
+  form.querySelector(".portrait-grid").onclick = event => {
+    const button = event.target.closest("[data-portrait]");
+    if (!button || save.disabled) return;
+    const item = portraits.find(item => item.id === button.dataset.portrait);
+    describe(item);
+    if (!canWearPortrait(game,item)) return;
+    selected = item.id;
+    $("profilePreview").src = portraitSrc(selected);
+    for (const b of form.querySelectorAll("[data-portrait]"))
+      b.setAttribute("aria-pressed",String(b === button));
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    if (!cleanPlayerName(input.value)) {
+      status.classList.add("notice");
+      status.textContent = `กรอกชื่อในเกม 1–${nameLimit} ตัวอักษร`;
+      input.focus();
+      return;
+    }
+    save.disabled = true;
+    try {
+      const ok = await savePlayerProfile(input.value,selected);
+      if (!form.isConnected) return;
+      if (ok) {
+        profile();
+        document.dispatchEvent(new Event("club-identity"));
+        toast("บันทึกโปรไฟล์แล้ว");
+      } else status.textContent = "ยังใช้รูปนี้ไม่ได้ กรุณาเลือกรูปใหม่";
+    } catch {
+      status.textContent = "บันทึกโปรไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง";
+    } finally {
+      save.disabled = false;
+    }
+  };
+}
+
 function profile() {
-  const { enabled, ambience, volume } = settings();
+  const { enabled, ambience, music, volume } = settings();
   const account = window.gameAuth;
-  const name = account?.profile?.username || "นักตกปลารับเชิญ";
-  const body = panel("โปรไฟล์และการตั้งค่า", `<div class="profile-heading"><img class="large-avatar" src="./assets/ui/angler.png" alt="">
-    <div><h3 id="profileName">${esc(name)}</h3><small class="mono">${esc(game.playerId)}</small></div></div>
+  const body = panel("โปรไฟล์และการตั้งค่า", `<button type="button" class="profile-heading" id="editProfile">
+    <img class="large-avatar" id="profilePortrait" src="${portraitSrc(game.anglerProfile.avatar)}" alt="">
+    <span><strong id="profileName">${esc(profileLabel())}</strong><small class="mono">${esc(game.playerId)}</small></span>
+    <b>แก้ไข ${icon("chevron-right")}</b></button>
     <div class="level-line"><b>เลเวล ${num(game.currentLevel)}</b><small>${num(game.currentXP)} / ${num(xpForLevel(game.currentLevel))} XP</small></div>
     <progress value="${game.currentXP}" max="${xpForLevel(game.currentLevel)}" aria-label="ประสบการณ์"></progress>
     <dl class="detail-list"><div><dt>เงินในเกม</dt><dd>${num(game.money)} G</dd></div><div><dt>ชนิดที่ค้นพบ</dt><dd>${num(museumDiscoveryCounts().active)} / ${num(speciesByName.size)}</dd></div>
     <div><dt>จำนวนปลาที่จับได้</dt><dd>${num(game.totalCasts.value)} ตัว</dd></div><div><dt>น้ำหนักรวม</dt><dd>${num(game.totalWeight.value)} กก.</dd></div><div><dt>ตัวที่หนักที่สุด</dt><dd>${game.heaviestFish.value ? esc(game.heaviestFish.value.name) + " · " + num(game.heaviestFish.value.weight) + " กก." : "—"}</dd></div></dl>
     <h3 class="subhead">เสียงและเอฟเฟกต์</h3>
     <label class="setting">เสียงเกม<input type="checkbox" id="settingSound" ${enabled ? "checked" : ""}></label>
+    <label class="setting">เพลงประกอบ<input type="checkbox" id="settingMusic" ${music ? "checked" : ""}></label>
     <label class="setting">เสียงน้ำรอบตัว<input type="checkbox" id="settingWater" ${ambience ? "checked" : ""}></label>
     <label class="setting">ความดัง<input type="range" id="settingVolume" min="0" max="100" value="${Math.round(volume*100)}"></label>
     <label class="setting">เอฟเฟกต์ภาพ<select id="settingMotion"><option value="system">ตามอุปกรณ์</option><option value="high">เต็มรูปแบบ</option><option value="medium">ปานกลาง</option><option value="low">ลดการเคลื่อนไหว</option></select></label>
     ${account?.isGoogleLoginEnabled ? `<button id="accountAction" class="soft-btn">${account.profile ? "ออกจากระบบ" : "เข้าสู่ระบบด้วย Google"}</button>` : ""}`);
-  body.querySelector("#settingSound").onchange = e => setAudio("enabled", e.target.checked);
+  $("editProfile").onclick = editProfile;
+  body.querySelector("#settingSound").onchange = e => {
+    setAudio("enabled", e.target.checked);
+    $("settingVolume").value = Math.round(settings().volume * 100);
+    if (e.target.checked) sound("bite");
+  };
+  body.querySelector("#settingMusic").onchange = e => setAudio("music", e.target.checked);
   body.querySelector("#settingWater").onchange = e => setAudio("ambience", e.target.checked);
   body.querySelector("#settingVolume").oninput = e => setAudio("volume", Number(e.target.value) / 100);
   $("settingVolume").onchange = () => sound("inspect");

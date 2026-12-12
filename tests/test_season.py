@@ -10,6 +10,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from play_battle import land_fish
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MID_SEASON = datetime(2026, 12, 18, 12, tzinfo=timezone.utc)
@@ -75,24 +77,38 @@ class SeasonalFishing(unittest.TestCase):
         return self.page.evaluate("JSON.parse(localStorage.gameData)")
 
     def land(self):
-        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
-        self.page.evaluate("""() => new Promise((resolve, reject) => {
-          const deadline = performance.now() + 45000;
-          function hit() {
-            const phase = document.querySelector('#scene').dataset.state;
-            if (phase === 'caught') return resolve();
-            if (phase === 'escaped' || performance.now() > deadline) return reject(Error(phase));
-            if (phase === 'reeling') {
-              const zone = document.querySelector('#zone').getBoundingClientRect();
-              const needle = document.querySelector('#needle').getBoundingClientRect();
-              const x = needle.x + needle.width / 2;
-              if (x > zone.left + 4 && x < zone.right - 4) document.querySelector('#actionButton').click();
-            }
-            requestAnimationFrame(hit);
-          }
-          hit();
-        })""")
+        land_fish(self.page)
         self.page.wait_for_function("JSON.parse(localStorage.gameData).totalCasts.value === 1")
+
+    def test_saved_profile_on_two_tabs_and_standings(self):
+        self.seed({"season": {"id": 0, "rp": 20000, "landed": 1, "reachedAt": int(MID_SEASON.timestamp() * 1000)}})
+        page = self.page
+        page.goto(self.url + "#tournament")
+        other = self.context.new_page()
+        other.goto(self.url)
+        expect(other.locator("#profileButton")).to_be_visible()
+        page.locator("#profileButton").click()
+        page.locator("#editProfile").click()
+        expect(page.locator('[data-portrait][data-locked="false"]')).to_have_count(4)
+        page.locator('[data-portrait="penguin"]').click()
+        page.locator('[data-portrait="tide"]').click()
+        expect(page.locator("#profileFeedback")).to_contain_text("Poseidon")
+        expect(page.locator('[data-portrait="penguin"]')).to_have_attribute("aria-pressed","true")
+        for text in ["   ", "x"*21]:
+            page.locator("#playerName").fill(text)
+            page.locator("#saveProfile").click()
+            expect(page.locator("#profileFeedback")).to_contain_text("1–20")
+        page.locator("#playerName").fill("   ต้น   <ทะเล>  ")
+        page.locator("#saveProfile").click()
+        expect(page.locator("#profileName")).to_have_text("ต้น <ทะเล>")
+        expect(other.locator("#profileButton img")).to_have_attribute("src", "./assets/profiles/penguin.svg")
+        self.assertFalse(page.evaluate("async () => (await import('./js/save.js')).savePlayerProfile('X', 'tide')"))
+        self.assertEqual(self.saved()["anglerProfile"], {"name":"ต้น <ทะเล>", "avatar":"penguin"})
+        page.reload()
+        expect(page.locator(".standing.self strong")).to_have_text("ต้น <ทะเล>")
+        expect(page.locator(".standing.self img")).to_have_attribute("src", "./assets/profiles/penguin.svg")
+        page.locator("#profileButton").click()
+        expect(page.locator("#profileName")).to_have_text("ต้น <ทะเล>")
 
     def test_rollover_pays_once_across_tabs_and_skin_equipment_persists(self):
         self.seed({"money": 100, "tackle": {"bait": 10, "rod": "cosmic", "ownedRods": ["bamboo", "fiber", "cosmic"]},
@@ -116,6 +132,12 @@ class SeasonalFishing(unittest.TestCase):
         self.page.locator('[data-tab="history"]').click()
         expect(self.page.locator("#tourGrid")).to_contain_text("Poseidon")
         expect(self.page.locator("#tourGrid")).to_contain_text("รับแล้ว")
+        expect(self.page.locator(".rank-loot img")).to_have_count(4)
+        self.page.locator("#profileButton").click()
+        self.page.locator("#editProfile").click()
+        for prize in ("captain", "koi", "tide"):
+            expect(self.page.locator(f'[data-portrait="{prize}"]')).to_have_attribute("data-locked", "false")
+        self.page.locator("#dialogClose").click()
         self.page.locator("#skinDesk").click()
         self.page.locator('[data-skin="0/cosmic"]').click()
         expect(self.page.locator('[data-skin="0/cosmic"]')).to_have_attribute("aria-pressed", "true")
@@ -146,6 +168,9 @@ class SeasonalFishing(unittest.TestCase):
         self.assertEqual(self.saved()["tackle"]["skinByRod"], {})
         self.page.locator('[data-tab="rewards"]').click()
         expect(self.page.locator(".rank-choice")).to_have_count(8)
+        expect(self.page.locator('.rank-choice img[alt="เงิน"]')).to_have_count(8)
+        expect(self.page.locator('.rank-choice img[alt="เหยื่อ"]')).to_have_count(8)
+        expect(self.page.locator('[data-rank="Bronze"] .rank-loot b')).to_have_text(["5,000", "25"])
         expect(self.page.locator('.rank-choice[aria-current="true"]')).to_have_count(1)
         expect(self.page.locator('[data-rank="Grandmaster"]')).to_have_attribute("aria-current", "true")
         expect(self.page.locator("#tourGrid")).to_have_attribute("data-single-page", "true")
@@ -164,10 +189,13 @@ class SeasonalFishing(unittest.TestCase):
         expect(self.page.locator(".rank-star-step")).to_have_count(3)
         expect(self.page.locator('[data-star-type="rainbow"]')).to_have_count(3)
         expect(self.page.locator(".rank-payout")).to_have_count(3)
+        expect(self.page.locator(".rank-payout img")).to_have_count(12)
+        expect(self.page.locator(".rank-portraits img")).to_have_count(3)
+        expect(self.page.locator(".rank-payout").first.locator("b")).to_have_text(["1,000,000", "2,000", "3"])
         expect(self.page.locator("#rankDetails")).to_contain_text("6,000 RP")
         for rank_band in ("21–100","6–20","1–5"):
             expect(self.page.locator("#rankDetails")).to_contain_text(rank_band)
-        expect(self.page.locator("#rankDetails")).to_contain_text("ตามอันดับ ไม่ใช่แต้ม")
+        expect(self.page.locator("#rankDetails")).to_contain_text("ดาวขึ้นตามอันดับ")
         self.page.locator('[data-rank="Poseidon"]').click()
         expect(self.page.locator("#rankDetails")).to_be_hidden()
         self.page.locator("#skinDesk").click()

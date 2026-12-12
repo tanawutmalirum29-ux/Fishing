@@ -168,7 +168,7 @@ class ScreenLayouts(unittest.TestCase):
 
     def test_each_season_tab_fits_mobile_tablet_and_desktop(self):
         self.page.goto(self.url + "tournament.html")
-        for tab, card, count in [("standings", ".standing", 120),
+        for tab, card, count in [("standings", ".standing.empty-board", 1),
                                  ("missions", ".challenge-card", 6),
                                  ("rewards", ".rank-choice", 8),
                                  ("history", ".rank-reward", 1)]:
@@ -225,7 +225,7 @@ class ScreenLayouts(unittest.TestCase):
         self.resize(390, 720)
         self.page.goto(self.url + "shop.html")
         grid = self.page.locator("#shopGrid")
-        for kind, count in [("rod", 12), ("lure", 13), ("bait", 4)]:
+        for kind, count in [("rod", 14), ("lure", 15), ("mod", 12), ("boost", 4), ("bait", 4)]:
             self.page.locator(f'[data-kind="{kind}"]').click()
             cards = grid.locator("[data-product]")
             expect(cards).to_have_count(count)
@@ -234,12 +234,17 @@ class ScreenLayouts(unittest.TestCase):
             self.assertTrue(cards.locator("img:not(.coin)").evaluate_all(
                 "(els) => Promise.all(els.map(i => i.decode())).then(() => els.every(i => i.naturalWidth > 0))"
             ))
-            self.assert_rail(grid, kind != "bait")
-            if kind != "bait":
+            self.assert_rail(grid, kind in ("rod", "lure", "mod"))
+            if kind in ("rod", "lure", "mod"):
                 cards.last.scroll_into_view_if_needed()
                 expect(cards.last).to_be_in_viewport()
                 self.assertGreater(grid.evaluate("el => el.scrollLeft"), 0)
                 self.assert_fits(COMMON + CONTROLS["shop.html"])
+            if kind == "mod":
+                self.resize(1280,742)
+                self.assert_rail(grid, False)
+                self.assert_fits(COMMON + CONTROLS["shop.html"])
+                self.resize(390,720)
         expect(self.page.locator("#shopPager")).to_have_count(0)
         for width, height in VIEWPORTS:
             with self.subTest(bait_viewport=(width,height)):
@@ -248,8 +253,57 @@ class ScreenLayouts(unittest.TestCase):
                 self.assert_fits(COMMON + CONTROLS["shop.html"])
                 self.assertEqual(grid.evaluate("el => el.scrollLeft"), 0)
 
+    def test_potion_shop_and_bag_at_all_viewports(self):
+        self.page.goto(self.url + "#shop/boost")
+        grid = self.page.locator("#shopGrid")
+        expect(grid.locator("[data-product]")).to_have_count(4)
+        for width, height in VIEWPORTS:
+            with self.subTest(shop=(width, height)):
+                self.resize(width, height)
+                self.assert_rail(grid, False)
+                self.assert_fits(COMMON + ("#openBag", ".shop-tabs button", ".shop-action", ".potion-art"))
+        self.page.locator("#openBag").click()
+        expect(self.page.locator(".bag-card")).to_have_count(4)
+        expect(self.page.locator(".target")).to_have_count(6)
+
+        def check_panel():
+            self.assertTrue(self.page.evaluate("""() => {
+                const bag = document.querySelector(".bag-screen");
+                bag.scrollTop = 100;
+                return bag.scrollTop === 0 && [bag, ...bag.querySelectorAll(
+                  ".bag-layout,.bag-stock,.bag-card,.bag-resources,.expedition,.target"
+                )].filter(e => e.getClientRects().length).every(e =>
+                  e.clientWidth > 0 && e.scrollWidth <= e.clientWidth + 2 &&
+                  e.clientHeight > 0 && e.scrollHeight <= e.clientHeight + 2);
+            }"""))
+
+        for width, height in VIEWPORTS:
+            with self.subTest(bag=(width, height)):
+                self.resize(width, height)
+                self.assert_fits(COMMON + (".bag-actions a", "#potionHelp", ".bag-resources > *", ".buy-potion"))
+                check_panel()
+                tabs = self.page.locator("#expeditionJump").is_visible()
+                if tabs:
+                    self.page.locator("#expeditionJump").click()
+                self.assert_fits((".target", ".expedition-reward button"))
+                check_panel()
+                if tabs:
+                    self.page.locator("#stockJump").click()
+        self.resize(320, 568)
+        self.page.locator("#expeditionJump").click()
+        expect(self.page.locator(".target").last).to_be_in_viewport()
+        self.page.locator(".target").last.click()
+        expect(self.page.locator("#visitTarget")).to_be_visible()
+
     def test_local_drag_wheel_and_clicks_do_not_move_document(self):
         self.resize(320, 568)
+        # Populate a cached online response only in this scrolling fixture.
+        self.page.evaluate("""() => {
+          const data = JSON.parse(localStorage.gameData);
+          const board = Array.from({length:100},(_,i) => ({name:'Test '+i, avatar:'cat', rp:200-i, place:i+1}));
+          data.onlineRank = {season:data.season,place:0,board,cutoff:101,now:Date.now()};
+          localStorage.gameData = JSON.stringify(data);
+        }""")
         for route, grid_id, cards in [
             ("shop", "#shopGrid", "[data-preview]"),
             ("storage", "#collectionGrid", ".specimen"),
@@ -368,6 +422,119 @@ class ScreenLayouts(unittest.TestCase):
         finally:
             context.close()
 
+    def test_dock_type_and_long_rewards_fit_after_rotation(self):
+        self.page.goto(self.url)
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        # Keep the longest lines visible while resizing, without timing a random catch.
+        self.page.evaluate("""async () => {
+            const el = id => document.getElementById(id);
+            el('scene').dataset.state = 'caught';
+            el('waterName').textContent = 'ดินแดนเหนือเมฆ';
+            el('catchReveal').hidden = false;
+            el('catchReveal').style.animation = 'none';
+            el('catchReveal').innerHTML = `
+              <div class="landed-art"></div><div>
+              <span class="catch-label">ขายอัตโนมัติ · ปลาตาย · ราคา 50%</span>
+              <strong>จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์</strong>
+              <span>จักรวาล · 166,650 กก. · สายรุ้ง</span></div>`;
+            el('phaseTitle').textContent = 'จับปลาได้แล้ว';
+            el('phaseHint').textContent = '+123,456.78 G · +13,742 XP · +100 RP · ภารกิจ +100 RP';
+            el('dockBait').textContent = '999';
+            await document.fonts.ready;
+        }""")
+        sizes = {}
+        for width, height in [(1280, 742), (820, 680), (280, 653), (320, 480), (390, 844),
+                              (510, 320), (568, 320), (640, 360), (812, 375), (1024, 768)]:
+            with self.subTest(viewport=(width, height)):
+                self.resize(width, height)
+                issues, sizes[width] = self.page.evaluate("""() => {
+                    const el = selector => document.querySelector(selector);
+                    const box = selector => el(selector).getBoundingClientRect();
+                    const issues = [];
+                    for (const [a,b] of [['.scene-toolbar','#catchReveal'],['#catchReveal','.dock-outfit'],
+                                        ['#phaseTitle','#phaseHint'],['#phaseHint','#actionButton']]) {
+                        const x = box(a), y = box(b);
+                        if (x.bottom > y.top + 1 && x.right > y.left + 1) issues.push(a+' overlaps '+b);
+                    }
+                    for (const sel of ['#phaseHint','#catchReveal','#dockBaitLink','#phaseTitle']) {
+                        const node = el(sel);
+                        if (node.scrollWidth > node.clientWidth+2 || node.scrollHeight > node.clientHeight+2)
+                            issues.push(sel+' clipped');
+                    }
+                    return [issues, ['#phaseTitle','#catchReveal strong','.dock-outfit','#actionButton']
+                        .map(s => parseFloat(getComputedStyle(el(s)).fontSize))];
+                }""")
+                self.assertEqual(issues, [])
+        for small, large in zip(sizes[320], sizes[1280]):
+            self.assertLess(small, large)
+
+    def test_potion_positions_stay_fixed_during_fight_and_catch(self):
+        self.page.goto(self.url)
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        self.page.evaluate("""async () => {
+            const {changeSave} = await import('./js/save.js');
+            await changeSave(s => {
+                for (const kind of ['money','xp','weight','luck'])
+                    s.bag.expiresAt[kind] = Date.now() + 270000;
+            });
+            const result = document.querySelector('#catchReveal');
+            result.style.animation = 'none';
+            result.innerHTML = `<div class="landed-art"></div><div>
+              <span class="catch-label">ขายอัตโนมัติ · ปลาตาย · ราคา 50%</span>
+              <strong>จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์</strong>
+              <span>จักรวาล · 166,650 กก. · สายรุ้ง</span></div>`;
+            document.querySelector('#fishHealthValue').textContent = '100 HP';
+            document.querySelector('#battleFlash').textContent = 'สายจะขาด!';
+            await document.fonts.ready;
+        }""")
+        expect(self.page.locator("#dockBoosts time")).to_have_count(4)
+        for w,h in [(1280,742),(820,680),(390,844),(320,568),(320,480),(280,653),
+                    (510,320),(568,320),(640,360),(667,375),(844,390)]:
+            with self.subTest(viewport=(w,h)):
+                self.resize(w,h)
+                issues = self.page.evaluate("""() => {
+                    const el = sel => document.querySelector(sel);
+                    const box = sel => el(sel).getBoundingClientRect();
+                    const positions = () => [...el('#dockBoosts').children].map(child => {
+                        const b = child.getBoundingClientRect();
+                        return [b.x,b.y,b.width,b.height].map(Math.round);
+                    });
+                    const issues = [];
+                    function separate(a,b) {
+                        const x = box(a), y = box(b);
+                        if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom)
+                            issues.push(a + ' overlaps ' + b);
+                    }
+                    let before;
+                    for (const phase of ['ready','casting','waiting','reeling','caught','escaped']) {
+                        el('#scene').dataset.state = phase;
+                        el('#catchReveal').hidden = phase !== 'caught';
+                        el('#fishHealth').hidden = el('#battleFlash').hidden = phase !== 'reeling';
+                        const current = JSON.stringify(positions());
+                        if (phase === 'ready') before = current;
+                        const timers = box('#dockBoosts'), scene = box('#scene');
+                        if (!timers.width || current !== before || scene.bottom - timers.bottom > 12 ||
+                            timers.bottom > scene.bottom || timers.right > scene.right)
+                            issues.push('timer position changed during ' + phase);
+                        if (phase === 'caught') {
+                            separate('#catchReveal','#dockBoosts');
+                            separate('#catchReveal','.scene-toolbar');
+                        }
+                        if (phase === 'reeling') {
+                            for (const x of [40,53,66]) for (const y of [71.7,81.3]) {
+                                el('#lineEnd').style.transform = 'translate('+x+'%,'+y+'%)';
+                                separate('#fishHealth','#dockBoosts');
+                                separate('#fishHealth','#battleFlash');
+                                const hp = box('#fishHealth');
+                                if (hp.left<scene.left || hp.right>scene.right || hp.bottom>scene.bottom)
+                                    issues.push('HP outside scene');
+                            }
+                        }
+                    }
+                    return issues;
+                }""")
+                self.assertEqual(issues, [])
+
     def test_reeling_after_rotation_keeps_controls_reachable(self):
         self.page.goto(self.url)
         self.page.locator("#actionButton").click()
@@ -376,6 +543,12 @@ class ScreenLayouts(unittest.TestCase):
             with self.subTest(viewport=(width,height)):
                 self.resize(width,height)
                 self.assert_fits(COMMON + ("#actionButton", "#meter", "#phaseTitle", "#guideButton"))
+                self.assertTrue(self.page.locator("#fishHealth").evaluate("""health => {
+                    const hp = health.getBoundingClientRect();
+                    const scene = health.closest(".scene").getBoundingClientRect();
+                    return hp.width > 0 && hp.left >= scene.left && hp.right <= scene.right &&
+                           hp.top >= scene.top && hp.bottom <= scene.bottom;
+                }"""))
 
     def test_ipad_safari_scroll_is_locked_during_game_and_location_dialog(self):
         # Safari's collapsing address/tab bars may make 100dvh differ from the
@@ -619,7 +792,7 @@ class ScreenLayouts(unittest.TestCase):
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.gameData).inventory.length"), 89)
 
     def test_registered_art_is_one_to_one_and_unknown_species_are_text_only(self):
-        result = self.page.evaluate("""async () => {
+        result = self.page.evaluate(r"""async () => {
           const {locationList,fishAt} = await import('./js/locations.js');
           const {riftWater} = await import('./js/rift.js');
           const {fishArt} = await import('./js/art.js');
@@ -672,15 +845,15 @@ class ScreenLayouts(unittest.TestCase):
         self.assertEqual(result["count"], expected_illustrated)
         self.assertEqual(result["unknown"], "")
         self.assertEqual(result["wrongWater"], "")
-        self.assertEqual(result["riverCount"], 45)
+        self.assertEqual(result["riverCount"], 46)
         self.assertTrue(result["riverVersioned"])
-        self.assertEqual(result["seaCount"], 45)
+        self.assertEqual(result["seaCount"], 46)
         self.assertTrue(result["seaVersioned"])
-        self.assertEqual(result["deepseaCount"], 45)
+        self.assertEqual(result["deepseaCount"], 46)
         self.assertTrue(result["deepseaVersioned"])
         self.assertEqual(result["skyrealmCount"], 45)
         self.assertTrue(result["skyrealmVersioned"])
-        self.assertEqual(result["lavaCount"], 45)
+        self.assertEqual(result["lavaCount"], 46)
         self.assertTrue(result["lavaVersioned"])
         self.assertEqual(result["candylandCount"], 45)
         self.assertTrue(result["candylandVersioned"])
@@ -730,7 +903,7 @@ class ScreenLayouts(unittest.TestCase):
         expect(self.page.locator("#tourPoints")).to_have_text("240")
         expect(self.page.locator("#tourButton")).to_have_attribute("aria-current","page")
         self.page.locator("#standingTab").click()
-        expect(self.page.locator("#tourSummary")).to_contain_text("จำลอง")
+        expect(self.page.locator("#tourSummary")).to_contain_text("คะแนนเฉพาะเครื่อง")
         expect(self.page.locator(".standing.self")).to_contain_text("240")
         self.page.locator("#challengeTab").click()
         self.page.locator(".challenge-card").first.click()

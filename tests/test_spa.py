@@ -76,6 +76,44 @@ class SinglePageNavigation(unittest.TestCase):
         self.assertEqual(state["navigationEntries"], 1)
         self.assertEqual(state["scrollY"], 0)
 
+    def test_touch_guards_before_modules_or_stylesheets_load(self):
+        page = self.page
+        delayed = []
+        loading = True
+
+        def hold(route):
+            if loading:
+                delayed.append(route)
+            else:
+                route.continue_()
+
+        page.route("**/*.css", hold)
+        page.route("**/js/spa.js", hold)
+        page.goto(self.url, wait_until="commit")
+        page.wait_for_function("document.querySelector('#scene') !== null")
+        self.assertTrue(delayed)
+        self.assertEqual(page.locator("#clubHeader").inner_html(), "")
+        self.assertIn("maximum-scale=1", page.locator('meta[name="viewport"]').get_attribute("content"))
+        check = """() => {
+          const scene = document.querySelector('#scene');
+          const blocked = (type, props = {}) => {
+            const event = Object.assign(new Event(type, {bubbles:true,cancelable:true}), props);
+            return !scene.dispatchEvent(event);
+          };
+          return getComputedStyle(scene).getPropertyValue(CSS.supports("user-select: none") ? "user-select" : "-webkit-user-select") === 'none' &&
+            ['contextmenu','copy','selectstart','dragstart','gesturestart','gesturechange','dblclick']
+              .every(type => blocked(type)) &&
+            blocked('touchmove', {touches:[{},{}]}) && !blocked('touchmove', {touches:[{}]}) &&
+            blocked('wheel', {ctrlKey:true}) && !blocked('wheel') &&
+            blocked('keydown', {key:'+',metaKey:true}) && !blocked('keydown', {key:'0',ctrlKey:true});
+        }"""
+        self.assertTrue(page.evaluate(check))
+        loading = False
+        for request in delayed:
+            request.continue_()
+        expect(page.locator("#clubHeader nav")).to_be_visible()
+        self.assertTrue(page.evaluate(check))
+
     def test_navigation_preserves_header_wallet_sound_and_browser_history(self):
         self.open_game()
         self.page.evaluate("""() => {
@@ -88,6 +126,7 @@ class SinglePageNavigation(unittest.TestCase):
         expect(self.page.locator("#audioButton")).to_have_attribute("aria-pressed", "false")
         routes = [
             ("shop", "#shopGrid"),
+            ("bag", "#bagGrid"),
             ("storage", "#collectionGrid"),
             ("museum", "#collectionGrid"),
             ("tournament", "#tourClock"),

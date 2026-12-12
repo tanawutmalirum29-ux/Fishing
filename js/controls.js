@@ -1,6 +1,10 @@
 // All visible selection menus are Cast Club HTML/CSS, never the operating
 // system's native select picker. The original <select> remains as a hidden
 // model so filters, accessibility labels, existing events and saves stay intact.
+import { esc, icon } from "./art.js";
+import { choicePreview } from "./choice-art.js";
+import { horizontalList } from "./horizontal-list.js";
+
 const enhanced = new WeakMap();
 let serial = 0;
 let installed = false;
@@ -19,9 +23,10 @@ function nameOf(select) {
 function sync(state) {
   if (!state.select.isConnected) return;
   const item = state.select.selectedOptions[0];
-  state.value.textContent = item?.textContent?.trim() || "เลือก...";
+  const label = item?.textContent?.trim() || "เลือก...";
+  if (state.value.textContent !== label) state.value.textContent = label;
   state.trigger.disabled = state.select.disabled || !state.select.options.length;
-  if (activeMenu?.state === state) closeStyledSelect();
+  if (activeMenu?.state === state && state.trigger.disabled) closeStyledSelect();
 }
 
 // Programmatic updates to <select>.value do not fire "change"; screens can
@@ -53,7 +58,7 @@ function enhance(select) {
   trigger.type = "button";
   trigger.className = "club-select-trigger";
   trigger.setAttribute("role", "combobox");
-  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.setAttribute("aria-haspopup", "dialog");
   trigger.setAttribute("aria-expanded", "false");
   trigger.setAttribute("aria-label", name);
   const value = document.createElement("span");
@@ -81,45 +86,17 @@ function scan(node) {
   node.querySelectorAll?.("select:not([data-club-native])").forEach(enhance);
 }
 
-function placeMenu(menu, state, dialog, count) {
-  const r = state.trigger.getBoundingClientRect();
-  const modal = dialog?.getBoundingClientRect();
-  const visibleWidth = window.innerWidth;
-  const visibleHeight = window.innerHeight;
-  const leftEdge = Math.max(8, modal ? modal.left + 7 : 8);
-  const rightEdge = Math.min(visibleWidth - 8, modal ? modal.right - 7 : visibleWidth - 8);
-  const topEdge = Math.max(8, modal ? modal.top + 7 : 8);
-  const bottomEdge = Math.min(visibleHeight - 8, modal ? modal.bottom - 7 : visibleHeight - 8);
-  const width = Math.max(50, Math.min(Math.max(140, r.width), rightEdge - leftEdge));
-  const left = clamp(r.left, leftEdge, Math.max(leftEdge, rightEdge - width));
-  const desiredHeight = Math.min(320, count * 42 + 12);
-  const spaceBelow = Math.max(0, bottomEdge - r.bottom - 5);
-  const spaceAbove = Math.max(0, r.top - topEdge - 5);
-  const below = spaceBelow >= Math.min(desiredHeight, 140) || spaceBelow >= spaceAbove;
-  const maxHeight = Math.max(48, Math.min(desiredHeight, below ? spaceBelow : spaceAbove));
-  const top = below ? r.bottom + 5 : r.top - 5 - maxHeight;
-  // Modal menus are within the dialog's top layer and cannot disappear behind
-  // its backdrop. Outside a dialog, the menu is fixed in the viewport.
-  menu.style.left = Math.round(left - (modal?.left || 0)) + "px";
-  menu.style.top = Math.round(top - (modal?.top || 0)) + "px";
-  menu.style.width = Math.round(width) + "px";
-  menu.style.maxHeight = Math.round(maxHeight) + "px";
-}
-
 function highlight(index) {
-  if (!activeMenu) return;
-  const { entries, state } = activeMenu;
-  const total = entries.length;
-  if (!total) return;
-  const next = clamp(index, 0, total - 1);
+  const { entries, grid } = activeMenu;
+  const next = clamp(index, 0, entries.length - 1);
+  entries[activeMenu.index].classList.remove("is-active");
   activeMenu.index = next;
-  for (let i = 0; i < total; i++) {
-    entries[i].classList.toggle("is-active", next === i);
-    entries[i].setAttribute("aria-selected",
-      String(entries[i].dataset.value === state.select.value));
-  }
-  state.trigger.setAttribute("aria-activedescendant", entries[next].id);
-  entries[next].scrollIntoView({ block: "nearest" });
+  entries[next].classList.add("is-active");
+  grid.setAttribute("aria-activedescendant", entries[next].id);
+  // Move only the card rail, keeping the fitting room and page stationary.
+  const r = entries[next].getBoundingClientRect(), bounds = grid.getBoundingClientRect();
+  if (r.left < bounds.left) grid.scrollLeft += r.left - bounds.left;
+  else if (r.right > bounds.right) grid.scrollLeft += r.right - bounds.right;
 }
 
 function chooseActive() {
@@ -134,18 +111,20 @@ function chooseActive() {
     state.select.dispatchEvent(new Event("change", { bubbles: true }));
   }
   closeStyledSelect();
-  state.trigger.focus({ preventScroll: true });
 }
 
 export function closeStyledSelect() {
   if (!activeMenu) return;
-  const { menu, state } = activeMenu;
+  const { menu, state, list, observer } = activeMenu;
+  activeMenu = null;
+  observer.disconnect();
+  list.dispose();
+  menu.close();
   menu.remove();
   state.wrapper.classList.remove("is-open");
   state.trigger.setAttribute("aria-expanded", "false");
   state.trigger.removeAttribute("aria-controls");
-  state.trigger.removeAttribute("aria-activedescendant");
-  activeMenu = null;
+  if (state.trigger.isConnected) state.trigger.focus({ preventScroll: true });
 }
 
 function openStyledSelect(state) {
@@ -153,64 +132,97 @@ function openStyledSelect(state) {
   if (!state.trigger.isConnected || state.select.disabled) return;
   const options = [...state.select.options].filter(o => !o.hidden);
   if (!options.length) return;
-  const dialog = state.trigger.closest("dialog[open]");
-  const menu = document.createElement("div");
+  const menu = document.createElement("dialog");
   menu.className = "club-select-menu";
   menu.id = "club-options-" + state.id;
-  menu.setAttribute("role", "listbox");
-  menu.setAttribute("aria-label", state.name);
+  menu.dataset.size = options.length <= 4 ? "small" : options.length <= 8 ? "medium" : "large";
+  menu.setAttribute("aria-labelledby", menu.id + "-title");
+  const title = state.name.replace(/^ทดลอง/, "เลือก");
+  menu.innerHTML = `<div class="choice-heading">
+    <h2 id="${menu.id}-title">${esc(title)}</h2>
+    <button type="button" data-prev aria-label="ก่อนหน้า">${icon("chevron-left")}</button>
+    <button type="button" data-next aria-label="ถัดไป">${icon("chevron-right")}</button>
+    <button type="button" data-dismiss aria-label="ปิดตัวเลือก">${icon("x-lg")}</button>
+  </div><div class="choice-grid horizontal-grid" role="listbox" tabindex="0" autofocus
+             aria-labelledby="${menu.id}-title"></div>`;
+  const grid = menu.querySelector(".choice-grid");
   const entries = options.map((option, index) => {
     const row = document.createElement("div");
     row.className = "club-select-option";
     row.id = menu.id + "-" + index;
+    const label = option.textContent.trim();
     row.setAttribute("role", "option");
+    row.setAttribute("aria-label", label);
     row.setAttribute("aria-selected", String(option.selected));
     row.setAttribute("aria-disabled", String(option.disabled));
     row.dataset.value = option.value;
-    row.textContent = option.textContent.trim();
-    row.addEventListener("pointerdown", e => e.preventDefault());
-    row.addEventListener("click", e => {
-      e.stopPropagation();
-      if (option.disabled || !activeMenu || activeMenu.state !== state) return;
+    row.innerHTML = choicePreview(state.select, option.value);
+    const name = document.createElement("strong");
+    name.textContent = label;
+    row.firstElementChild.after(name);
+    const note = row.querySelector("small");
+    if (note) row.setAttribute("aria-description", note.textContent);
+    row.addEventListener("click", () => {
+      if (option.disabled || activeMenu?.state !== state) return;
       activeMenu.index = index;
       chooseActive();
     });
     return row;
   });
-  menu.append(...entries);
-  (dialog || document.body).append(menu);
-  activeMenu = { menu, state, dialog, entries, index: Math.max(0,
-    options.findIndex(o => o.value === state.select.value && !o.disabled)) };
+  const index = Math.max(0, options.findIndex(o => o.selected && !o.disabled));
+  const prev = menu.querySelector("[data-prev]"), next = menu.querySelector("[data-next]");
+  function arrows() {
+    const end = grid.scrollWidth - grid.clientWidth;
+    prev.hidden = next.hidden = end < 2;
+    prev.disabled = grid.scrollLeft < 1;
+    next.disabled = grid.scrollLeft >= end - 1;
+  }
+  const list = horizontalList(grid, cards => grid.replaceChildren(...cards), {
+    singlePage: () => options.length <= 4, initialIndex: index
+  });
+  const observer = new ResizeObserver(() => { list.refresh(); arrows(); });
+  activeMenu = { menu, state, entries, grid, list, observer, index };
   state.wrapper.classList.add("is-open");
   state.trigger.setAttribute("aria-expanded", "true");
   state.trigger.setAttribute("aria-controls", menu.id);
-  placeMenu(menu, state, dialog, entries.length);
-  highlight(activeMenu.index);
+  (state.trigger.closest("dialog[open]") || document.body).append(menu);
+  menu.showModal();
+  list.update(entries);
+  highlight(index);
+  arrows();
+  observer.observe(grid);
+  grid.addEventListener("scroll", arrows, { passive:true });
+  const turn = direction => {
+    const gap = parseFloat(getComputedStyle(grid).columnGap);
+    grid.scrollLeft += direction * (grid.clientWidth + gap);
+  };
+  prev.onclick = () => turn(-1);
+  next.onclick = () => turn(1);
+  menu.querySelector("[data-dismiss]").onclick = closeStyledSelect;
+  menu.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeStyledSelect();
+  });
+  menu.addEventListener("click", event => {
+    if (event.target !== menu) return;
+    const r = menu.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)
+      closeStyledSelect();
+  });
+  grid.addEventListener("keydown", onKeyDown, true);
 }
 
-function onKeyDown(e) {
-  if (!activeMenu) return;
-  const key = e.key;
-  if (key === "Tab") { closeStyledSelect(); return; }
-  if (key === "Escape") {
-    e.preventDefault();
-    e.stopPropagation();
-    const trigger = activeMenu.state.trigger;
-    closeStyledSelect();
-    trigger.focus({ preventScroll: true });
-    return;
-  }
-  if (["ArrowDown", "ArrowUp", "Home", "End", "Enter", " "].includes(key)) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (key === "Enter" || key === " ") chooseActive();
-    else {
-      const { index, entries } = activeMenu;
-      const target = key === "Home" ? 0 : key === "End" ? entries.length - 1
-        : clamp(index + (key === "ArrowDown" ? 1 : -1), 0, entries.length - 1);
-      highlight(target);
-    }
-  }
+function onKeyDown(event) {
+  const { index, entries, grid } = activeMenu;
+  const rows = Number(grid.style.getPropertyValue("--rows")) || 1;
+  const moves = { ArrowLeft:index-rows, ArrowRight:index+rows, ArrowUp:index-1,
+    ArrowDown:index+1, Home:0, End:entries.length-1 };
+  const choose = event.key === "Enter" || event.key === " ";
+  if (!choose && !Object.hasOwn(moves, event.key)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (choose) chooseActive();
+  else highlight(moves[event.key]);
 }
 
 export function installStyledControls() {
@@ -227,15 +239,12 @@ export function installStyledControls() {
         if (node.nodeType === Node.ELEMENT_NODE) scan(node);
       }
     }
-    for (const select of changed) sync(enhanced.get(select));
+    for (const select of changed) {
+      if (activeMenu?.state.select === select) closeStyledSelect();
+      sync(enhanced.get(select));
+    }
   });
   observer.observe(document.documentElement, { subtree: true, childList: true });
-  document.addEventListener("pointerdown", e => {
-    if (activeMenu && !activeMenu.menu.contains(e.target)
-      && !activeMenu.state.trigger.contains(e.target)) closeStyledSelect();
-  }, true);
-  document.addEventListener("keydown", onKeyDown, true);
-  window.addEventListener("resize", closeStyledSelect, { passive: true });
   document.addEventListener("club-route", closeStyledSelect);
   document.addEventListener("club-panel-close", closeStyledSelect);
 }
