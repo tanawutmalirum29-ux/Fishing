@@ -551,7 +551,8 @@ class ScreenLayouts(unittest.TestCase):
                     for (const phase of ['ready','casting','waiting','reeling','caught','escaped']) {
                         el('#scene').dataset.state = phase;
                         el('#catchReveal').hidden = phase !== 'caught';
-                        el('#fishHealth').hidden = el('#battleFlash').hidden = phase !== 'reeling';
+                        for (const sel of ['#fishBattleHud','#fishHealth','#battleFlash','#catchProgress','#meter'])
+                            el(sel).hidden = phase !== 'reeling';
                         const current = JSON.stringify(positions());
                         if (phase === 'ready') before = current;
                         const timers = box('#dockBoosts'), scene = box('#scene');
@@ -565,6 +566,15 @@ class ScreenLayouts(unittest.TestCase):
                         if (phase === 'reeling') {
                             for (const x of [40,53,66]) for (const y of [71.7,81.3]) {
                                 el('#lineEnd').style.transform = 'translate('+x+'%,'+y+'%)';
+                                el('#scene').style.setProperty('--fish-x',x+'%');
+                                el('#scene').style.setProperty('--fish-y',y+'%');
+                                separate('#fishBattleHud','#dockBoosts');
+                                separate('#fishBattleHud','.scene-toolbar');
+                                const hud = box('#fishBattleHud'), tension = box('#meter'), progress = box('#catchProgress');
+                                if (hud.left<scene.left || hud.right>scene.right || hud.top<scene.top || hud.bottom>scene.bottom)
+                                    issues.push('HUD outside scene');
+                                if (progress.bottom > tension.top || tension.bottom > box('#fishHealth').top)
+                                    issues.push('HUD rows out of order');
                                 separate('#fishHealth','#dockBoosts');
                                 separate('#fishHealth','#battleFlash');
                                 const hp = box('#fishHealth');

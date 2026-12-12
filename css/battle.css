@@ -1,40 +1,33 @@
-/* Keep the scene, rod and thumb target stable across the cast. */
+/* Fixed, compact console: moving gauges live in the water, not here. */
 .play-card { container-type: inline-size; }
 .play-console {
   display: grid;
-  grid-template-columns: minmax(0,1fr) clamp(210px,29cqw,310px);
-  grid-template-rows: 30px 32px 28px;
-  grid-template-areas: "state action" "gauge action" "hint action";
+  grid-template-columns: minmax(0,1fr) clamp(165px,26cqw,280px);
+  grid-template-rows: 23px 36px;
+  grid-template-areas: "state action" "hint action";
   align-items: center;
-  column-gap: clamp(16px,4cqw,48px);
+  column-gap: clamp(10px,2.2cqw,26px);
+  padding: 6px clamp(10px,1.6cqw,20px) 8px;
   background: radial-gradient(ellipse at 78% 120%,#15506680,transparent 70%), #0e273a;
 }
-.session-line { grid-area: state; min-width: 0; gap: 8px; }
-.session-state, .meter-slot, .session-state strong, .play-console .hint { min-width: 0; }
+.session-line { grid-area: state; min-width: 0; gap: 6px; }
+.session-state, .session-state strong, .play-console .hint { min-width: 0; }
 .session-state strong, .play-console .retry { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .state-dot { flex: none; }
-.meter-slot { grid-area: gauge; }
-.play-console .retry { max-width: 100%; margin: 0; padding-block: 3px; }
+.play-console .retry { flex: 0 1 auto; max-width: 58%; min-width: 0; margin: 0; padding-block: 2px; font-size: 12px; }
 .play-console .hint {
   grid-area: hint;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .play-console .cast-btn {
-  grid-area: action;
-  min-width: 0;
-  min-height: 0;
-  height: 56px;
-  padding: 4px 9px;
-  border-radius: 12px;
-  font-size: clamp(17px,2.2cqw,21px);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  grid-area: action; min-width: 0; min-height: 0;
+  height: 44px; padding: 4px 9px; border-radius: 10px;
+  font-size: clamp(16px,2.2cqw,20px);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .cast-btn:disabled { background: #25495c; border-color: #385d70; color: var(--muted); box-shadow: 0 2px 0 #071a28; }
 .cast-btn[aria-pressed="true"]:not(:disabled) {
@@ -55,58 +48,67 @@
 html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 @keyframes winding { to { transform: rotate(360deg); } }
 
-.scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
-  grid-template-rows: 45px 45px;
-  grid-template-areas: "state action" "hint action";
-}
-.scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .meter-slot { display: none; }
-.scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .session-line { align-self: end; }
-.scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .hint { align-self: start; padding-top: 5px; }
-.scene[data-state="escaped"] ~ .play-console .state-dot { background: #ff807b; }
-/* Reeling guidance is shown once, inside the moving HP badge. Keep console
-   tracks stable across phases so the thumb target and water never jump. */
 
-.catch-progress, .tension {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: auto minmax(0,1fr) 4ch;
-  align-items: center;
-  font-size: 14px;
-  color: var(--muted);
+.scene[data-state="escaped"] ~ .play-console .state-dot { background: #ff807b; }
+.scene[data-move="dead"] :is(.bobber,.ripples), .scene[data-move="dead"] .ripples::after { animation-play-state: paused; }
+.scene[data-move="dead"] #meter { opacity: .55; }
+.scene[data-move="dead"] ~ .play-console .cast-btn .icon { animation: none; }
+
+/* All noninteractive dock surfaces become the same hold-to-reel target.
+   Links, controls and modal dialogs retain native interactions. */
+body[data-page="game"]:has(.scene[data-state="reeling"]):not(.dialog-open) { touch-action: none; }
+#clubHeader nav a[href="#game"] { position: relative; }
+body:not([data-page="game"]) #clubHeader nav a[href="#game"][data-fishing="reeling"]::after {
+  content: ""; position: absolute; right: 3px; top: 3px; width: 8px; height: 8px;
+  border-radius: 50%; background: #ffbf69; box-shadow: 0 0 0 2px #091d2d; pointer-events: none;
 }
-.catch-progress { width: 50%; }
-.catch-progress progress { height: 10px; }
-.catch-progress b, .tension b { text-align: right; font: 700 14px/1 var(--mono); }
+
+/* A single scene-local cluster follows the hook. Clamp it to the visible
+   water so neither the toolbar nor stationary potion timers can cover it. */
+#fishBattleHud {
+  --hud-width: clamp(164px,29cqw,240px);
+  position: absolute; z-index: 2;
+  width: var(--hud-width);
+  left: clamp(calc(var(--hud-width)/2 + 5px), var(--fish-x,53%), calc(100% - var(--hud-width)/2 - 5px));
+  bottom: max(calc(100% - var(--fish-y,73%) + 18px), 44px);
+  transform: translateX(-50%);
+  display: grid; gap: 5px;
+  padding: 5px 7px 4px;
+  border-radius: 10px; border: 1px solid #ffffff65;
+  background: #061827ee; box-shadow: 0 3px 9px #06182770;
+  color: var(--ink); font-size: 12px; line-height: 1.1;
+  user-select: none; -webkit-user-select: none;
+}
+.catch-progress, .tension {
+  display: grid; grid-template-columns: auto minmax(0,1fr) 4ch;
+  align-items: center; gap: 5px; width: 100%; color: #d6e7ef; font-size: inherit;
+}
+.catch-progress { grid-template-columns: 6ch minmax(0,1fr) 4ch; }
+.catch-progress progress { width: 100%; height: 7px; min-width: 0; }
+.catch-progress b, .tension b { text-align: right; font: 700 11px/1 var(--mono); white-space: nowrap; }
 .catch-progress b, .tension.green b { color: var(--green); }
 .tension.danger b { color: #ff8a80; }
+.progress-caption { position: relative; white-space: nowrap; }
+.progress-caption:has(#battleFlash:not([hidden])) label { visibility: hidden; }
+#battleFlash {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: #ffde7d; font: italic 700 10px/1 var(--mono);
+  text-shadow: 0 0 8px #ffa40090; white-space: nowrap;
+  pointer-events: none; animation: counter-pop .28s ease-out;
+}
+@keyframes counter-pop { from { opacity: .3; transform: scale(.8); } 65% { transform: scale(1.09); } }
+html[data-motion="low"] #battleFlash { animation: none; }
+
 #fishHealth {
   --life: var(--green);
-  position: absolute;
-  top: min(12px, calc(18% - 24px));
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  width: max-content;
-  min-width: 112px;
-  height: 24px;
-  padding: 0 7px 5px;
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-  color: var(--life);
-  background: #061827ed;
-  border: 1px solid #ffffff55;
-  border-radius: 12px;
-  box-shadow: 0 2px 6px #06182766;
-  font-variant-numeric: tabular-nums;
+  position: relative;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 4px; min-width: 0; height: 20px; padding: 1px 0 5px;
+  font-size: inherit; line-height: 1; white-space: nowrap;
+  color: var(--life); font-variant-numeric: tabular-nums;
 }
 #fishHealth i {
-  position: absolute;
-  inset: auto 7px 2px;
-  height: 3px;
-  border-radius: 4px;
+  position: absolute; inset: auto 0 1px; height: 3px; border-radius: 4px;
   background: linear-gradient(90deg, var(--life) var(--hp), #385367 var(--hp));
 }
 #fishHealthCue { flex: none; color: #e8fff6; font-weight: 700; }
@@ -115,12 +117,10 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 #fishHealthValue { flex: none; }
 #fishHealth[data-level="hurt"] { --life: var(--gold); }
 #fishHealth:is([data-level="low"],[data-level="dead"]), .catch-reveal[data-dead="true"] .catch-label { color: #ff9287; --life: #ff9287; }
-.scene[data-move="dead"] :is(.bobber,.ripples), .scene[data-move="dead"] .ripples::after { animation-play-state: paused; }
-.scene[data-move="dead"] ~ .play-console .tension { opacity: .55; }
-.scene[data-move="dead"] ~ .play-console .cast-btn .icon { animation: none; }
+
 .tension-track {
   position: relative;
-  height: 16px;
+  height: 12px;
   border-radius: 5px;
   background:
     repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #0e223757 calc(10% - 2px) 10%),
@@ -138,8 +138,8 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 }
 .tension-marker {
   position: absolute;
-  inset-block: -5px;
-  width: 7px;
+  inset-block: -3px;
+  width: 5px;
   border: 1px solid #153149;
   border-radius: 3px;
   transform: translateX(-50%);
@@ -148,102 +148,36 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 }
 .danger-timer {
   position: absolute;
-  inset: auto 0 -6px;
-  height: 3px;
+  inset: auto 0 -3px;
+  height: 2px;
   border-radius: 2px;
   background: #ff786d;
   transform-origin: left;
 }
-.battle-flash {
-  position: absolute;
-  top: 43%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: 4px 18px;
-  color: #fff6e6;
-  border-radius: 10px;
-  background: #9d3129f2;
-  border: 1px solid #ffaf90;
-  box-shadow: 0 4px 14px #05182955;
-  font-size: clamp(16px,3cqw,26px);
-  font-weight: 700;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.battle-flash:is([data-tone="bonus"], [data-tone="perfect"]) {
-  color: #ffde7d;
-  background: #092e42ed;
-  border-color: var(--gold);
-  text-shadow: 0 0 10px #ffa40072;
-}
-.battle-flash[data-tone="perfect"] {
-  font: italic clamp(17px,4cqw,36px)/1.25 "Archivo Black", sans-serif;
-  animation: counter-pop .28s ease-out;
-}
-@keyframes counter-pop {
-  from { transform: translate(-50%,-50%) scale(.65); }
-  65% { transform: translate(-50%,-50%) scale(1.12); }
-}
+
 
 @container (width < 580px) {
   .play-console {
-    grid-template-columns: minmax(0,1fr) 52%;
-    grid-template-rows: 28px 32px 54px;
-    grid-template-areas: "state state" "gauge gauge" "hint action";
-    column-gap: 8px;
-    padding: 9px 12px 11px;
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: 22px 30px 38px;
+    grid-template-areas: "state" "hint" "action";
+    row-gap: 0; padding: 4px 9px 6px;
   }
-  .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
-    grid-template-rows: 28px 32px 54px;
-    grid-template-areas: "state state" "hint hint" "action action";
-  }
-  .play-console .cast-btn { height: 46px; font-size: clamp(12px,4.5cqw,16px); gap: 7px; }
+  .play-console .cast-btn { height: 36px; font-size: clamp(12px,4.5cqw,16px); gap: 6px; }
   .play-console .cast-btn kbd, .cast-key { display: none; }
-  .catch-progress, .tension { font-size: clamp(10px,3.6cqw,12px); gap: 6px; }
-  .tension-track { height: 13px; }
-  .catch-progress b, .tension b { font-size: inherit; }
   .session-state strong { font-size: clamp(12px,4.5cqw,16px); }
-  .play-console .hint { font-size: clamp(11px,3.7cqw,12px); }
-  .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .hint {
-    padding-top: 0;
-    align-self: center;
-    line-height: 1.25;
-  }
-  .play-console .retry { font-size: 13px; }
-}
-@container (width < 345px) {
-  .play-console { padding-inline: 9px; }
-  .play-console .cast-btn { padding-inline: 4px; gap: 4px; }
-  .catch-progress { width: 45%; }
+  .play-console .hint { font-size: clamp(10px,3.5cqw,12px); }
+  .play-console .retry { font-size: 11px; }
 }
 @media (max-height: 510px) {
-  #fishHealth { height: 18px; top: min(6px, calc(18% - 18px)); font-size: 11px; padding-bottom: 4px; }
-  #fishHealth i { height: 2px; bottom: 1px; }
-  .play-console, .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
-    grid-template-rows: 22px 30px 36px;
-    padding-block: 5px 7px;
-  }
-  .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
-    grid-template-rows: 44px 44px;
-    grid-template-areas: "state action" "hint action";
-  }
+  .play-console { grid-template-rows: 20px 30px; padding-block: 4px 5px; }
   .play-console .cast-btn { height: 34px; font-size: clamp(12px,4.5cqw,14px); }
-  .play-console .hint, .scene[data-state="reeling"] ~ .play-console .hint { font-size: 12px; }
-  .tension-track { height: 11px; }
-  .battle-flash { top: 59%; padding: 0 10px; font-size: 15px; }
+  .play-console .hint { font-size: 11px; }
   @container (width < 580px) {
-    .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
-      grid-template-rows: 20px 32px 36px;
-      grid-template-areas: "state state" "hint hint" "action action";
-    }
-    .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .session-line { align-self: center; }
-    .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .hint { font-size: 11px; line-height: 16px; }
-    .play-console .hint { font-size: 11px; }
-    .play-console .retry { font-size: 12px; }
+    .play-console { grid-template-rows: 18px 28px 34px; }
+    .play-console .cast-btn { height: 32px; }
   }
 }
-
-/* Leave a separate row for the map controls, alert and moving health meter. */
 @container water (width < 560px) or (height < 230px) {
   .scene-toolbar { inset: 7px 7px auto; gap: 6px; }
   .place-tag, .map-btn { font-size: clamp(11px,3.7cqw,13px); gap: 4px; padding: 3px 6px; }
@@ -251,13 +185,15 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
   .catch-reveal strong { font-size: clamp(12px,4.6cqw,16px); }
   .catch-label, .catch-reveal > div > span:last-child { font-size: clamp(10px,3.5cqw,12px); }
   .landed-art { width: clamp(36px,16cqw,62px); height: 42px; flex: none; }
-  #fishHealth { font-size: clamp(10px,2.6cqw,11px); }
+  #fishBattleHud { --hud-width: clamp(150px,38cqw,190px); font-size: 11px; gap: 4px; }
 }
-@container water (height < 260px) {
-  .scene:not([data-state="reeling"]) .battle-flash { display: none; }
-  .battle-flash, .battle-flash[data-tone="perfect"] {
-    top: 45%; padding: 1px 8px; font-size: clamp(13px,8cqh,17px); line-height: 1.35;
-  }
+@container water (height < 210px) {
+  #fishBattleHud { bottom: max(calc(100% - var(--fish-y,73%) + 7px),36px); padding: 3px 5px; font-size: 10px; gap: 3px; }
+  #fishHealth { height: 17px; padding-bottom: 4px; }
+  #fishHealth i { height: 2px; }
+  .catch-progress b, .tension b { font-size: 10px; }
+  .tension-track { height: 10px; }
+  .float-anchor .bobber { max-height: 30px; }
 }
 @container water (height < 165px) {
   .scene-toolbar { inset: 4px 5px auto; }
@@ -265,24 +201,13 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
   .catch-reveal { padding-block: 3px; line-height: 1.3; }
   .catch-reveal strong { font-size: 13px; }
   .catch-label, .catch-reveal > div > span:last-child { font-size: 11px; }
-  #fishHealth { height: 18px; top: min(5px, calc(18% - 18px)); }
 }
-
-/* Keep the moving HP badge clear of the stationary potion timers. */
-.scene:has(#dockBoosts:not([hidden])) #fishHealth { top: min(12px, calc(18% - 71px)); }
-@container water (height < 405px) {
-  .scene:has(#dockBoosts:not([hidden])) #fishHealth { top: -60px; }
-  .scene:has(#dockBoosts:not([hidden])) .battle-flash { top: 32%; }
-}
-@container water (height < 210px) {
-  .scene:has(#dockBoosts:not([hidden])) #fishHealth { top: -49px; height: 18px; }
-  .float-anchor .bobber { max-height: 30px; }
-}
+/* The existing short-water layout uses a 2x2 potion block at the left.
+   On these viewports keep the HUD to its right, below the toolbar. */
 @container water (height < 155px) {
-  .scene:has(#dockBoosts:not([hidden])) #fishHealth {
-    left: 16px; top: -13px; transform: none; gap: 3px; padding-inline: 4px; font-size: 10px;
-    min-width: 0; width: max-content;
+  #fishBattleHud { bottom: 8px; }
+  .scene:has(#dockBoosts:not([hidden])) #fishBattleHud {
+    --hud-width: min(180px,calc(100cqw - 139px));
+    left: clamp(calc(132px + var(--hud-width)/2), var(--fish-x,53%), calc(100% - var(--hud-width)/2 - 5px));
   }
-  .scene:has(#dockBoosts:not([hidden])) #fishHealth i { inset-inline: 4px; }
-  .scene:has(#dockBoosts:not([hidden])) .battle-flash { top: 45%; }
 }
