@@ -524,7 +524,7 @@ class ScreenLayouts(unittest.TestCase):
               <strong>จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์</strong>
               <span>จักรวาล · 166,650 กก. · สายรุ้ง</span></div>`;
             document.querySelector('#fishHealthValue').textContent = '100 HP';
-            document.querySelector('#fishHealthCue').textContent = 'ดึงช่วงเขียว';
+            document.querySelector('#fishHealthCue').textContent = 'ค่อยดึง';
             document.querySelector('#battleFlash').textContent = 'PERFECT!';
             document.querySelector('#battleFlash').dataset.tone = 'perfect';
             await document.fonts.ready;

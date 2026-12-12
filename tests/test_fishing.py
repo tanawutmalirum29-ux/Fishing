@@ -259,6 +259,7 @@ class FishingFlows(unittest.TestCase):
         self.assertEqual(self.saved()["totalCasts"]["value"], 1)
         expect(health).to_be_hidden()
         expect(page.locator("#phaseHint")).to_be_visible()
+        expect(page.locator("#phaseHint")).to_contain_text("(+5%)")
         expect(page.locator("#actionButton")).to_have_attribute("aria-describedby", "phaseHint")
         self.assertEqual(timers.bounding_box(), initial_timers)
         hp = self.saved()["inventory"][0]["hp"]

@@ -15,9 +15,9 @@ const flash = $("battleFlash");
 let clearFlash;
 const messages = {
   dead: "ดึงขึ้นฝั่ง",
-  swim: "ดึงช่วงเขียว",
-  strain: "ค่อย ๆ ดึง",
-  feint: "ค่อย ๆ ดึง",
+  swim: "ดึง",
+  strain: "ค่อยดึง",
+  feint: "ค่อยดึง",
   warning: "ปล่อย!",
   rush: "ผ่อนสาย",
   rest: "รีบดึง!"
@@ -26,7 +26,7 @@ const percent = n => (n * 100).toFixed(2) + "%";
 
 function hint(b) {
   if (b.move === "dead") return messages.dead;
-  if (b.reaction > 0) return "กดค้างดึง";
+  if (b.reaction > 0) return "กดค้าง";
   if (b.tension >= overload) return "ปล่อย!";
   if (b.tension <= slack) return "รีบดึง!";
   if (b.move === "warning") return b.holding ? messages.warning : "รอก่อน";
@@ -84,7 +84,7 @@ export function battleView(b, splash) {
       health.setAttribute("aria-valuenow", hp);
       health.dataset.level = !hp ? "dead" : hp <= 30 ? "low" : hp <= 60 ? "hurt" : "healthy";
       health.style.setProperty("--hp", hp + "%");
-      $("fishHealthValue").textContent = hp ? hp + " HP" : "ปลาตาย";
+      $("fishHealthValue").textContent = hp + " HP";
     }
 
     const tight = !dead && b.tension >= overload;

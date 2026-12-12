@@ -1,7 +1,7 @@
 import { cleanPlayerName, portraits, canWearPortrait, readPlayerProfile } from "./profiles.js";
 import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-season.js";
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
-import { catchXP, priceOf } from "./economy.js";
+import { catchXP, perfectXPPercent, priceOf } from "./economy.js";
 import { activeBoosts, boostBonus, POTION_MS, discoveries, expeditionRewards, potions, readBag } from "./items.js";
 import { fishHP, fishStatuses } from "./fish-rules.js";
 import { catalog, gearSlots, skinRod, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
@@ -203,13 +203,32 @@ export function claimExpeditionReward(goal) {
   });
 }
 
-// One permanent gift per local save. The receipt and all awarded items go
-// through the same locked write, even when two tabs receive the offer.
+// Keep the original one-time gift; increase only its potion entitlement.
+export const ADMIN_GIFT_POTIONS = 10;
+function grantedGiftPotions(receipt) {
+  if (!receipt?.received) return 0;
+  const n = receipt.potionQuantity;
+  return Number.isSafeInteger(n) && n >= 1 ? n : 1;
+}
+export function adminGiftPending(state = game) {
+  return !state.adminGift?.received || grantedGiftPotions(state.adminGift) < ADMIN_GIFT_POTIONS;
+}
+function grantGiftPotions(bag, count) {
+  for (const {id} of potions)
+    bag.items[id] = Math.min(Number.MAX_SAFE_INTEGER, (bag.items[id] || 0) + count);
+}
+// Receipt and all awarded items use the same locked write across tabs.
 export function claimAdminGift(offer) {
   if (offer?.available !== true || !Number.isSafeInteger(offer.season)) return false;
   return changeSave((state,now) => {
-    if (state.adminGift?.received) return false;
+    if (!adminGiftPending(state)) return false;
     const {tackle,bag,rankWallet} = state;
+    if (state.adminGift?.received) {
+      // Existing recipients get the difference, never the original bundle again.
+      grantGiftPotions(bag, ADMIN_GIFT_POTIONS - grantedGiftPotions(state.adminGift));
+      state.adminGift.potionQuantity = ADMIN_GIFT_POTIONS;
+      return true;
+    }
     for (const [kind,owned] of Object.entries(gearSlots))
       tackle[owned] = catalog[kind].map(item => item.id);
     const season = offer.season;
@@ -221,10 +240,10 @@ export function claimAdminGift(offer) {
     const bait = catalog.bait.reduce((total,pack) => total + pack.quantity,0);
     tackle.bait = Math.min(Number.MAX_SAFE_INTEGER,tackle.bait + bait);
     rankWallet.tickets = Math.min(Number.MAX_SAFE_INTEGER,rankWallet.tickets + RIFT_COST);
-    for (const {id} of potions) bag.items[id] = Math.min(Number.MAX_SAFE_INTEGER,(bag.items[id] || 0) + 1);
+    grantGiftPotions(bag, ADMIN_GIFT_POTIONS);
     // Unlock unclaimed prizes without inventing catches, rank or quest history.
     for (const reward of expeditionRewards) payExpeditionReward(state,reward);
-    state.adminGift = {received:true,receivedAt:now,season,portraits:portraits.map(p => p.id)};
+    state.adminGift = {received:true,receivedAt:now,season,potionQuantity:ADMIN_GIFT_POTIONS,portraits:portraits.map(p => p.id)};
     return true;
   });
 }
@@ -370,14 +389,16 @@ export function escapeCast(id, hp) {
 }
 // Only the currently paid, active attempt can land. The receipt is consumed
 // before applying inventory/XP/quests in the same origin save lock.
-export function finishCast(id, onCatch = () => 0, hp, proof = null) {
+export function finishCast(id, onCatch = () => 0, hp, proof = null, perfects = 0) {
   return changeSave((state,now) => {
     const attempt = attemptFor(state,id,now);
     if (!attempt || attempt.id !== id || attempt.phase !== "active") return null;
     const fish = attempt.fish;
     fish.hp = Math.min(fishHP(fish), fishHP({hp}));
     const autoSale = autoSellEligible(state.autoSell, fish.rarity) ? priceOf(fish) : 0;
-    const xp = recordCatch(state, { ...fish, fishingSnapshot: { ...attempt.snapshot, finalGear: attempt.gear } });
+    const xp = recordCatch(state, { ...fish, fishingSnapshot: { ...attempt.snapshot, finalGear: attempt.gear } }, perfects);
+    const perfectPercent = perfectXPPercent(perfects);
+    const perfectXP = xp - catchXP(fish);
     const completed = onCatch(state, fish);
     let rank = null;
     if (fish.location === riftWater.id) state.rift.attempt = null;
@@ -386,7 +407,7 @@ export function finishCast(id, onCatch = () => 0, hp, proof = null) {
       else if (!state.onlineRank) rank = creditCatch(state.season,fish,now);
       delete state.pendingFishing[castSession];
     }
-    return { fish, xp, autoSale, completed, rank };
+    return { fish, xp, autoSale, completed, rank, perfectPercent, perfectXP };
   });
 }
 
@@ -404,7 +425,7 @@ export function configureAutoSell(next) {
     return { ...state.autoSell };
   });
 }
-export function recordCatch(state, fish) {
+export function recordCatch(state, fish, perfects = 0) {
   if (!activeFish(fish)) throw new Error("Cannot record an unavailable fish");
   const { barSpeed, castId, ...specimen } = fish;
   const catchItem = { ...specimen, id: makeId() };
@@ -428,7 +449,7 @@ export function recordCatch(state, fish) {
     entry.lastCaught = new Date().toISOString();
   }
   state.museum[fish.name] = entry;
-  const xp = catchXP(fish);
+  const xp = catchXP(fish, perfects);
   awardXP(state, xp);
   return xp;
 }
