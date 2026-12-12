@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BAIT_INTERVAL, MIN_BAIT_INTERVAL, baitRefillInterval, baitLimit, readTackle, settleBait, rods, lures, castBaitCost } from "../js/equipment.js";
+import { BAIT_INTERVAL, MIN_BAIT_INTERVAL, baitRefillInterval, baitLimit, readTackle, settleBait, catalog, rods, lures, castBaitCost } from "../js/equipment.js";
 import { priceOf } from "../js/economy.js";
 import { fishStatuses, maximumBaseWeight, maxCatchWeightByStatus } from "../js/fish-rules.js";
 import { locationList, fishingPool, drawFish, rarityKeys, fishingOdds, displayOdds, simulationBuff, activeBuff, buffSchedule, buffTierForRound, BUFF_ROUND_MS, BUFF_ACTIVE_MS } from "../js/locations.js";
@@ -213,6 +213,16 @@ const expectedRodRanges = {
 assert.deepEqual(Object.fromEntries(rods.map(rod => [rod.id, [rod.min, rod.max]])), expectedRodRanges);
 assert.deepEqual(rods.map(castBaitCost), [1,1,1,1,1,1,1,1,2,3,4,5,1,1]);
 assert.deepEqual(rods.map(r=>r.luck), [0,5,10,20,100,250,500,1000,10,20,30,40,2,15]);
+assert.deepEqual(new Set(catalog.rod),new Set(rods));
+assert.deepEqual(new Set(catalog.lure),new Set(lures));
+for (let i=1; i<catalog.rod.length; i++) {
+  const prev = catalog.rod[i-1], next = catalog.rod[i];
+  assert.ok(prev.max < next.max || prev.max === next.max && prev.min <= next.min, next.id);
+}
+for (let i=1; i<catalog.lure.length; i++) {
+  const prev = catalog.lure[i-1], next = catalog.lure[i];
+  assert.ok(next.effect ? !prev.effect || prev.price <= next.price : !prev.effect && prev.luck <= next.luck, next.id);
+}
 const cosmicRod = rods.find(rod => rod.id === "cosmic");
 // Exercise every status at the actual upper endpoint in each map, rather than
 // depending on a random draw to find the very rare rainbow state.

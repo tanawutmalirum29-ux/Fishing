@@ -166,6 +166,30 @@ class StyledControls(unittest.TestCase):
                 self.page.keyboard.press("Escape")
                 self.page.locator('nav a[href="#game"]').click()
 
+    def test_river_guide_and_gear_follow_progression(self):
+        page = self.page
+        page.set_viewport_size({"width":1280,"height":742})
+        page.locator("#guideButton").click()
+        cards = page.locator("#bookGrid [data-species]")
+        expect(cards).to_have_count(46)
+        species = cards.evaluate_all("(cards) => cards.map(c => c.dataset.species)")
+        self.assertLess(species.index("ปลาคาร์ปปีกหยก"), species.index("ปลาปักเป้าธารา"))
+        self.assertTrue(cards.last.evaluate("c => c.closest('.fish-card').classList.contains('cosmic')"))
+        page.locator("#guideRarity").select_option("rare")
+        expect(page.locator('#bookGrid [data-species="ปลาคาร์ปปีกหยก"]')).to_have_count(1)
+        page.locator("#dialogClose").click()
+        page.locator('nav a[href="#shop"]').click()
+        rods = page.locator("#shopGrid [data-product]")
+        expect(rods).to_have_count(14)
+        ids = rods.evaluate_all("(cards) => cards.map(c => c.dataset.product)")
+        self.assertEqual(ids[:6], ["bamboo","jade","fiber","carbon","hunter","phoenix"])
+        self.assertEqual(ids[-1], "cosmic")
+        page.locator("#tryLoadout").click()
+        page.locator('[data-fit-art="rod"]').click()
+        options = page.locator('.club-select-menu [data-value]')
+        expect(options).to_have_count(14)
+        self.assertEqual(options.evaluate_all("(cards) => cards.map(c => c.dataset.value)"),ids)
+
     def test_fitting_cards_preview_without_spending_and_restore_focus(self):
         page = self.page
         page.set_viewport_size({"width":568,"height":320})
@@ -177,8 +201,11 @@ class StyledControls(unittest.TestCase):
         expect(menu.get_by_role("option")).to_have_count(14)
         expect(menu.locator('[aria-selected="true"] img')).to_have_attribute("src", "./assets/tackle/rod-bamboo.webp")
         expect(menu.locator('[data-value="jade"]')).to_contain_text("3,500 G")
-        page.locator(".choice-heading [data-next]").click()
         jade = menu.locator('[data-value="jade"]')
+        expect(jade).to_be_in_viewport()
+        page.locator(".choice-heading [data-next]").click()
+        expect(menu.locator('[data-value="cosmic"]')).to_be_in_viewport()
+        page.locator(".choice-heading [data-prev]").click()
         expect(jade).to_be_in_viewport()
         jade.locator("img").click()
         expect(menu).to_have_count(0)

@@ -45,6 +45,30 @@ async function html(path, options = {}) {
 }
 
 await waitForWorker();
+if (["localhost","127.0.0.1"].includes(new URL(base).hostname)) {
+  const api = base + "/api/rank/";
+  const key = crypto.randomUUID();
+  const post = (action,body) => fetch(api + action,{
+    method:"POST",headers:{"Content-Type":"application/json","Origin":new URL(base).origin},
+    body:JSON.stringify(body)
+  });
+  assert.equal((await fetch(api + "board")).status,405);
+  assert.equal((await post("board",{})).status,400);
+  const result = await post("board",{key,rp:20000});
+  assert.equal(result.status,200);
+  assert.match(result.headers.get("cache-control"),/no-store/);
+  const board = await result.json();
+  assert.equal(board.place,0);
+  assert.equal(board.season.rp,0);
+  assert.ok(board.board.every(p => !p.self));
+  const cast = await post("cast",{key,water:"river",rod:"bamboo",lure:"wood",mod:"shell"});
+  assert.equal(cast.status,200);
+  const {ticket} = await cast.json();
+  assert.equal(ticket.gear.mod,"shell");
+  assert.equal((await post("land",{key,proof:{ticket:ticket.id},rp:1000})).status,409);
+  assert.equal((await (await post("board",{key})).json()).place,0);
+  console.log("OK guest API, signed-out draws and rejected incomplete fights");
+}
 // All six screens share the same HTML document.
 const shell = await (await fetch(base + "/index.html")).text();
 for (const view of ["shop", "bag", "storage", "museum", "tournament"]) {
@@ -77,6 +101,7 @@ await html("/", { method: "HEAD" });
 for (const [name, mime] of [
   ...mods.map(mod => [gearImage("mod", mod.id).slice(1), "image/webp"]),
   ...portraits.map(p => [portraitSrc(p.id).slice(1), p.id === "angler" ? "image/png" : "image/svg+xml"]),
+  ["/assets/audio/harbor.mp3", "audio/mpeg"],
   ["/assets/season/rift-ticket.svg", "image/svg+xml"],
   ["/favicon.ico", "image/x-icon"],
   ["/favicon-32.png", "image/png"],
@@ -87,7 +112,7 @@ for (const [name, mime] of [
   assert.ok((await r.arrayBuffer()).byteLength > 200, name + " must not be empty");
   assert.ok((r.headers.get("content-type") || "").includes(mime) ||
     (name.endsWith(".ico") && (r.headers.get("content-type") || "").includes("image/vnd.microsoft.icon")),
-    name + " must have its image MIME type");
+    name + " must have its expected MIME type");
   assert.doesNotMatch(r.headers.get("content-disposition") || "", /attachment/i);
 }
 const portrait = fishPortrait({ name: "ปลาสิงโตทะเล", location: "sea" });

@@ -2,7 +2,7 @@ import { POTION_MINUTES } from "./items.js";
 import { deadPricePercent } from "./fish-rules.js";
 import { sound } from "./audio.js";
 import { card, esc, rarityOptions, icon, num } from "./art.js";
-import { buffSchedule, fishAt, locationList, sceneUrl, waterById } from "./locations.js";
+import { buffSchedule, compareGuideFish, fishAt, locationList, sceneUrl, waterById } from "./locations.js";
 import { quests, reroll, rerollRemaining } from "./progression.js";
 import { closePanel, horizontalPanel, pagedPanel, panel, showFish, toast } from "./ui.js";
 import { syncStyledSelect } from "./controls.js";
@@ -65,7 +65,8 @@ export function guide(id, rarity = "all", query = "", anchor = 0) {
     <select id="guideRarity" aria-label="กรองคู่มือปลาตามระดับ">${rarityOptions()}</select>`;
   const {body, list} = horizontalPanel("คู่มือปลา · " + waterById(id).name, tools, "guide-grid", rows =>
     rows.length ? rows.map(f => card({ ...f, location:id })).join("") : '<p class="empty-text">ไม่พบปลาที่ตรงกับการค้นหา</p>', {initialAnchor: anchor});
-  const filtered = () => fishAt(id).filter(f => (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim()));
+  const species = [...fishAt(id)].sort(compareGuideFish);
+  const filtered = () => species.filter(f => (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim()));
   $("guideRarity").value = rarity;
   syncStyledSelect($("guideRarity"));
   list.update(filtered());
@@ -75,7 +76,7 @@ export function guide(id, rarity = "all", query = "", anchor = 0) {
     const button = e.target.closest("[data-species]");
     if (!button) return;
     const index = list.anchor;
-    showFish({ ...fishAt(id).find(f => f.name === button.dataset.species), location:id },
+    showFish({ ...species.find(f => f.name === button.dataset.species), location:id },
       () => guide(id, rarity, query, index), { closeReturnsToBack: true });
   };
 }

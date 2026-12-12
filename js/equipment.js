@@ -98,7 +98,13 @@ export const baitPacks = [
   { id: "box", name: "ลังเสบียง", quantity: 1000, price: 95000 },
   { id: "supply", name: "ชุดเสบียงใหญ่", quantity: 10000, price: 900000 }
 ];
-export const catalog = { rod: rods, lure: lures, mod: mods, bait: baitPacks, boost: potions };
+// Use the same progression in every picker and the shop. At the same
+// weight limit, show the general rod before the minimum-weight specialist.
+export const catalog = {
+  rod: [...rods].sort((a,b) => a.max - b.max || a.min - b.min || a.luck - b.luck || a.price - b.price),
+  lure: [...lures].sort((a,b) => Number(!!a.effect) - Number(!!b.effect) || a.luck - b.luck || a.price - b.price),
+  mod: mods, bait: baitPacks, boost: potions
+};
 export const gearSlots = { rod:"ownedRods", lure:"ownedLures", mod:"ownedMods" };
 export const CAST_BAIT = 1;
 export const castBaitCost = rod => rod?.baitCost ?? CAST_BAIT;

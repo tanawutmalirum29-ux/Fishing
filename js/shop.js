@@ -271,12 +271,7 @@ export function initShop(screen) {
     $("#baitMeter").value = Math.min(game.tackle.bait, limit);
     clock();
     for (const tab of screen.querySelectorAll("[data-kind]")) tab.setAttribute("aria-pressed", String(tab.dataset.kind === kind));
-    const products = catalog[kind];
-    // Show the new pairs alongside the starters, keeping the equipped selectors stable.
-    if (kind === "rod" || kind === "lure") {
-      const featured = item => gearSets.some(set => set.featured && set[kind] === item.id);
-      pages.update([products[0], ...products.filter(featured), ...products.slice(1).filter(item => !featured(item))], reset);
-    } else pages.update(products, reset);
+    pages.update(catalog[kind], reset);
   }
   function activate() {
     const requested = location.hash.split("/")[1];

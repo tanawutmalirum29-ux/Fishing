@@ -1,7 +1,7 @@
 import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
 import { deadPricePercent, fishHP } from "./js/fish-rules.js";
-import { buffSchedule, fishAt, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
+import { buffSchedule, compareGuideFish, fishAt, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
 import { beginCast, openRift, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage, skinArt, skinHue } from "./js/equipment.js";
@@ -393,7 +393,7 @@ function renderWater() {
   const featured = expeditionFish.find(f => f.location === locationId);
   const picks = ["common","rare","epic","legendary"].map(rarity =>
     featured?.rarity === rarity ? featured : illustrated.find(f => f.rarity === rarity)).filter(Boolean);
-  const previews = [...new Set([...picks, ...illustrated])].slice(0,4);
+  const previews = [...new Set([...picks, ...illustrated])].slice(0,4).sort(compareGuideFish);
   $("teasers").innerHTML = previews.length
     ? previews.map(f => card({ ...f, location:locationId }, "", "", true)).join("")
     : '<p class="empty-text">ยังไม่มีภาพปลาประจำแหล่งน้ำนี้</p>';

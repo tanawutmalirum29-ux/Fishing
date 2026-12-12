@@ -41,6 +41,12 @@ export function waterById(id) {
 export function fishAt(id) {
   return id === riftWater.id ? riftSpecies : fishData[id] || fishData.river;
 }
+// Keep the draw table in its original order. Newly added quest species
+// belong with their peers in the field guide, regardless of release date.
+export function compareGuideFish(a, b) {
+  return rarityKeys.indexOf(a.rarity) - rarityKeys.indexOf(b.rarity)
+    || a.maxWeight - b.maxWeight || a.minWeight - b.minWeight;
+}
 export function sceneUrl(id) {
   return new URL("../assets/scenes/" + waterById(id).id + ".webp", import.meta.url).href;
 }

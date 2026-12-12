@@ -2,7 +2,7 @@ import { currentSeason, rankNow, rankConnected, syncRanks } from "./js/online.js
 import { esc, icon, num } from "./js/art.js";
 import { portraitSrc, rankPortraits } from "./js/profiles.js";
 import { sound } from "./js/audio.js";
-import { equipped, skinArt, skinHue, skinLuck, skinTheme, skinRod, rods } from "./js/equipment.js";
+import { equipped, skinArt, skinHue, skinLuck, skinTheme, skinRod, catalog } from "./js/equipment.js";
 import { fishingPool, rarities } from "./js/locations.js";
 import { riftOpen, riftWater, riftRates, RIFT_COST } from "./js/rift.js";
 import { missions, missionCount, podium, POSEIDON_MIN_RP, rankNames, rankStage, rankStarMilestones, historyReward, seasonEnd, seasonLabel, standing, tiers } from "./js/rank-season.js";
@@ -61,11 +61,11 @@ function riftDialog() {
 export function skinsDialog(selectedRod = game.tackle.rod) {
   const { tackle,rankWallet } = game;
   const worn = tackle.skinByRod[selectedRod];
-  const body = panel("สกินเฉพาะรุ่นเบ็ด", `<label class="setting">เลือกเบ็ดที่มีอยู่<select id="skinRod">${rods.filter(r => tackle.ownedRods.includes(r.id)).map(r =>
+  const body = panel("สกินเฉพาะรุ่นเบ็ด", `<label class="setting">เลือกเบ็ดที่มีอยู่<select id="skinRod">${catalog.rod.filter(r => tackle.ownedRods.includes(r.id)).map(r =>
     `<option value="${r.id}" ${r.id === selectedRod ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
     <p class="rank-note">สกินแต่ละแบบออกแบบให้ใช้กับเบ็ดเพียงรุ่นเดียว ไม่สามารถย้ายไปเบ็ดอื่นได้</p>
     ${tackle.skins.length ? tackle.skins.map(s => {
-      const target = rods.find(r => r.id === skinRod[s.tier]);
+      const target = catalog.rod.find(r => r.id === skinRod[s.tier]);
       const compatible = target?.id === selectedRod;
       return `<button type="button" class="skin-option soft-btn${compatible ? "" : " incompatible"}" data-skin="${esc(s.key)}"
         aria-pressed="${compatible && s.key === worn}" ${compatible ? "" : 'disabled aria-disabled="true"'}>
@@ -122,7 +122,7 @@ function rankRewardDialog(name) {
     <div class="rank-payouts">${payouts.map(p => `<div class="rank-payout">
       <strong>${p.label ? "อันดับ " + p.label : name}</strong>
       ${rewardIcons(p,currentSeason().id)}
-      ${p.skin ? `<small>เฉพาะเบ็ด${esc(rods.find(rod => rod.id === skinRod[p.skin]).name)}</small>` : ""}</div>`).join("")}</div>
+      ${p.skin ? `<small>เฉพาะเบ็ด${esc(catalog.rod.find(rod => rod.id === skinRod[p.skin]).name)}</small>` : ""}</div>`).join("")}</div>
     <div class="rank-portraits"><strong>รูปโปรไฟล์ที่ปลดล็อก</strong>${rankPortraits(name).map(item =>
       `<img src="${portraitSrc(item.id)}" alt="${item.name}" title="${item.name} · ${item.rank}">`).join("")}</div>
     <p class="rank-note">รับเฉพาะชุดรางวัลของอันดับสุดท้ายเมื่อฤดูกาลจบ และต้องจับปลาสำเร็จอย่างน้อย 1 ตัว</p>`;

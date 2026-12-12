@@ -4,7 +4,7 @@ Cast Club is a Thai-language fishing game with 13 regular fishing locations and 
 
 ## Play locally
 
-Start `python3 -m http.server 3000` in the repository and open `http://localhost:3000/`. The game uses native HTML, CSS, JavaScript modules and Web Audio. The artwork and fonts are bundled. Guest play requires no application server or npm dependencies.
+Run `npx wrangler@4.172.1 dev --local` and open `http://127.0.0.1:8787/` to play with a local shared leaderboard. The game uses HTML, CSS, JavaScript modules and Web Audio. The artwork, music and fonts are bundled. For offline practice, `python3 -m http.server 3000` serves the game at `http://localhost:3000/` with local scores only.
 
 | Page | Address |
 | --- | --- |
@@ -25,7 +25,9 @@ On short screens the dock keeps casting and reeling in view. The field guide, qu
 
 Each illustrated species has its own entry in `js/portraits.js`. The game shows text for species without a matching portrait. When adding art, verify the Thai catalog name and identifying features and register a separate file in `assets/fish/`. River, Sea, Deep Sea, Sky Realm, Lava, Candyland and Ancient Sea portraits use `<location>-<questIndex>-<git-blob-sha-prefix>.webp`; when artwork changes, remove the superseded path and register the new one so browser and CDN caches cannot serve the previous image.
 
-Use the speaker to mute the game. The angler profile contains volume, habitat ambience and motion settings. Synthesized sound starts after an interaction. Optional Google sign-in uses the Firebase configuration in `auth.js`. That configuration is empty by default.
+Use the speaker to mute the game. The angler profile has independent music and habitat switches, master volume and motion settings. Tap or press a key to enable playback. Leaving the tab pauses audio and returning resumes the same musical phrase. The soundtrack in `assets/audio/harbor.mp3` loops from second 1 to 97 with one second of extra music on each side to avoid MP3 padding. Regenerate the track with `python3 scripts/compose-music.py` using NumPy, SciPy and ffmpeg.
+
+Optional Google sign-in uses the Firebase configuration in `auth.js`. That configuration is empty by default.
 
 ## Fish Battle
 
@@ -43,7 +45,9 @@ Run `node scripts/test-battle.mjs` for input, gear and timing regressions. The s
 
 ## Tackle and bait
 
-The shop has 14 permanent rods, 15 permanent lures, eight optional attachments, four bait packs and four timed potions. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the selected items in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts. Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+The shop has 14 permanent rods, 15 permanent lures, 11 optional attachments plus the standard setup, four bait packs and four timed potions. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the selected items in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts. Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
+
+The guide groups fish from Common to Cosmic and orders each tier by maximum base weight, then minimum weight. This only changes presentation. The draw order and quest IDs stay stable. The shop, fitting room and skin picker order rods by weight capacity, showing general rods first at equal limits. The lure list shows luck upgrades in ascending order, then specialist effects by price.
 
 Each rod has one attachment slot with a free standard setup. Attachments are permanent, switchable and compatible with every rod. A special version replaces the regular version and can be bought directly. Rod, lure and matching set bonuses still apply. The shop purchase button adds an item to the collection. The fitting room can buy and equip a complete selection in one action.
 
@@ -54,7 +58,15 @@ Each rod has one attachment slot with a free standard setup. Attachments are per
 | Increase pulling power | รอกกำลัง · +10% · 8,500 G | รอกมังกรเพลิง · +12% · 850,000 G |
 | Extend the Perfect Counter window | นาฬิกาคลื่น · +0.08 s · 12,000 G | นาฬิกาดารา · +0.10 s · 225,000 G |
 
-Run `node scripts/simulate-attachments.mjs` to compare all nine options with the same 3,744 fish and movement seeds per option. Six loadouts visit each of 13 waters, with decisions every 120–480 ms. The report includes fight time per cast, HP among landed fish and gross sales per cast. Times exclude casting, waiting and the interval between attempts. Gear prices and bait costs are excluded.
+Three independent attachments offer additional choices in that same slot.
+
+| Attachment | Effect | Price |
+| --- | --- | --- |
+| เกราะหอยคราม | +12% line strength | 24,000 G |
+| ขนนกวารี | +5% flexibility | 55,000 G |
+| ลูกปืนสุริยัน | +6% reel speed | 95,000 G |
+
+Run `node scripts/simulate-attachments.mjs` to compare all 12 options with the same 3,744 fish and movement seeds per option. Six loadouts visit each of 13 waters, with decisions every 120–480 ms. The report includes fight time per cast, HP among landed fish and gross sales per cast. Times exclude casting, waiting and the interval between attempts. Gear prices and bait costs are excluded.
 
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes at level 1, decreasing by approximately 7–8 seconds per level to a minimum of 90 seconds at level 30. Offline refills use the interval saved with the timer. Legacy five-minute timers settle elapsed time at the old rate before converting the remaining fraction to the current level's interval; level-ups also preserve that fraction. The shop displays actual bait stock / automatic refill limit (for example, 44/32), including when players buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 
@@ -110,7 +122,7 @@ The second table in the simulation isolates each other potion. Bamboo and Wood e
 
 ## Player profile
 
-Tap the top-right portrait, choose **แก้ไข**, enter a display name of 1–20 characters and select a portrait. Press **บันทึกโปรไฟล์** to update the header and your own entry in the simulated standings. This profile is stored in the local game save. It leaves the sign-in account and player ID unchanged.
+Tap the top-right portrait, choose **แก้ไข**, enter a display name of 1–20 characters and select a portrait. Press **บันทึกโปรไฟล์** to update the header and the public name and portrait on the seasonal leaderboard. This profile is stored in the local game save. It leaves the sign-in account and player ID unchanged.
 
 The angler, sailor cat, penguin and diver are available immediately. Tap a locked portrait to see the requirement. Finishing a dock quest since this update unlocks the octopus, claiming the first Six Waters reward unlocks the turtle, and collecting ten species unlocks the otter. Season payouts unlock the captain from Bronze, the koi from Gold and the sea king at Poseidon. Existing collection records and season receipts count. Portraits are cosmetic.
 
@@ -145,16 +157,28 @@ and counts for each rank. Poseidon previews the lowest payout with a plus sign.
 Tap the badge to inspect all three placement brackets, star thresholds,
 rod compatibility and portrait unlocks. Payout history uses the same artwork.
 
-Players must land at least one regular fish during a season to receive its reward.
-Only the final eligible reward bracket is paid. The guest leaderboard uses 120
-deterministic **simulated rivals**, labeled in the UI. Equal scores favor the player
-who reached that score first. The closing standings are calculated at the season's
-cutoff even when the player returns several seasons later. Inactive skipped seasons
-do not pay rewards. Payout history, currency, bait, tickets and skins are written
-together under the existing save lock; the receipt prevents paying a closed season
-twice across tabs or reloads. These are browser-local saves and a practice competition;
-online accounts, authoritative standings and Workers/D1 reward settlement are not
-implemented by this release.
+Landing the first verified regular catch enters a guest in the online season.
+The board displays the top 100 plus the guest's own row if below 100. Equal RP
+favors whoever reached that score first. The board refreshes every 15 seconds
+while visible. There are no generated rivals. The guest key in `club.rank.guest`
+belongs to this browser and origin. Clearing site data loses access to that entry.
+Only the public game name, portrait, RP and placement appear to other players.
+A guest without a name receives an alias.
+
+The Worker issues each fish and checks the timed pull and release sequence using
+the same fixed-step battle simulation before calculating RP and mission bonuses.
+One active ranked cast per guest is supported. Submitting its result again returns
+the original receipt. A failed connection queues the result for retry for the
+lifetime of the cast ticket (one hour). Catches made without a server ticket
+and earlier local scores stay off the shared board. Gear ownership and potions
+still live in the local save. The server checks catalog IDs and uses catalog stats,
+so possession of items and uniqueness of a guest across browsers remain unverified.
+
+Only the final eligible reward bracket is paid. The server returns closed seasonal
+placements on the next sync. The local save lock and receipt history keep the
+currency, bait, tickets and skins from being granted twice. Inactive seasons
+pay nothing. Run `node scripts/test-online.mjs` on Node 22.13+ for the SQLite
+standings, replay, tie, retry and payout tests.
 
 The six rod skins add 2/4/6/8/10/12 percentage points of rod luck for
 Rare/Epic/Legendary/Mythical/Secret/Cosmic respectively. **Each skin is bound
@@ -208,7 +232,7 @@ python3 -m unittest discover -s tests -v
 
 Set `CHROMIUM_EXECUTABLE` to use a system Chromium binary. To run the layout suite in another installed Playwright browser, set `BROWSER_ENGINE=firefox` or `BROWSER_ENGINE=webkit` and run `python3 -m unittest discover -s tests -p test_viewports.py -v`. The workflow can also be started from the Actions tab.
 
-## Deploy to Cloudflare Pages
+## Deploy offline practice to Cloudflare Pages
 
 Connect `tanawutmalirum29-ux/Fishing` from **Workers & Pages → Create → Pages → Connect to Git**. [Cloudflare dashboard](https://dash.cloudflare.com/)
 
@@ -233,7 +257,15 @@ For an existing Pages project, set the build command and output directory above,
 Kanit, Archivo Black and Bootstrap Icons include their licenses in `assets/fonts/`.
 
 
-## Deploy PR previews with Cloudflare Workers
+## Deploy shared rankings with Cloudflare Workers
+
+Deploy the repository root with `npx wrangler deploy`. The `rank-v1` migration in
+`wrangler.jsonc` creates the SQLite-backed `FishingRanks` Durable Object and binds
+it as `RANKS`. The Worker handles `/api/rank/*` and serves the game from `dist/`.
+A static Pages upload only supports local play. Run `node scripts/test-worker-routes.mjs`
+against local Wrangler to check the API, MIME types, music and artwork.
+
+### Preview branches
 
 Cloudflare **Workers Builds** uses the Preview command to deploy non-production branches, including this pull request. Use **Settings > Build** on the Worker connected to this repository:
 
