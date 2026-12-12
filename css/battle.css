@@ -63,9 +63,8 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .session-line { align-self: end; }
 .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .hint { align-self: start; padding-top: 5px; }
 .scene[data-state="escaped"] ~ .play-console .state-dot { background: #ff807b; }
-.scene[data-state="reeling"] ~ .play-console .hint { font-size: 16px; font-weight: 600; color: var(--green); }
-.play-console #phaseHint[data-cue="alert"] { color: #ff9983; }
-.play-console #phaseHint:is([data-cue="strain"],[data-cue="feint"]) { color: var(--gold); }
+/* Reeling guidance is shown once, inside the moving HP badge. Keep console
+   tracks stable across phases so the thumb target and water never jump. */
 
 .catch-progress, .tension {
   display: grid;
@@ -87,9 +86,11 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 4px;
+  width: clamp(112px,28cqw,148px);
   height: 24px;
-  padding: 0 8px;
+  padding: 0 7px 5px;
   font-size: 12px;
   line-height: 1;
   white-space: nowrap;
@@ -101,11 +102,16 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
   font-variant-numeric: tabular-nums;
 }
 #fishHealth i {
-  width: clamp(44px,9cqw,88px);
-  height: 6px;
+  position: absolute;
+  inset: auto 7px 2px;
+  height: 3px;
   border-radius: 4px;
   background: linear-gradient(90deg, var(--life) var(--hp), #385367 var(--hp));
 }
+#fishHealthCue { color: #e8fff6; font-weight: 700; }
+#fishHealthCue[data-cue="alert"] { color: #ffad9c; }
+#fishHealthCue:is([data-cue="careful"],[data-cue="bonus"]) { color: var(--gold); }
+#fishHealthValue { flex: none; }
 #fishHealth[data-level="hurt"] { --life: var(--gold); }
 #fishHealth:is([data-level="low"],[data-level="dead"]), .catch-reveal[data-dead="true"] .catch-label { color: #ff9287; --life: #ff9287; }
 .scene[data-move="dead"] :is(.bobber,.ripples), .scene[data-move="dead"] .ripples::after { animation-play-state: paused; }
@@ -196,7 +202,6 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
   .tension-track { height: 13px; }
   .catch-progress b, .tension b { font-size: inherit; }
   .session-state strong { font-size: clamp(12px,4.5cqw,16px); }
-  .scene[data-state="reeling"] ~ .play-console .hint { font-size: clamp(11px,3.8cqw,14px); }
   .play-console .hint { font-size: clamp(11px,3.7cqw,12px); }
   .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console .hint {
     padding-top: 0;
@@ -211,7 +216,8 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
   .catch-progress { width: 45%; }
 }
 @media (max-height: 510px) {
-  #fishHealth { height: 18px; top: min(6px, calc(18% - 18px)); font-size: 11px; }
+  #fishHealth { height: 18px; top: min(6px, calc(18% - 18px)); font-size: 11px; padding-bottom: 4px; }
+  #fishHealth i { height: 2px; bottom: 1px; }
   .play-console, .scene:not([data-state="reeling"], [data-state="escaped"]) ~ .play-console {
     grid-template-rows: 22px 30px 36px;
     padding-block: 5px 7px;
@@ -274,7 +280,8 @@ html[data-motion="low"] :is(.cast-btn .icon, .battle-flash) { animation: none; }
 @container water (height < 155px) {
   .scene:has(#dockBoosts:not([hidden])) #fishHealth {
     left: 16px; top: -13px; transform: none; gap: 3px; padding-inline: 4px; font-size: 10px;
+    width: min(112px,calc(34cqw - 18px));
   }
-  .scene:has(#dockBoosts:not([hidden])) #fishHealth i { width: 34px; }
+  .scene:has(#dockBoosts:not([hidden])) #fishHealth i { inset-inline: 4px; }
   .scene:has(#dockBoosts:not([hidden])) .battle-flash { top: 45%; }
 }

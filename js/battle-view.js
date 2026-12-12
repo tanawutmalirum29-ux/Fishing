@@ -1,4 +1,4 @@
-import { styles, slack, overload } from "./battle.js";
+import { slack, overload } from "./battle.js";
 import { fishHP } from "./fish-rules.js";
 import { sound } from "./audio.js";
 import { poseRod } from "./rod.js";
@@ -9,27 +9,30 @@ const scene = $("scene");
 const button = $("actionButton");
 const track = $("tensionBar");
 const health = $("fishHealth");
+const healthCue = $("fishHealthCue");
+const phaseHint = $("phaseHint");
 const flash = $("battleFlash");
 let clearFlash;
 const messages = {
-  dead: "กดค้างเพื่อดึงขึ้นฝั่ง",
-  swim: "ดึงในช่วงสีเขียว",
-  strain: "ปลาต้านแรง · ค่อย ๆ ดึง",
-  feint: "ปลานิ่ง… ระวังกระชาก",
-  warning: "เตรียมพุ่ง! ปล่อยปุ่ม",
-  rush: "ปลาพุ่ง! ผ่อนสายไว้",
-  rest: "ปลาอ่อนแรง · รีบดึง!"
+  dead: "ดึงขึ้นฝั่ง",
+  swim: "ดึงช่วงเขียว",
+  strain: "ค่อย ๆ ดึง",
+  feint: "ค่อย ๆ ดึง",
+  warning: "ปล่อย!",
+  rush: "ผ่อนสาย",
+  rest: "รีบดึง!"
 };
 const percent = n => (n * 100).toFixed(2) + "%";
 
 function hint(b) {
   if (b.move === "dead") return messages.dead;
-  if (b.reaction > 0) return "กดค้างเพื่อดึง · ปล่อยเพื่อผ่อน";
-  if (b.tension >= overload) return "สายจะขาด! ปล่อยปุ่ม";
-  if (b.tension <= slack) return "สายหย่อน! รีบดึง";
-  if (b.move === "warning") return b.holding ? messages.warning : "รอให้ปลาหยุดพุ่ง";
+  if (b.reaction > 0) return "กดค้างดึง";
+  if (b.tension >= overload) return "ปล่อย!";
+  if (b.tension <= slack) return "รีบดึง!";
+  if (b.move === "warning") return b.holding ? messages.warning : "รอก่อน";
   if (b.move === "rush") return messages.rush;
-  if (b.tension > b.greenEnd) return "ตึงมาก · ผ่อนสาย";
+  if (b.tension > b.greenEnd) return "ผ่อนสาย";
+  if (b.counter && b.move === "rest") return "ดึงเลย!";
   return messages[b.move];
 }
 
@@ -42,7 +45,10 @@ export function resetBattleView() {
   if (flash.dataset.tone === "perfect") {
     clearFlash = setTimeout(() => { flash.hidden = true; }, 600);
   } else flash.hidden = true;
-  delete $("phaseHint").dataset.cue;
+  phaseHint.hidden = false;
+  healthCue.textContent = "";
+  delete healthCue.dataset.cue;
+  button.setAttribute("aria-describedby", "phaseHint");
 }
 
 export function battleView(b, splash) {
@@ -51,11 +57,13 @@ export function battleView(b, splash) {
   clearTimeout(clearFlash);
   flash.textContent = "";
   flash.hidden = true;
-  const title = `Lv.${b.tier + 1} · ${styles[b.style]}`;
+  const title = `Lv.${b.tier + 1} · เย่อเบ็ด`;
   $("phaseTitle").textContent = title;
   track.style.setProperty("--slack", percent(slack));
   track.style.setProperty("--red", percent(overload));
   health.hidden = false;
+  phaseHint.hidden = true;
+  button.setAttribute("aria-describedby", "fishHealthCue");
 
   return function render() {
     const reduced = reducedMotion();
@@ -82,15 +90,16 @@ export function battleView(b, splash) {
     const tight = !dead && b.tension >= overload;
     const danger = tight || (!dead && b.tension <= slack);
     const cue = hint(b);
+    const tone = dead ? "normal" : danger || warning || rush || cue === "ผ่อนสาย" ? "alert" :
+      b.counter && b.move === "rest" ? "bonus" : ["strain", "feint"].includes(b.move) ? "careful" : "normal";
+    if (healthCue.dataset.cue !== tone) healthCue.dataset.cue = tone;
     if (cue !== lastCue) {
-      $("phaseHint").textContent = cue;
-      $("phaseHint").dataset.cue = danger || warning || rush ? "alert" : b.move;
+      healthCue.textContent = cue;
       $("liveCast").textContent = lastCue ? cue : title + " " + cue;
       lastCue = cue;
     }
     if (b.move !== lastMove) {
       scene.dataset.move = b.move;
-      if (dead) $("phaseTitle").textContent = "ปลาตาย";
       if (warning) sound("warning");
       if (rush) sound("splash");
       lastMove = b.move;
@@ -111,12 +120,11 @@ export function battleView(b, splash) {
       $("liveCast").textContent = "PERFECT!";
       splash(true);
     }
-    const label = dead ? "" : danger ? (tight ? "สายจะขาด!" : "สายหย่อน!") :
-      warning ? "⚡ ปล่อย!" : rush ? "ผ่อนสาย" : b.time < perfectUntil ? "PERFECT!" :
-      b.counter && b.move === "rest" ? "ดึงเลย!" : "";
+    // Guidance lives by the moving HP bar; keep the scene flash for earned Perfects only.
+    const label = !dead && b.time < perfectUntil ? "PERFECT!" : "";
     if (flash.textContent !== label) {
       flash.textContent = label;
-      flash.dataset.tone = label === "PERFECT!" ? "perfect" : danger || rush || warning ? "alert" : "bonus";
+      flash.dataset.tone = label ? "perfect" : "";
       flash.hidden = !label;
     }
     const ease = tight || ((warning || rush) && !danger);
