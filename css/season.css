@@ -18,10 +18,16 @@
   image-rendering:pixelated;
   filter:drop-shadow(0 1px 2px #101b30a6);
 }
-.winged-stars-five { --star-size:var(--rank-star-size,12px); display:inline-flex; align-items:center; justify-content:center; }
-.winged-stars-five > .winged-stars { margin-inline:calc(var(--star-size) * -.75); }
-.rank-star-display .winged-stars { --rank-star-size:clamp(9px,1.2vw,13px); }
-.rank-star-display .winged-stars-five { --rank-star-size:clamp(9px,1.2vw,13px); }
+.gold-stars {
+  --star-size:var(--rank-star-size,13px);
+  display:inline-block; flex:none; vertical-align:middle;
+  width:calc(var(--star-count) * var(--star-size)); height:var(--star-size);
+  background:url("../assets/season/rank-stars.png") left top
+    / calc(5 * var(--star-size)) calc(6 * var(--star-size)) no-repeat;
+  image-rendering:pixelated;
+  filter:drop-shadow(0 1px 2px #8f571b82);
+}
+.rank-star-display :is(.winged-stars,.gold-stars) { --rank-star-size:clamp(9px,1.2vw,13px); }
 @media(prefers-reduced-motion:no-preference) {
   .rank-star-display .winged-stars, .rank-star-step.earned .winged-stars { animation:rainbow-badge-glow 3s ease-in-out infinite; }
 }
@@ -102,27 +108,24 @@
 .rank-reward:not(.rank-choice) .rank-loot { justify-content:flex-start; margin-top:4px; }
 .rank-reward .rank-loot { --loot-size:20px; font-size:11px; gap:4px; }
 .rank-reward .rank-loot > span { padding:2px 4px; gap:2px; }
+/* The eight crests stay visible together. Show the payout preview when
+   there is room and keep the complete payout in the inline details. */
+.tour-grid[data-list="rewards"][data-single-page="true"] { grid-auto-flow:row; }
 .tour-grid .rank-choice, .tour-grid:not([data-density="full"]) .rank-choice {
-  display:flex; flex-direction:column; justify-content:center; align-items:center;
-  container:rank-card / size; gap:5px; text-align:center; min-width:0; min-height:0; width:100%;
-  padding:7px; cursor:pointer; font-family:inherit; color:var(--ink);
-  border:2px solid var(--line); border-radius:12px;
-  background:var(--card); transition:border-color .15s ease,background .15s ease;
+  container:rank-card / size; align-items:center; gap:4px; padding:3px; text-align:center;
+  border:2px solid var(--line); transition:border-color .15s ease,background .15s ease;
 }
-.rank-choice > .rank-badge { width:clamp(52px,8vh,80px); }
-.tour-grid[data-density="compact"] .rank-choice > .rank-badge { width:clamp(36px,6vh,55px); }
-.tour-grid[data-density="slim"] .rank-choice {
-  display:grid; grid-template-columns:auto auto; align-content:center; gap:3px 7px; padding:3px;
+.tour-grid[data-density] .rank-choice > .rank-badge { width:clamp(16px,54cqh,96px); }
+.tour-grid[data-density] .rank-choice strong { font-size:clamp(10px,10cqw,17px); line-height:1.12; }
+.tour-grid[data-density="compact"] .rank-choice { flex-direction:column; }
+.rank-choice .rank-loot { display:none; }
+@container rank-card (min-height:148px) and (min-width:155px) {
+  .rank-choice .rank-loot { display:flex; }
+  .tour-grid[data-density] .rank-choice > .rank-badge { width:min(42cqh,96px); }
 }
-.tour-grid[data-density="slim"] .rank-choice .rank-badge { width:29px; justify-self:end; }
-.tour-grid[data-density="slim"] .rank-choice strong { justify-self:start; }
-.tour-grid[data-density="slim"] .rank-loot { grid-column:1/-1; --loot-size:16px; font-size:10px; }
-.rank-choice > strong { font-size:clamp(12px,1.4vw,17px); letter-spacing:.01em; line-height:1.2; }
-@container rank-card (min-height: 128px) {
-  .tour-grid[data-density] .rank-choice > .rank-badge { width:clamp(57px,45cqh,96px); }
-}
-@container rank-card (min-width: 266px) and (min-height: 128px) {
-  .rank-choice .rank-loot { --loot-size:22px; font-size:12px; }
+@container rank-card (max-height:55px) {
+  .tour-grid[data-density] .rank-choice > .rank-badge { width:clamp(12px,78cqh,34px); }
+  .tour-grid[data-density] .rank-choice strong { font-size:clamp(9px,9cqw,14px); }
 }
 .tour-grid .rank-choice.current-reward,.tour-grid:not([data-density="full"]) .rank-choice.current-reward {
   border-color:#c99b36; outline:2px solid #ffe6a1; outline-offset:-5px;
@@ -137,7 +140,6 @@
 .rank-star-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:6px; margin:8px 0 17px; }
 .rank-star-step { display:grid; place-items:center; align-content:center; gap:5px; padding:8px 3px; min-width:0;
   border:1px solid var(--line); border-radius:9px; background:var(--raised); --rank-star-size:12px; }
-.rank-star-step .winged-stars-five { --rank-star-size:10px; }
 .rank-star-step strong { font-size:12px; }
 .rank-star-step small { font:11px var(--mono,monospace); color:var(--muted); white-space:nowrap; }
 .rank-star-step.earned { border-color:#b99549; background:#483923; }
@@ -159,8 +161,72 @@
 }
 @media(max-width:360px) {
   .rank-star-display { --rank-star-size:8px; }
-  .rank-star-display .winged-stars,
-  .rank-star-display .winged-stars-five { --rank-star-size:8px; }
+  .rank-star-display :is(.winged-stars,.gold-stars) { --rank-star-size:8px; }
+}
+
+.rank-screen.has-rank-detail { grid-template-rows:auto auto auto minmax(0,1fr) minmax(0,.9fr); }
+.tour-grid .rank-choice[aria-expanded="true"] { border-color:var(--green); background:var(--mint); }
+.rank-detail-inline {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);
+  align-content:start; gap:10px 20px; min-height:0; min-width:0;
+  overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:clamp(9px,1.2vw,16px); background:var(--card); border:1px solid var(--line); border-radius:12px;
+}
+.rank-detail-inline h3 { margin:0 0 6px; font-size:14px; }
+.rank-detail-inline .rank-detail-crest { margin:0; gap:8px; padding-right:30px; }
+.rank-detail-inline .rank-detail-crest .rank-badge { width:clamp(38px,5vw,58px); }
+.rank-detail-inline .rank-detail-crest strong { font-size:clamp(16px,2vw,22px); }
+.rank-detail-inline .rank-detail-crest p { font-size:12px; margin:0; }
+.rank-detail-close { position:absolute; top:7px; right:7px; min-width:34px; min-height:34px; padding:0; font-size:22px; }
+.rank-detail-stars { grid-column:1; }
+.rank-detail-inline .rank-star-steps { display:flex; flex-wrap:wrap; gap:4px; margin:0; }
+.rank-detail-inline .rank-star-step { flex:1 1 62px; gap:4px; padding:6px 3px; --rank-star-size:11px; }
+.rank-detail-inline .rank-star-step small { white-space:normal; text-align:center; font-size:11px; }
+.rank-detail-rewards { grid-area:1/2/4; }
+.rank-detail-inline .rank-payouts { margin:0; gap:5px; }
+.rank-detail-inline .rank-payout { gap:4px 6px; padding:5px 7px; }
+.rank-detail-inline .rank-payout strong { font-size:13px; flex:0 0 85px; }
+.rank-detail-inline .rank-payout .rank-loot { --loot-size:23px; font-size:12px; }
+.rank-detail-inline .rank-payout small { font-size:11px; }
+.rank-detail-inline .rank-portraits { margin:0; font-size:12px; }
+.rank-detail-inline .rank-portraits img { width:30px; height:30px; }
+.rank-detail-footnote { grid-column:1/-1; color:var(--muted); font-size:12px; }
+@media(max-width:760px) {
+  .rank-detail-inline { display:block; }
+  .rank-detail-inline > * + * { margin-top:10px; }
+  .rank-detail-inline .rank-portraits { margin-top:10px; }
+  .rank-screen.has-rank-detail { grid-template-rows:auto auto auto minmax(0,1.15fr) minmax(0,.85fr); }
+}
+
+/* On short phone screens, release hero and tab-summary space while a rank
+   is expanded. All eight crest/name tiles remain visible above inline info. */
+@media(max-width:580px) and (max-height:540px) {
+  .rank-screen.has-rank-detail {
+    grid-template-rows:auto auto auto minmax(0,1.35fr) minmax(0,.65fr);
+  }
+  .rank-screen.has-rank-detail .rank-hero {
+    min-height:58px;
+    padding:4px 8px;
+    grid-template-columns:32px minmax(0,1fr);
+    gap:5px;
+  }
+  .rank-screen.has-rank-detail .rank-hero-crest > .rank-badge { width:30px; }
+  .rank-screen.has-rank-detail .rank-hero-copy { gap:0; }
+  .rank-screen.has-rank-detail .rank-title h1 { font-size:19px; line-height:1; }
+  .rank-screen.has-rank-detail .rank-title span { font-size:12px; }
+  .rank-screen.has-rank-detail :is(.rank-season-line,.rank-clock,#rankPosition) {
+    font-size:10px;
+    line-height:1.1;
+  }
+  .rank-screen.has-rank-detail .rank-tabs #tourSummary { display:none; }
+  .rank-screen.has-rank-detail .rank-actions button { min-height:27px; padding:2px 7px; }
+  .rank-screen.has-rank-detail .rank-tabs button { min-height:27px; padding:2px 4px; }
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] .rank-choice,
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"]:not([data-density="full"]) .rank-choice {
+    gap:0; padding:0 2px;
+  }
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] .rank-choice { gap:3px; }
+  .rank-screen.has-rank-detail .tour-grid[data-list="rewards"] { gap:3px; }
 }
 @media (max-width: 540px), (max-height: 510px) {
   .rank-title h1 { font-size: clamp(17px,5.9vmin,23px); }

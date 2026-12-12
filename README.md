@@ -148,14 +148,19 @@ Forbidden Sea does not grant additional RP.
 | Poseidon, places 6–20 | 6,000 and Top 20 | 750,000 G + 1,500 bait + Secret skin + 2 tickets |
 | Poseidon, places 1–5 | 6,000 and Top 5 | 1,000,000 G + 2,000 bait + Cosmic skin + 3 tickets |
 
-All ranks from Bronze through Master have three rainbow winged-star steps.
-Grandmaster has five at **5,000 / 5,200 / 5,400 / 5,600 / 5,800 RP**;
-Poseidon is the highest rank with three stars at **6,000 / 6,500 / 7,000 RP**,
-requiring a Top-100 finish to enter. The star sprite is reused from this
-account's ZombiesVsTowers game. The rewards tab highlights the current rank and shows reward icons
-and counts for each rank. Poseidon previews the lowest payout with a plus sign.
-Tap the badge to inspect all three placement brackets, star thresholds,
-rod compatibility and portrait unlocks. Payout history uses the same artwork.
+Bronze, Silver, Gold, Platinum and Diamond use **1–3 normal gold stars**
+based on RP between each rank's existing minimum and the next rank.
+Master and Grandmaster use **1–5 gold stars**. Master milestones are
+3,500 / 3,800 / 4,100 / 4,400 / 4,700 RP, and Grandmaster milestones are
+5,000 / 5,200 / 5,400 / 5,600 / 5,800 RP. Only Poseidon uses the
+**rainbow winged-star** sprite from this owner's ZombiesVsTowers game.
+Poseidon requires 6,000 RP and a Top 100 placement. Positions 21–100
+earn one rainbow star, 6–20 earn two and 1–5 earn three.
+
+The rewards tab highlights the player's rank and keeps all eight crests
+and names on one screen. Wider cards also show reward icons and amounts.
+Select a rank to see its star requirements, payouts, compatible rods and
+portrait unlocks below the grid. History uses the same reward artwork.
 
 Landing the first verified regular catch enters a guest in the online season.
 The board displays the top 100 plus the guest's own row if below 100. Equal RP

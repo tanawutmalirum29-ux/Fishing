@@ -3,7 +3,7 @@ import { equipped, skinLuck, skinRod } from "../js/equipment.js";
 import { potions } from "../js/items.js";
 import { activeBuff, drawFish, fishingPool, locationList } from "../js/locations.js";
 import { cleanPlayerName, portraits } from "../js/profiles.js";
-import { creditCatch, newSeason, rankStage, seasonId } from "../js/rank-season.js";
+import { creditCatch, newSeason, promotionLabel, rankStage, seasonId } from "../js/rank-season.js";
 
 // One SQLite-backed Durable Object serializes draws and settlements. The
 // per-guest attempt is replaced only by a new cast or a verified retry.
@@ -96,8 +96,7 @@ export class FishingBoard {
       guest,id,season.rp,now,name,avatar,JSON.stringify(season));
     const result = this.standings(guest,id,now);
     const after = rankStage(season.rp,result.place);
-    credit.promoted = after.name !== before.name || after.stars > before.stars
-      ? after.name + " " + after.stars + " ดาวรุ้ง" : null;
+    credit.promoted = promotionLabel(before,after);
     this.sql.exec("UPDATE attempts SET receipt=? WHERE guest=?",JSON.stringify(credit),guest);
     return {...result,credit};
   }
