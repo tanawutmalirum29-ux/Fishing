@@ -1,11 +1,11 @@
 import { currentSeason, rankNow, rankConnected, syncRanks } from "./js/online.js";
-import { esc, icon, num } from "./js/art.js";
-import { portraitSrc, rankPortraits } from "./js/profiles.js";
+import { esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
+import { portraitSrc, publicCatch, publicGear, rankPortraits } from "./js/profiles.js";
 import { sound } from "./js/audio.js";
-import { equipped, skinArt, skinHue, skinLuck, skinTheme, skinRod, catalog } from "./js/equipment.js";
-import { fishingPool, rarities } from "./js/locations.js";
+import { equipped, gearImage, skinArt, skinHue, skinLuck, skinTheme, skinRod, catalog } from "./js/equipment.js";
+import { fishingPool, rarities, speciesByName } from "./js/locations.js";
 import { riftOpen, riftWater, riftRates, RIFT_COST } from "./js/rift.js";
-import { missions, missionCount, podium, POSEIDON_MIN_RP, rankNames, rankStarMilestones, historyReward, seasonEnd, seasonLabel, standing, tiers } from "./js/rank-season.js";
+import { missions, missionCount, podium, POSEIDON_MIN_RP, publicSeasonStats, rankNames, rankStage, rankStarMilestones, historyReward, seasonEnd, seasonLabel, standing, tiers } from "./js/rank-season.js";
 import { changeSave, equipSkin, game, redeemPearl } from "./js/save.js";
 import { horizontalList } from "./js/horizontal-list.js";
 import { closePanel, initUI, panel, toast } from "./js/ui.js";
@@ -58,6 +58,13 @@ function riftDialog() {
     await enterRift();
   };
 }
+// The three Poseidon skins are limited to the Top 100. Use their own
+// reward tiers even when the base rod has a different rarity.
+function skinBadge(tier) {
+  return podium.some(p => p.skin === tier)
+    ? `<span class="special-skin" title="สกินพิเศษ Poseidon">${rarityLabel(tier,"สกินพิเศษ")}</span>`
+    : rarityLabel(tier,"สกิน");
+}
 export function skinsDialog(selectedRod = game.tackle.rod) {
   const { tackle,rankWallet } = game;
   const worn = tackle.skinByRod[selectedRod];
@@ -70,7 +77,7 @@ export function skinsDialog(selectedRod = game.tackle.rod) {
       return `<button type="button" class="skin-option soft-btn${compatible ? "" : " incompatible"}" data-skin="${esc(s.key)}"
         aria-pressed="${compatible && s.key === worn}" ${compatible ? "" : 'disabled aria-disabled="true"'}>
         <img src="${skinArt(s)}" style="filter:hue-rotate(${skinHue(s.season)}deg)" alt="">
-        <span>${skinTheme(s.season)} · ${rarities[s.tier]}
+        <span>${skinTheme(s.season)} ${skinBadge(s.tier)}
           <small>เฉพาะเบ็ด${esc(target?.name || "")} · ${seasonLabel(s.season)} · โชค +${skinLuck[s.tier]}%${compatible ? "" : " · ใช้กับเบ็ดนี้ไม่ได้"}</small>
         </span></button>`;
     }).join("") : `<div class="skin-empty"><img src="./assets/season/rod-rare.webp" alt="">
@@ -112,11 +119,10 @@ function rankRewardDetails(name) {
   const requirement = isPoseidon
     ? `${num(POSEIDON_MIN_RP)} RP และติด Top 100 · ดาวขึ้นตามอันดับ`
     : `เริ่มที่ ${num(band.min)} RP`;
-  return `<div class="rank-detail-crest">
+  return `<article id="rankDetails"><div class="rank-detail-crest">
       ${rankBadge(name)}
       <div><strong>${name}</strong><p class="rank-note">${requirement}</p>
       ${current ? `<p class="rank-detail-own">แรงก์ของคุณ · ${stage.stars}/${stage.maxStars} ${isPoseidon ? "ดาวรุ้ง" : "ดาวทอง"}</p>` : ""}</div>
-      <button type="button" class="soft-btn rank-detail-close" data-close-rank aria-label="ปิดรายละเอียด">×</button>
     </div>
     <div class="rank-detail-stars"><h3>${isPoseidon ? "ดาวรุ้งติดปีก · ตามอันดับ" : "ดาวทอง · ตาม RP"}</h3>
     <div class="rank-star-steps">${goals.map(goal => {
@@ -131,27 +137,67 @@ function rankRewardDetails(name) {
         ${p.skin ? `<small>เฉพาะเบ็ด${esc(catalog.rod.find(rod => rod.id === skinRod[p.skin]).name)}</small>` : ""}</div>`).join("")}</div></div>
     <div class="rank-portraits"><strong>รูปโปรไฟล์ที่ปลดล็อก</strong>${rankPortraits(name).map(item =>
       `<img src="${portraitSrc(item.id)}" alt="${item.name}" title="${item.name} · ${item.rank}">`).join("")}</div>
-    <p class="rank-detail-footnote">รับรางวัลหนึ่งชุดตามอันดับเมื่อปิดฤดูกาล · ต้องจับปลาสำเร็จอย่างน้อย 1 ตัว</p>`;
+    <p class="rank-detail-footnote">รับรางวัลหนึ่งชุดตามอันดับเมื่อปิดฤดูกาล · ต้องจับปลาสำเร็จอย่างน้อย 1 ตัว</p></article>`;
 }
+function anglerHighlights(player) {
+  const current = player.self ? equipped(game.tackle).rod : null;
+  const gear = current ? publicGear(current.id,current.skin) : publicGear(player.stats.rod,player.stats.skin);
+  const rod = catalog.rod.find(item => item.id === gear?.rod);
+  const skin = gear?.skin;
+  const fish = publicCatch(player.self ? game.heaviestFish.value : player.stats.heaviest);
+  const species = speciesByName.get(fish?.name);
+  const empty = '<small class="angler-empty">ยังไม่มีข้อมูล</small>';
+  return `<div class="angler-highlights">
+    <section class="angler-record ${species?.rarity || ""}">
+      <h4>ตัวที่หนักที่สุด</h4>
+      ${fish ? `${fishArt(fish,true)}<strong>${esc(fish.name)}</strong>
+        <b>${num(fish.weight)} กก.</b>${rarityLabel(species.rarity)}
+        ${fish.status !== "ธรรมดา" ? `<small>สถานะ${esc(fish.status)}</small>` : ""}` : empty}
+    </section>
+    <section class="angler-rod ${rod?.rarity || ""}">
+      <h4>เบ็ดที่ใช้</h4>
+      ${rod ? `<img src="${skin ? skinArt(skin) : gearImage("rod",rod.id)}" alt="${skin ? "สกิน" + skinTheme(skin.season) : esc(rod.name)}"
+        ${skin ? `style="--tint:hue-rotate(${skinHue(skin.season)}deg)"` : ""}>
+        <strong>${esc(rod.name)}</strong>${rarityLabel(rod.rarity,"เบ็ด")}
+        ${skin ? `<div class="angler-skin">${skinBadge(skin.tier)}<small>${skinTheme(skin.season)}</small></div>` : ""}` : empty}
+    </section>
+  </div>`;
+}
+function playerDialog(player,season) {
+  const { name,avatar,rp,place,self } = player;
+  const stage = rankStage(rp,place || (self ? 1 : 0));
+  const stats = self ? publicSeasonStats(season) : player.stats;
+  const title = place ? "อันดับ #" + num(place) : "คะแนนเฉพาะเครื่อง";
+  panel(title,`<article class="angler-view" aria-label="โปรไฟล์นักตกปลา">
+    <header>
+      <div class="angler-portrait"><img src="${esc(portraitSrc(avatar))}" alt="">${rankBadge(stage.name)}</div>
+      <h3>${esc(name)}</h3>
+      <div class="angler-stage"><strong>${stage.name}</strong>${rankStars(stage.name,stage.stars)}<b>${num(rp)} RP</b></div>
+    </header>
+    <div class="angler-season"><strong>สถิติฤดูกาล</strong><span>${seasonLabel(season.id)}</span></div>
+    ${stats ? `<div class="angler-totals">
+      <span>จับได้ <b>${num(stats.landed)} ตัว</b></span>
+      <span>ภารกิจที่สำเร็จ <b>${num(stats.completed)} / ${missions.length}</b></span>
+    </div>
+    <progress max="${missions.length}" value="${num(stats.completed)}" aria-label="ภารกิจที่สำเร็จ"></progress>
+    ${anglerHighlights(player)}`
+      : '<p class="rank-note">ยังไม่มีสถิติการจับปลาในข้อมูลที่บันทึกไว้</p>'}
+    </article>`);
+}
+
 export function initTournament(root = document) {
   initUI();
   const at = id => root.querySelector("#" + id);
   const grid = at("tourGrid");
-  let tab = "standings", lastBoardTick = -1, settling = false, selectedRank = null;
-  const detail = at("rankDetails");
-  const screen = root.matches?.(".rank-screen") ? root : root.querySelector(".rank-screen");
-  const showRank = name => {
-    selectedRank = name === selectedRank ? null : (rankNames.includes(name) ? name : null);
-    detail.hidden = tab !== "rewards" || !selectedRank;
-    screen.classList.toggle("has-rank-detail",!detail.hidden);
-    detail.innerHTML = detail.hidden ? "" : rankRewardDetails(selectedRank);
-    detail.scrollTop = 0;
-    for (const card of grid.querySelectorAll("[data-rank]"))
-      card.setAttribute("aria-expanded",String(!detail.hidden && card.dataset.rank === selectedRank));
-    rail.refresh();
-  };
-  detail.onclick = e => { if (e.target.closest("[data-close-rank]")) showRank(selectedRank); };
-  const rail = horizontalList(grid, items => { grid.innerHTML = items.join(""); }, {
+  let tab = "standings", lastBoardTick = -1, settling = false;
+  let players = [];
+  // Leave focused rows in place when the periodic sync has no visual changes.
+  let lastMarkup;
+  const rail = horizontalList(grid, items => {
+    const markup = items.join("");
+    if (markup !== lastMarkup) grid.innerHTML = markup;
+    lastMarkup = markup;
+  }, {
     singlePage:() => grid.dataset.list === "rewards"
   });
 
@@ -178,13 +224,15 @@ export function initTournament(root = document) {
       summary.textContent = rankConnected
         ? "ผู้เล่นจริง · Top 100 · Poseidon " + num(Math.max(POSEIDON_MIN_RP,cutoff+1)) + " RP ขึ้นไป"
         : game.onlineRank ? "ออฟไลน์ · อันดับล่าสุดที่บันทึกไว้" : "ออฟไลน์ · คะแนนเฉพาะเครื่อง";
-      cards = board.map(p => {
-        const name = p.self ? game.anglerProfile.name || p.name : p.name;
-        const avatar = p.self ? game.anglerProfile.avatar : p.avatar;
-        return `<article class="standing${p.self ? " self" : ""}"><span class="rank">${p.place || "–"}</span>
-          <img src="${esc(portraitSrc(avatar))}" alt="">
-          <strong title="${esc(name)}">${p.self && game.rankWallet.pearl ? "✦ " : ""}${esc(name)}</strong><span>${num(p.rp)} RP</span></article>`;
-      });
+      if (board.length) summary.textContent += " · แตะชื่อเพื่อดูสถิติ";
+      players = board.map(p => p.self ? { ...p, name:game.anglerProfile.name || p.name,
+        avatar:game.anglerProfile.avatar } : p);
+      cards = players.map(({self,place,name,avatar,rp},index) =>
+        `<button type="button" class="standing${self ? " self" : ""}" data-player="${index}" aria-haspopup="dialog"
+          aria-label="ดูสถิติของ ${esc(name)}${place ? " อันดับ " + num(place) : ""} · ${num(rp)} RP">
+          <span class="rank" data-place="${num(place)}">${place ? num(place) : "–"}</span><img src="${esc(portraitSrc(avatar))}" alt="">
+          <strong title="${esc(name)}">${self && game.rankWallet.pearl ? "✦ " : ""}${esc(name)}</strong>
+          <span>${num(rp)} RP ${icon("chevron-right")}</span></button>`);
       if (!cards.length) cards.push(`<article class="standing empty-board">${rankConnected
         ? "ยังไม่มีผู้เล่น · จับปลาตัวแรกเพื่อขึ้นอันดับ" : "เชื่อมต่อเซิร์ฟเวอร์เพื่อดูอันดับผู้เล่น"}</article>`);
     } else if (tab === "missions") {
@@ -198,7 +246,7 @@ export function initTournament(root = document) {
       summary.textContent = season.landed ? "รับหนึ่งชุดตามอันดับเมื่อปิดฤดูกาล" : "จับปลาสำเร็จอย่างน้อย 1 ตัวเพื่อรับรางวัลปิดฤดูกาล";
       cards = [...tiers,podium.at(-1)].map(p => {
         const { name } = p;
-        return `<button type="button" class="rank-reward rank-choice${name === reward.name ? " current-reward" : ""}" data-rank="${name}" aria-current="${name === reward.name ? "true" : "false"}" aria-expanded="${selectedRank === name}" aria-controls="rankDetails" aria-label="ดูรายละเอียดและรางวัลแรงค์ ${name}">${rankBadge(name)}<strong>${name}</strong>
+        return `<button type="button" class="rank-reward rank-choice${name === reward.name ? " current-reward" : ""}" data-rank="${name}" aria-current="${name === reward.name ? "true" : "false"}" aria-haspopup="dialog" aria-label="ดูรายละเอียดและรางวัลแรงค์ ${name}">${rankBadge(name)}<strong>${name}</strong>
           ${rewardIcons(p,season.id,name === "Poseidon")}</button>`;
       });
     } else {
@@ -207,9 +255,6 @@ export function initTournament(root = document) {
       if (!cards.length) cards.push('<article class="rank-reward"><div><strong>ฤดูกาลแรกของคุณ</strong><p>ผลอันดับและรางวัลจะบันทึกที่นี่เมื่อปิดฤดูกาล</p></div></article>');
     }
     grid.dataset.list = tab;
-    detail.hidden = tab !== "rewards" || !selectedRank;
-    screen.classList.toggle("has-rank-detail",!detail.hidden);
-    detail.innerHTML = detail.hidden ? "" : rankRewardDetails(selectedRank);
     rail.update(cards,reset);
   }
   function tick() {
@@ -230,12 +275,18 @@ export function initTournament(root = document) {
     }
   }
   for (const b of root.querySelectorAll("[data-tab]")) b.onclick = () => {
-    tab=b.dataset.tab; selectedRank=null; sound("page"); refresh(true);
+    tab=b.dataset.tab; sound("page"); refresh(true);
     if (tab === "standings") syncRanks(true);
   };
   grid.onclick = e => {
+    const player = e.target.closest("[data-player]");
+    if (player) {
+      sound("inspect");
+      playerDialog(players[Number(player.dataset.player)],currentSeason());
+      return;
+    }
     const rank = e.target.closest("[data-rank]");
-    if (rank) { sound("page"); showRank(rank.dataset.rank); return; }
+    if (rank) { sound("page"); panel("รางวัลแรงค์",rankRewardDetails(rank.dataset.rank)); return; }
     const b = e.target.closest("[data-mission]");
     if (!b) return;
     const m = missions[Number(b.dataset.mission)];

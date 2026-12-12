@@ -85,6 +85,10 @@ button.item-display:hover .gear-art { transform: scale(1.04); }
   position: absolute; z-index: 1; top: 6px; font-size: 11px; color: var(--muted);
   background: #0c2134da; border: 1px solid #57654a30; border-radius: 5px; line-height: 1.45;
 }
+.item-display .rarity { position:absolute; right:4px; bottom:4px; font-size:11px; padding:1px 6px; }
+@media(max-height:540px), (max-width:420px) {
+  .item-display .rarity { font-size:10px; right:2px; bottom:2px; padding:0 4px; gap:3px; }
+}
 .item-type { left: 6px; padding: 0 5px; }
 .item-preview-icon { right: 6px; display: grid; place-items: center; width: 21px; height: 21px; }
 .supply-art { display: block; position: relative; }

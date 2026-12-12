@@ -58,7 +58,23 @@ assert.deepEqual(repeated.season,accepted.season);
 const other = board.submit("land","b",{...two,proof:play(second,true)},t+62000);
 assert.equal(other.place,2);
 assert.deepEqual(other.board.map(p => p.name),["ปลาทอง","ปลาฟ้า"]);
-assert.deepEqual(Object.keys(other.board[0]).sort(),["avatar","name","place","rp","self"]);
+assert.deepEqual(Object.keys(other.board[0]).sort(),["avatar","name","place","rp","self","stats"]);
+const {name,weight,status} = first.fish;
+const firstStats = {landed:1,completed:0,rod:"bamboo",skin:null,heaviest:{name,weight,status}};
+assert.deepEqual(other.board[0].stats,firstStats);
+assert.deepEqual(view("c",{stats:{landed:500}}).board[1].stats,other.board[0].stats);
+// Only the owner can change their display. No save fields or receipts leak
+// through the public stats, and changing cosmetic gear never advances RP.
+const heaviest = {name:"ปลาปักเป้าธารา",status:"ทอง",weight:112.31};
+const skin = {tier:"epic",season:1};
+view("a",{...one,showcase:{rod:"titanium",skin:{...skin,key:"private"},landed:1000,
+  heaviest:{...heaviest,id:"private",snapshot:{secret:true}},rp:100000,completed:6}});
+const shown = view("b",two).board[0];
+assert.equal(shown.rp,5);
+assert.deepEqual(shown.stats,{...firstStats,rod:"titanium",skin,heaviest});
+view("a",{...one,showcase:{rod:"bamboo",skin,heaviest:{...heaviest,weight:90000}}});
+view("a",{...one,showcase:{rod:"unknown",skin,heaviest:{...heaviest,weight:110}}});
+assert.deepEqual(view("b",two).board[0].stats,{...firstStats,heaviest});
 assert.equal(view("a",{name:"สมุทร",avatar:"invalid"}).place,1);
 assert.equal(view("b",two).board[0].name,"สมุทร");
 assert.equal(view("b",two).board[0].avatar,"angler");
@@ -74,11 +90,15 @@ assert.equal(view("c",{}).place,0);
 
 // Only the first hundred and the requesting player are returned.
 for (let i=0;i<99;i++) sql.exec("INSERT INTO scores VALUES(?,?,?,?,?,?,?)",
-  "fixture"+i,0,100+i,t,"player"+i,"angler","{}");
+  "fixture"+i,0,100+i,t,"player"+i,"angler",JSON.stringify({
+    id:0,landed:100+i,rare:30,epic:12,species:["one","two","three","four","five"],reachedAt:t
+  }));
 const last = view("b",two);
 assert.equal(last.place,101);
 assert.equal(last.board.length,101);
 assert.equal(last.board[100].self,true);
+assert.deepEqual(last.board[100].stats,firstStats);
+assert.deepEqual(last.board[0].stats,{landed:198,completed:4});
 assert.equal(last.cutoff,5);
 assert.equal(view("a",one).board.length,100);
 assert.equal(view("c",{}).board.length,100);

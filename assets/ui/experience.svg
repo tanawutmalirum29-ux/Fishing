@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <defs>
+    <linearGradient id="gem" x2="0" y2="1">
+      <stop stop-color="#d9fbff"/><stop offset=".35" stop-color="#51dcff"/>
+      <stop offset=".75" stop-color="#3f84ff"/><stop offset="1" stop-color="#6454e3"/>
+    </linearGradient>
+  </defs>
+  <path fill="#31409e" d="M20 1 26 12 39 15 30 25 32 38 20 32 8 38 10 25 1 15 14 12Z"/>
+  <path fill="url(#gem)" stroke="#bbf8ff" stroke-width="1.6" stroke-linejoin="round" d="m20 2 5.5 10.8L38 14.6l-9 8.8L31 35l-11-5.5L9 35l2-11.6-9-8.8 12.5-1.8Z"/>
+  <path fill="#d9ffff" opacity=".6" d="M20 4v16L5 16l10-2Z"/>
+  <path fill="#2444ab" d="m13 20 7-7 7 7v5l-7-6-7 6Z"/>
+  <path fill="white" d="m13 19 7-7 7 7v4l-7-6-7 6Z"/>
+</svg>

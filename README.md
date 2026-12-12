@@ -47,7 +47,7 @@ Run `node scripts/test-battle.mjs` for input, gear and timing regressions. The s
 
 The shop has 14 permanent rods, 15 permanent lures, 11 optional attachments plus the standard setup, four bait packs and four timed potions. The fitting room previews every combination on one responsive screen, quotes only missing equipment, and buys and equips the selected items in one locked save change. Owned equipment is free to equip again. A standard cast uses one bait when it starts. Hunter, Titan, Leviathan and Sovereign use 2, 3, 4 and 5 respectively. A retry uses five for the same escaped fish. A cast keeps its gear through reeling even if the player visits the shop. A retry requires a rod that supports that fish’s weight.
 
-The guide groups fish from Common to Cosmic and orders each tier by maximum base weight, then minimum weight. This only changes presentation. The draw order and quest IDs stay stable. The shop, fitting room and skin picker order rods by weight capacity, showing general rods first at equal limits. The lure list shows luck upgrades in ascending order, then specialist effects by price.
+The guide groups fish from Common to Cosmic and orders each tier by maximum base weight, then minimum weight. This only changes presentation. This ordering preserves the draw order. The shop, fitting room and skin picker order rods by weight capacity, showing general rods first at equal limits. The lure list shows luck upgrades in ascending order, then specialist effects by price.
 
 Each rod has one attachment slot with a free standard setup. Attachments are permanent, switchable and compatible with every rod. A special version replaces the regular version and can be bought directly. Rod, lure and matching set bonuses still apply. The shop purchase button adds an item to the collection. The fitting room can buy and equip a complete selection in one action.
 
@@ -71,6 +71,46 @@ Run `node scripts/simulate-attachments.mjs` to compare all 12 options with the s
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes at level 1, decreasing by approximately 7–8 seconds per level to a minimum of 90 seconds at level 30. Offline refills use the interval saved with the timer. Legacy five-minute timers settle elapsed time at the old rate before converting the remaining fraction to the current level's interval; level-ups also preserve that fraction. The shop displays actual bait stock / automatic refill limit (for example, 44/32), including when players buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 
 Rod limits apply to the natural species and status weight ranges. Status weight multipliers are normal ×5, gold ×7, emerald ×10, diamond ×14, crystal ×19 and rainbow ×25; their relative roll weights are unchanged. The maximum active base weight is 6,666 kg, so the new maximum catch is 166,650 kg. The four late-game standard rods (Dragon, Abyss, Celestial, Cosmic) derive their caps from the maximum active species at normal, emerald, crystal and rainbow respectively. Specialist rods guarantee 100, 500, 1,500 and 3,000 kg respectively and retain their lower caps. They target farming rather than rare collections: relative mythical, secret and cosmic draw weights are multiplied by 0.7, 0.025 and 0.005 before normalization. Dragon/Abyss/Celestial/Cosmic luck is +100/+250/+500/+1000% to the relative tier-weight formula, not a direct catch probability. Prices and historical catches are unchanged. Existing catches and records retain their original weight; only new casts use the updated rules. Luck adjusts the relative draw weights by rarity. Specialist lures affect weight, status, rarity, bite time, the green tension range, counters or expedition targets. All catch records, sales, quests and tournament progress use the landed weight.
+
+The shop and leaderboard use the same seven colors for rods and fish. The
+rod tiers follow purchase progression and have no effect on gear stats.
+
+| Tier | Rods |
+| --- | --- |
+| Common | Bamboo, Jade |
+| Rare | Fiber, Carbon |
+| Epic | Phoenix, Titanium |
+| Legendary | Dragon, Hunter |
+| Mythical | Abyss, Titan |
+| Secret | Celestial, Leviathan |
+| Cosmic | Cosmic, Sovereign |
+
+An equipped skin supplies the artwork and season tint. Its badge uses the
+skin's own reward tier. The three limited Poseidon skins have a multicolor rim.
+
+### Dock quests
+
+Open **ภารกิจของฉัน** at the dock. Scroll within the list to see all eight
+quests. The coin and blue star show the gold and XP paid automatically when
+a goal is met. Only completed slots refill. A full reroll has a five-minute
+cooldown and replaces all eight goals.
+
+Each new set includes a short goal of 3–6 catches, two location goals,
+one rarity, one special status and three named species. Six tasks can be
+pursued at the current regular water and two encourage visiting another one.
+The generator considers the equipped rod and lure, excluding timed potions
+and ticket-only waters. For a goal with target N it uses the lower chance
+p with and without the active location buff. N/p is capped at 60 expected
+landed catches at the target water. Actual catches can vary with luck.
+
+The payout is fixed at deal time. Each expected catch (rounded up) pays
+15 G and 2 XP at levels 1–5. Every five levels adds 5 G and 1 XP per unit
+up to 45 G and 8 XP at level 31. Started legacy goals for active species
+keep their progress and original payout. The game replaces unstarted legacy
+tasks and retired species without using the manual reroll.
+
+Run `node scripts/test-catalog.mjs` to check old saves, payouts and quest
+eligibility across 10,920 water, gear and buff combinations.
 
 ### Bag and timed potions
 
@@ -160,15 +200,24 @@ earn one rainbow star, 6–20 earn two and 1–5 earn three.
 The rewards tab highlights the player's rank and keeps all eight crests
 and names on one screen. Wider cards also show reward icons and amounts.
 Select a rank to see its star requirements, payouts, compatible rods and
-portrait unlocks below the grid. History uses the same reward artwork.
+portrait unlocks in a scrollable dialog. Closing the dialog leaves the
+eight cards in place. History uses the same reward artwork.
 
 Landing the first verified regular catch enters a guest in the online season.
 The board displays the top 100 plus the guest's own row if below 100. Equal RP
 favors whoever reached that score first. The board refreshes every 15 seconds
 while visible. There are no generated rivals. The guest key in `club.rank.guest`
 belongs to this browser and origin. Clearing site data loses access to that entry.
-Only the public game name, portrait, RP and placement appear to other players.
 A guest without a name receives an alias.
+
+Tap any row or portrait to view that player's name, rank, stars, RP,
+placement, season catch count and number of completed season missions.
+The public card also shows the heaviest catch from the owner's save
+(species, status and weight, including sold fish) and their current rod and
+skin. These display fields sync separately from scoring. Older rows show
+available counters until the owner syncs. The server checks the catalog
+and keeps the heavier of the shared record and its verified catches.
+Inventory, cast receipts and guest identifiers stay out of public rows.
 
 The Worker issues each fish and checks the timed pull and release sequence using
 the same fixed-step battle simulation before calculating RP and mission bonuses.
@@ -301,7 +350,7 @@ The Forbidden Sea adds **six exclusive fish**, bringing the museum catalog and
 one-to-one WebP portrait coverage to **597 species**. Its ticketed pool is excluded
 from the regular location buff rotation and normal species quest catalog.
 The old name/rarity-based fallback art was removed by PR #1; do not
-reintroduce it to disguise missing artwork. The trim retires 296 unillustrated species, adds eight distinct variants using existing same-location/tier weight ranges, and preserves the previous aggregate rarity probabilities. Retired and unknown fish are permanently removed from saved inventory, museum, recent catches and pending receipts. A versioned migration resets aggregate catch count, total weight and heaviest catch once for every pre-migration save (old sold catches cannot be separated accurately); valid species records, player XP, money, tackle and other account progress remain. New catches accumulate normally across reloads. Saved species quests that can no longer be completed are replaced individually, obsolete quest archives are deleted, and surviving quest IDs and other saved progress remain intact. See
+reintroduce it to disguise missing artwork. The trim retires 296 unillustrated species, adds eight distinct variants using existing same-location/tier weight ranges, and preserves the previous aggregate rarity probabilities. Retired and unknown fish are permanently removed from saved inventory, museum, recent catches and pending receipts. A versioned migration resets aggregate catch count, total weight and heaviest catch once for every pre-migration save (old sold catches cannot be separated accurately); valid species records, player XP, money, tackle and other account progress remain. New catches accumulate normally across reloads. Saved species quests that can no longer be completed are replaced individually, obsolete quest archives are deleted, and started quests for active species retain their IDs and progress. See
 `docs/fish-art-coverage.csv` for all species and their exact art status.
 
 Run `node scripts/audit-fish-art.mjs --check-report` to verify that
@@ -334,10 +383,10 @@ settled, including rapid tab changes on iPad Safari. The regression suite seeds
 nonempty collections and quests and tests repeated navigation (rather than
 testing an empty account only).
 
-Quest generation is lazy so opening Cast Club does not allocate the full
-17k-entry active quest catalog. Existing gameplay/quest IDs and persisted save data
-remain unchanged. Static artwork/fonts have a one-hour browser cache; HTML and
-scripts still revalidate so future deploys become available promptly.
+The old 17,765-entry quest generator lives in `scripts/legacy-quests.mjs`
+as a migration test fixture. The game generates just the needed slots.
+Artwork and fonts have a one-hour browser cache. HTML and scripts revalidate
+on every visit.
 
 The tab icon is the Cast Club bobber in standard ICO/32-pixel PNG formats with
 an Apple touch icon; all are included in the Workers/Pages `dist/` build.

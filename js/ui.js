@@ -3,7 +3,6 @@ import { fishProfile, styles } from "./battle.js";
 import { deadPricePercent, fishHP } from "./fish-rules.js";
 import "./viewport.js";
 import { closeStyledSelect, installStyledControls, syncStyledSelect } from "./controls.js";
-import { paginate } from "./pagination.js";
 import { horizontalList } from "./horizontal-list.js";
 import { portraits, portraitSrc, canWearPortrait, cleanPlayerName, nameLimit } from "./profiles.js";
 import { museumDiscoveryCounts, game, xpForLevel, savePlayerProfile } from "./save.js";
@@ -129,15 +128,6 @@ export function panel(title, html, { wide = false, back = null, closeReturnsToBa
   $("dialogBody").scrollTop = 0;
   $("dialogClose").focus({preventScroll:true});
   return $("dialogBody");
-}
-export function pagedPanel(title, toolbar, gridClass, template, first = 0) {
-  const body = panel(title, `${toolbar ? `<div class="book-toolbar">${toolbar}</div>` : ""}
-    <div class="paged-grid ${gridClass}" id="bookGrid"></div><nav class="pager" id="bookPager" aria-label="เปลี่ยนหน้าสมุด"></nav>`, {wide:true});
-  $("clubDialog").classList.add("paged-dialog");
-  const grid = $("bookGrid");
-  const pages = paginate(grid, $("bookPager"), rows => { grid.innerHTML = template(rows); }, first);
-  panelPages = pages;
-  return {body, pages};
 }
 export function horizontalPanel(title, toolbar, gridClass, template, options = {}) {
   const body = panel(title, `${toolbar ? `<div class="book-toolbar">${toolbar}</div>` : ""}

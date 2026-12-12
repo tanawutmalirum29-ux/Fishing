@@ -136,13 +136,6 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 20px; }
 .stats-list div:last-child .icon { color: var(--gold); }
 .stats-list dt .icon { font-size: 15px; color: var(--green); }
 .stats-list dd { font-size: 15px; font-weight: 600; }
-.quest-item { padding: 12px 0 10px; border-bottom: 1px dashed var(--line); }
-.quest-item:last-child { padding-bottom: 0; border-bottom: 0; }
-.quest-item b { display: block; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-.quest-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--muted); margin: 3px 0 6px; font-size: 12px; }
-.quest-meta small { font-size: 10px; }
-.quest-item progress { height: 4px; }
-.quest-item progress::-webkit-progress-value { background: #ba9358; }
 .buff-link { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; text-align: left; }
 .buff-link small, .water-buff small, .buff-map-summary small { margin-inline-start: auto; font-family: var(--mono); font-variant-numeric: tabular-nums; display: inline-block; width: 5ch; text-align: center; flex: none; }
 .buff-link { flex: none; white-space: nowrap; }
@@ -170,6 +163,10 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 20px; }
 .caption strong { font-size: 15px; overflow-wrap: anywhere; line-height: 1.4; }
 .rarity { font-size: 12px; line-height: 1.4; display: inline-flex; align-items: center; gap: 5px; color: var(--tone,#526252); }
 .rarity i { width: 6px; height: 6px; border-radius: 50%; background: var(--tone); }
+:is(.angler-highlights,.item-display,.skin-option) .rarity {
+  background:color-mix(in srgb,var(--plate) 45%,#061724); padding:2px 8px; border-radius:30px;
+  border:1px solid color-mix(in srgb,var(--tone) 35%,transparent); font-weight:500; vertical-align:middle;
+}
 .common { --plate: #23473f; --tone: #a8e8b0; }
 .rare { --plate: #194564; --tone: #84d4ff; }
 .epic { --plate: #3c335c; --tone: #d1abff; }
@@ -322,12 +319,6 @@ body[data-page="storage"] .collection-grid:not([data-density="full"]) .fish-card
 .collection-grid[data-density="slim"] .caption { padding: 3px; }
 .collection-grid[data-density="slim"] .collection-empty p,.collection-grid[data-density="slim"] .empty-art { display: none; }
 .collection-grid[data-density="compact"] .empty-art { height: 28px; }
-.pager,.page-controls { display: flex; align-items: center; gap: 8px; }
-.pager { justify-content: space-between; min-width: 0; border-top: 1px solid var(--line); padding-top: 6px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.page-controls button { display: grid; place-items: center; width: 37px; height: 34px; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 7px; }
-.page-controls button:disabled { opacity: .42; }
-.page-controls button:not(:disabled):hover { background: var(--mint); }
-.page-controls output { min-width: 70px; text-align: center; }
 .tournament-banner { position: relative; isolation: isolate; display: flex; align-items: center; gap: clamp(16px,3.4vw,60px); min-width: 0; height: clamp(90px,26vh,300px); padding: clamp(12px,2.5vw,38px); color: #fff7d9; border-radius: var(--radius); background: #193d36 url("../assets/scenes/tournament.webp") right 59% / cover no-repeat; }
 .tournament-banner::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(90deg,#0e2f29e8 0%,#10372b70 49%,transparent 76%); }
 .cup-title h1 { font-size: clamp(32px,4.6vw,66px); }
@@ -456,8 +447,6 @@ body[data-page="storage"] .collection-grid:not([data-density="full"]) .fish-card
   .collection-grid { --tile-width: 150px; --tile-height: 151px; }
   .card-facts { font-size: 12px; }
   .sell-btn { margin: 0 5px 4px; padding: 3px; font-size: 12px; }
-  .pager { padding-top: 2px; }
-  .page-controls button { width: 32px; height: 28px; }
   .tournament-banner { height: 69px; padding: 5px 12px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; }
   .cup-title h1 { font-size: 25px; }
   .cup-score { display: flex; gap: 5px; }
@@ -490,7 +479,6 @@ body[data-page="storage"] .collection-grid:not([data-density="full"]) .fish-card
   .picker .icon,.summary-icon { display: none; }
   .collection-grid { --tile-width: 125px; }
   .tour-tabs button { font-size: 12px; }
-  .pager { font-size: 12px; }
 }
 @media (max-width: 509px) and (max-height: 510px) {
   body { --nav-foot: 35px; }
@@ -548,8 +536,6 @@ dialog.paged-dialog { height: min(84vh,700px); height: min(84dvh,700px); }
 .guide-grid .specimen { display: grid; height: 100%; grid-template-rows: minmax(0,1fr) auto; }
 .guide-grid .art-pad { min-height: 0; height: 100%; }
 .guide-grid .no-portrait .specimen { display: flex; }
-.quest-grid { --tile-width: 275px; --tile-height: 92px; }
-.quest-grid .quest-item { align-self: center; border: 1px solid var(--line); border-radius: 8px; padding: 9px; }
 @media (max-height: 510px) {
   dialog.paged-dialog { height: 94dvh; max-height: 94dvh; }
   .paged-dialog .dialog-head { padding: 4px 9px; }
@@ -1019,7 +1005,7 @@ dialog.horizontal-dialog { overflow: hidden; }
 @media (max-width: 540px), (max-height: 510px) {
   .dock-tools button, .tour-tabs button { font-size: clamp(11px,3.7vmin,13px); gap: 4px; }
   .collection-mast h1, .dialog-head h2 { font-size: clamp(17px,5.7vmin,22px); }
-  .collection-mast p, .pager { font-size: clamp(11px,3.6vmin,13px); }
+  .collection-mast p { font-size: clamp(11px,3.6vmin,13px); }
 }
 
 @container guide (height < 205px) {
@@ -1084,4 +1070,92 @@ dialog.horizontal-dialog { overflow: hidden; }
 @media (max-width:550px) and (min-height:680px) {
   .club-select-menu:has(.choice-mod) { height:min(710px,calc(var(--app-viewport-height,100dvh) - 22px)); }
   .choice-grid:has(.choice-mod) { --max-cols:3; --tile-height:140px; }
+}
+
+/* Dock quests. Keep the title and reroll action in view above one scrollable list. */
+dialog:has(.quest-grid) {
+  width:min(850px,calc(100% - 24px)); border-radius:20px; overflow:hidden;
+  background:#0b2132; box-shadow:0 18px 70px #030b14a6;
+}
+dialog:has(.quest-grid) .dialog-frame { max-height:min(calc(var(--app-viewport-height,100dvh) - 30px),798px); }
+dialog:has(.quest-grid) .dialog-head {
+  padding:17px 21px;
+  background:linear-gradient(90deg,#081a2bea,#08223780 45%,#071c2c18),url("../assets/scenes/river.webp") center 42% / cover;
+}
+dialog:has(.quest-grid) .dialog-head h2 { text-shadow:0 2px 5px #071c2c; font-size:clamp(20px,4.5vw,26px); }
+dialog:has(.quest-grid) .close-btn { background:#071c2cd9; border-color:#fffa; }
+dialog:has(.quest-grid) .close-btn:hover { background:var(--deep); }
+#dialogBody:has(.quest-grid) {
+  --gutter:clamp(10px,2vw,18px);
+  min-height:0; overflow:hidden; display:flex; flex-direction:column; padding:0;
+}
+.quest-toolbar { display:flex; align-items:center; justify-content:space-between; flex:none; padding:12px var(--gutter); gap:7px; }
+.quest-toolbar > span { display:flex; align-items:center; gap:7px; font-size:14px; color:var(--muted); line-height:1.4; }
+.quest-toolbar .icon { color:var(--green); }
+#rerollBtn {
+  min-height:37px; padding:6px 12px; white-space:nowrap; font-size:14px;
+  background:#124541; border:1px solid #378479; color:var(--green);
+}
+#rerollBtn:enabled:hover { background:#175c53; }
+#rerollBtn:disabled { background:var(--card); color:var(--muted); border-color:var(--line); opacity:1; }
+#rerollBtn:disabled .icon { color:inherit; }
+.quest-grid {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px;
+  min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; touch-action:pan-y;
+  scrollbar-width:thin; scrollbar-color:#41657a transparent; padding:0 var(--gutter) var(--gutter);
+}
+.quest-grid:focus-visible { outline-offset:-3px; }
+.quest-item {
+  display:grid; grid-template-columns:clamp(72px,9vw,91px) minmax(0,1fr); align-items:center;
+  gap:7px 14px; padding:12px 14px 10px; border-radius:14px; border:1px solid #2b5066;
+  background:linear-gradient(115deg,#17384c,#102a3e 80%);
+}
+.quest-art {
+  display:grid; place-items:center; height:79px; border-radius:11px; overflow:hidden;
+  background:radial-gradient(ellipse at center,var(--plate,#195064),#091e2ed4); box-shadow:inset 0 0 0 1px #efffff12;
+}
+.quest-art img { grid-area:1/1; width:93%; height:72px; object-fit:contain; }
+.quest-art .quest-scene { width:100%; height:100%; object-fit:cover; }
+.quest-art .quest-float { width:52%; image-rendering:pixelated; transform:rotate(16deg); }
+.quest-goal > span { display:flex; gap:4px; align-items:center; color:var(--muted); font-size:12px; }
+.quest-goal h3 { margin:3px 0 6px; font-size:clamp(14px,1.8vw,16px); line-height:1.35; overflow-wrap:anywhere; }
+.quest-rewards,.quest-rewards span,.quest-meta { display:flex; align-items:center; gap:7px; }
+.quest-rewards { flex-wrap:wrap; gap:4px 7px; }
+.quest-rewards span {
+  background:#081d2f; border-radius:7px; font:700 13px var(--mono); padding:3px 7px;
+  color:var(--gold); gap:5px;
+}
+.quest-rewards img { width:20px; height:20px; object-fit:contain; }
+.quest-rewards span:first-child img { image-rendering:pixelated; }
+.quest-rewards span + span { color:#92dfff; }
+.quest-meta { grid-column:1/-1; gap:12px; }
+.quest-meta small { font-size:12px; color:var(--muted); flex:none; }
+.quest-meta progress { flex:1; min-width:0; height:6px; }
+.quest-meta progress::-webkit-progress-value { background:linear-gradient(90deg,#23b99d,var(--green)); }
+.quest-meta progress::-moz-progress-bar { background:linear-gradient(90deg,#23b99d,var(--green)); }
+@media(max-width:700px) {
+  .quest-grid { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .quest-item { padding:10px 11px 7px; gap:4px 11px; }
+  .quest-art { height:72px; }
+  .quest-toolbar > span { font-size:12px; }
+  #rerollBtn { font-size:13px; padding:5px 9px; }
+  .quest-rewards span { font-size:12px; }
+}
+@media(max-width:480px), (max-height:560px) {
+  dialog:has(.quest-grid) .dialog-head { padding:9px 14px; }
+  .quest-toolbar { padding-block:8px; }
+}
+@media(max-width:360px) {
+  .quest-toolbar .icon { display:none; }
+  .quest-item { grid-template-columns:57px minmax(0,1fr); gap:4px 8px; padding-inline:8px; }
+  .quest-rewards span { font-size:11px; gap:3px; padding:3px 5px; }
+  .quest-rewards img { width:17px; height:17px; }
+}
+
+@media(min-width:701px) and (max-height:730px) {
+  dialog:has(.quest-grid) .dialog-head { padding:10px 17px; }
+  .quest-toolbar { padding-block:9px; }
+  .quest-grid { gap:9px; }
+  .quest-item { padding-block:9px 7px; gap:5px 12px; }
+  .quest-art { height:73px; }
 }

@@ -1,7 +1,7 @@
 import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
 import { deadPricePercent, fishHP } from "./js/fish-rules.js";
-import { buffSchedule, compareGuideFish, fishAt, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
+import { buffSchedule, compareGuideFish, fishAt, rarities, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
 import { beginCast, openRift, changeSave, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage, skinArt, skinHue } from "./js/equipment.js";
@@ -453,7 +453,7 @@ function renderOutfit() {
   setArt(rodArt, rod.skin ? skinArt(rod.skin) : gearImage("rod", rod.id));
   rodArt.style.filter = rod.skin ? `hue-rotate(${skinHue(rod.skin.season)}deg)` : "";
   setArt($("dockLureArt"), gearImage("lure", lure.id));
-  $("dockRod").parentElement.title = "คันเบ็ด" + rod.name + " · ดูโอกาสตกปลา";
+  $("dockRod").parentElement.title = `คันเบ็ด${rod.name} · ${rarities[rod.rarity]}${rod.skin ? " · สกิน" + rarities[rod.skin.tier] : ""} · ดูโอกาสตกปลา`;
   $("dockLure").parentElement.title = "เหยื่อล่อ · " + lure.name;
   const stock = num(game.tackle.bait);
   $("dockBait").textContent = stock;
@@ -528,7 +528,7 @@ if (inRift() && !riftOpen(game.rift)) {
   locationId = "river";
   localStorage.setItem("lastLocation",locationId);
 }
-// Purge impossible saved species quests during startup, not only when opened.
+// Update legacy quests at startup and keep the progress on active goals.
 if (localStorage.getItem("quests")) await changeSave(() => quests());
 // If the player last visited a location other than the river, keep the river
 // splash art until the real saved scene is decoded instead of flashing blank.

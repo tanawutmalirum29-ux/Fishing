@@ -1,3 +1,6 @@
+import { rods, skinRod } from "./equipment.js";
+import { fishStatuses } from "./fish-rules.js";
+import { speciesByName } from "./locations.js";
 import { rankNames } from "./rank-season.js";
 
 // Unlocks follow existing permanent achievements, including older season receipts.
@@ -41,4 +44,21 @@ export function cleanPlayerName(input) {
 export function readPlayerProfile(raw, state) {
   const item = portraits.find(p => p.id === raw?.avatar);
   return { name:cleanPlayerName(raw?.name), avatar:canWearPortrait(state, item) ? item.id : "angler" };
+}
+
+// This is display data from the local profile. Never use it for battle or RP.
+// Keep inventory IDs, receipts, cast snapshots and other save fields private.
+export function publicCatch(fish) {
+  const species = speciesByName.get(fish?.name);
+  const status = fishStatuses.find(([name]) => name === (fish?.status || "ธรรมดา"));
+  if (!species || !status || !Number.isFinite(fish.weight) || fish.weight <= 0 ||
+      fish.weight > species.maxWeight * status[1] + .005) return null;
+  return { name:species.name, weight:Number(fish.weight.toFixed(2)), status:status[0] };
+}
+
+export function publicGear(id,skin) {
+  const rod = rods.find(r => r.id === id);
+  if (!rod) return null;
+  const matches = typeof skin?.tier === "string" && skinRod[skin.tier] === rod.id && Number.isSafeInteger(skin.season);
+  return { rod:rod.id, skin:matches ? {tier:skin.tier,season:skin.season} : null };
 }

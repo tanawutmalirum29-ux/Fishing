@@ -2,8 +2,18 @@ import { replayBattle } from "../js/battle.js";
 import { equipped, skinLuck, skinRod } from "../js/equipment.js";
 import { potions } from "../js/items.js";
 import { activeBuff, drawFish, fishingPool, locationList } from "../js/locations.js";
-import { cleanPlayerName, portraits } from "../js/profiles.js";
-import { creditCatch, newSeason, promotionLabel, rankStage, seasonId } from "../js/rank-season.js";
+import { cleanPlayerName, portraits, publicCatch, publicGear } from "../js/profiles.js";
+import { creditCatch, newSeason, promotionLabel, publicSeasonStats, rankStage, readSeason, seasonId } from "../js/rank-season.js";
+
+// Older rows have only season counters. Picks and personal records are
+// public profile fields, separate from the server-verified score.
+function updateShowcase(season,input,ticket) {
+  const gear = publicGear(input?.rod,input?.skin) || season.showcase || publicGear(ticket?.gear.rod);
+  if (!gear) return;
+  const records = [season.showcase?.heaviest,publicCatch(input?.heaviest),publicCatch(ticket?.fish)];
+  const heaviest = records.reduce((best,fish) => fish && (!best || fish.weight > best.weight) ? fish : best,null);
+  season.showcase = {rod:gear.rod,skin:gear.skin,heaviest};
+}
 
 // One SQLite-backed Durable Object serializes draws and settlements. The
 // per-guest attempt is replaced only by a new cast or a verified retry.
@@ -26,10 +36,12 @@ export class FishingBoard {
       (rp>? OR (rp=? AND (reached<? OR (reached=? AND guest<?))))`,
       row.season,row.rp,row.rp,row.reached,row.reached,row.guest)[0].n;
   }
-  standings(guest,id,now) {
-    const [mine] = this.rows("SELECT * FROM scores WHERE guest=? AND season=?",guest,id);
+  score(guest,id) {
+    return this.rows("SELECT * FROM scores WHERE guest=? AND season=?",guest,id)[0] || null;
+  }
+  standings(guest,id,now,mine = this.score(guest,id)) {
     const season = mine ? JSON.parse(mine.progress) : newSeason(id);
-    const rows = this.rows(`SELECT guest,name,avatar,rp FROM scores WHERE season=?
+    const rows = this.rows(`SELECT guest,name,avatar,rp,progress FROM scores WHERE season=?
       ORDER BY rp DESC,reached,guest LIMIT 101`,id);
     const cutoff = rows.filter(row => row.guest !== guest)[99]?.rp || 0;
     const place = this.place(mine);
@@ -38,17 +50,35 @@ export class FishingBoard {
     const closed = this.rows("SELECT * FROM scores WHERE guest=? AND season<? ORDER BY season DESC",guest,id)
       .map(row => ({id:row.season,rp:row.rp,landed:JSON.parse(row.progress).landed,place:this.place(row)}));
     return {now,season,place,cutoff,closed,
-      board:board.map(({guest:key,name,avatar,rp},i) =>
-        ({self:key === guest,place:key === guest ? place : i+1,name,avatar,rp}))};
+      board:board.map(({guest:key,name,avatar,rp,progress},i) => {
+        const self = key === guest;
+        const raw = self ? season : JSON.parse(progress);
+        const record = readSeason(raw);
+        const stats = record && publicSeasonStats(record);
+        if (stats && raw.showcase) {
+          const {rod,skin,heaviest} = raw.showcase;
+          Object.assign(stats,publicGear(rod,skin),{heaviest:publicCatch(heaviest)});
+        }
+        return {self,place:self ? place : i+1,name,avatar,rp,stats};
+      })};
   }
   submit(action,guest,data,now) {
     const id = seasonId(now);
     const name = cleanPlayerName(data.name) || "นักตกปลา " + guest.slice(0,6).toUpperCase();
     const avatar = portraits.some(p => p.id === data.avatar) ? data.avatar : "angler";
     if (action === "board") {
-      this.sql.exec(`UPDATE scores SET name=?,avatar=? WHERE guest=? AND season=?
-        AND (name<>? OR avatar<>?)`,name,avatar,guest,id,name,avatar);
-      return this.standings(guest,id,now);
+      const mine = this.score(guest,id);
+      if (mine) {
+        const season = JSON.parse(mine.progress);
+        updateShowcase(season,data.showcase);
+        const progress = JSON.stringify(season);
+        if (name !== mine.name || avatar !== mine.avatar || progress !== mine.progress) {
+          this.sql.exec("UPDATE scores SET name=?,avatar=?,progress=? WHERE guest=? AND season=?",
+            name,avatar,progress,guest,id);
+          Object.assign(mine,{name,avatar,progress});
+        }
+      }
+      return this.standings(guest,id,now,mine);
     }
     const [record] = this.rows("SELECT * FROM attempts WHERE guest=?",guest);
     const prior = record && JSON.parse(record.data);
@@ -87,11 +117,12 @@ export class FishingBoard {
     if (action !== "land" || !prior || data.proof?.ticket !== prior.id) return {error:"ticket"};
     if (record.receipt) return {...this.standings(guest,id,now),credit:JSON.parse(record.receipt)};
     if (replay(data.proof)?.outcome !== "caught") return {error:"battle"};
-    const [mine] = this.rows("SELECT * FROM scores WHERE guest=? AND season=?",guest,id);
+    const mine = this.score(guest,id);
     const season = mine ? JSON.parse(mine.progress) : newSeason(id);
     const place = this.place(mine);
     const before = rankStage(season.rp,place);
     const credit = creditCatch(season,prior.fish,now,place);
+    updateShowcase(season,data.showcase,prior);
     this.sql.exec("INSERT OR REPLACE INTO scores VALUES(?,?,?,?,?,?,?)",
       guest,id,season.rp,now,name,avatar,JSON.stringify(season));
     const result = this.standings(guest,id,now);
