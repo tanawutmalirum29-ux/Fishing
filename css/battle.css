@@ -83,7 +83,7 @@ body:not([data-page="game"]) #clubHeader nav a[href="#game"][data-fishing="reeli
   display: grid; grid-template-columns: auto minmax(0,1fr) 4ch;
   align-items: center; gap: 5px; width: 100%; color: #d6e7ef; font-size: inherit;
 }
-.catch-progress { grid-template-columns: 6ch minmax(0,1fr) 4ch; }
+.catch-progress { grid-template-columns: 50px minmax(0,1fr) 4ch; }
 .catch-progress progress { width: 100%; height: 7px; min-width: 0; }
 .catch-progress b, .tension b { text-align: right; font: 700 11px/1 var(--mono); white-space: nowrap; }
 .catch-progress b, .tension.green b { color: var(--green); }

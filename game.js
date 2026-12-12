@@ -559,7 +559,7 @@ let battlePress = false;
 const interactive = 'a,button,input,select,textarea,label,summary,[contenteditable],[role="button"],[role="link"],[role="slider"],[role="combobox"],[role="tab"],dialog';
 function reelTarget(target) {
   return target instanceof Element && battleActive() &&
-    (button.contains(target) || !target.closest(interactive));
+    (button.contains(target) || target.closest("#fishBattleHud") || !target.closest(interactive));
 }
 // Prevent WebKit long-press callouts only on reel targets.
 document.addEventListener("touchstart", event => {
