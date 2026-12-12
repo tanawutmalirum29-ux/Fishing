@@ -205,6 +205,7 @@ html[data-motion="low"] #battleFlash { animation: none; }
   .catch-label, .catch-reveal > div > span:last-child { font-size: clamp(10px,3.5cqw,12px); }
   .landed-art { width: clamp(36px,16cqw,62px); height: 42px; flex: none; }
   #fishBattleHud { --hud-width: clamp(150px,38cqw,190px); font-size: 11px; gap: 4px; }
+  #fishHealthCue { font-size: 14px; }
 }
 @container water (height < 210px) {
   #fishBattleHud { bottom: max(calc(100% - var(--fish-y,73%) + 7px),36px); padding: 3px 5px; font-size: 10px; gap: 3px; }

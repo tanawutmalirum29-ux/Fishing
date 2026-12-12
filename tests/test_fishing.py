@@ -283,8 +283,13 @@ class FishingFlows(unittest.TestCase):
         # Network and save locks run outside the paused animation clock.
         # Start advancing the cast only after bait has been charged.
         expect(page.locator("#scene")).to_have_attribute("data-state", "casting")
-        page.clock.run_for(1700)
+        page.clock.run_for(600)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "waiting")
+        page.locator("#helpButton").click(force=True)
+        expect(page.locator("#clubDialog")).to_be_visible()
+        page.clock.run_for(1100)
         expect(page.locator("#scene")).to_have_attribute("data-state", "reeling")
+        expect(page.locator("#clubDialog")).not_to_be_visible()
         scene = page.locator("#scene").bounding_box()
         page.mouse.move(scene["x"]+scene["width"]*.25, scene["y"]+scene["height"]*.45)
         page.mouse.down()
