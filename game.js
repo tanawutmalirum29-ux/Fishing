@@ -2,7 +2,7 @@ import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
 import { deadPricePercent, fishHP } from "./js/fish-rules.js";
 import { buffSchedule, compareGuideFish, fishAt, rarities, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
-import { beginCast, openRift, changeSave, claimAdminGift, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
+import { beginCast, openRift, changeSave, claimAdminGift, adminGiftPending, ADMIN_GIFT_POTIONS, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage, skinArt, skinHue } from "./js/equipment.js";
 import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
@@ -36,7 +36,7 @@ let pointer = null, key = null;
 let escapeReason = "";
 let frame = 0, lastTick = 0;
 let landedRank = null;
-let landedXP = 0;
+let landedXP = 0, landedPerfectPercent = 0;
 let landedAutoSale = 0;
 let stageTimer = 0;
 let sceneSelection = 0;
@@ -90,7 +90,7 @@ function setPhase(next) {
     case "escaping": title = "ปลากำลังหลุด"; hint = "บันทึกผลการเย่อ"; break;
     case "caught":
       title = "จับปลาได้แล้ว";
-      hint = (landedAutoSale > 0 ? `+${num(landedAutoSale)} G` : "เก็บเข้าคลังแล้ว") + ` · +${num(landedXP)} XP`;
+      hint = (landedAutoSale > 0 ? `+${num(landedAutoSale)} G` : "เก็บเข้าคลังแล้ว") + ` · +${num(landedXP)} XP${landedPerfectPercent ? ` (+${landedPerfectPercent}%)` : ""}`;
       break;
     case "escaped":
       title = escapeReason || "ปลาหลุดไปแล้ว";
@@ -224,6 +224,7 @@ async function settleBattle(outcome) {
   if (phase !== "reeling") return;
   // setPhase clears the battle before the save lock is acquired.
   const proof = battle.proof;
+  const perfects = battle.perfects;
   hooked = { ...hooked, hp: fishHP(battle) };
   const lifecycle = castLifecycle;
   if (outcome !== "caught") {
@@ -243,7 +244,7 @@ async function settleBattle(outcome) {
   setPhase("landing");
   let result;
   const foundBefore = discoveries(game.museum);
-  try { result = await finishCast(castAttempt.id, progressCatch, hooked.hp, proof); }
+  try { result = await finishCast(castAttempt.id, progressCatch, hooked.hp, proof, perfects); }
   catch (error) {
     console.warn("Could not finish cast", error);
     if (lifecycle !== castLifecycle) return;
@@ -262,6 +263,7 @@ async function settleBattle(outcome) {
   }
   landedAutoSale = result.autoSale;
   landedXP = result.xp;
+  landedPerfectPercent = result.perfectPercent;
   const completed = result.completed;
   const condition = hooked.hp ? `ปลาเป็น · ${hooked.hp} HP` : `ปลาตาย · ราคา ${deadPricePercent}%`;
   $("catchReveal").dataset.dead = String(!hooked.hp);
@@ -633,14 +635,16 @@ window.addEventListener("pageshow", event => {
 // Check independently of ranked play so new guests also get the gift.
 let checkingGift = false;
 async function checkGift() {
-  if (game.adminGift?.received || checkingGift || document.hidden) return;
+  if (!adminGiftPending() || checkingGift || document.hidden) return;
   checkingGift = true;
   try {
     const response = await fetch("./api/gift",{cache:"no-store",signal:AbortSignal.timeout(5000)});
     if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) return;
+    const previous = game.adminGift?.received;
     if (await claimAdminGift(await response.json())) {
       sound("reward");
-      toast("รับของขวัญแล้ว · ปลดล็อกอุปกรณ์ สกิน และรูปโปรไฟล์ครบชุด");
+      toast(previous ? "รับน้ำยาเพิ่มเติมแล้ว · ดูในกระเป๋า" :
+        `รับของขวัญแล้ว · อุปกรณ์ สกิน รูปโปรไฟล์ และน้ำยาชนิดละ ${ADMIN_GIFT_POTIONS} ขวด`);
     }
   } catch (error) {
     // A static build or a failed request has no effect on an existing save.

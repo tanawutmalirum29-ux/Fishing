@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createBattle } from "../js/battle.js";
 import { rods, lures } from "../js/equipment.js";
-import { catchXP, priceOf } from "../js/economy.js";
+import { catchXP, perfectXPPercent, priceOf } from "../js/economy.js";
 import { activeBoosts, discoveries, potions, POTION_MS, readBag, timeLeft } from "../js/items.js";
 import { expeditionFish } from "../js/fish-data.js";
 import { drawFish, fishingOdds, fishingPool, simulationBuff } from "../js/locations.js";
@@ -70,11 +70,24 @@ const landed = await save.finishCast(retry.id);
 assert.equal(await save.finishCast(retry.id),null);
 const { boosts, ...plain } = landed.fish;
 assert.equal(landed.xp, Math.ceil(catchXP(plain)*1.5));
+assert.equal(landed.perfectXP,0);
+assert.equal(landed.perfectPercent,0);
+for (const n of [0,1,2,3,6,7,100]) {
+  const base = catchXP(landed.fish);
+  assert.equal(perfectXPPercent(n),Math.min(n,6)*5);
+  assert.equal(catchXP(landed.fish,n),base+Math.ceil(base*Math.min(n,6)*5/100));
+}
+for (const invalid of [-1,1.5,NaN,Infinity,"6",null])
+  assert.equal(catchXP(landed.fish,invalid),catchXP(landed.fish));
 assert.equal(priceOf(landed.fish), priceOf(plain)*1.25);
 const ordinary = await save.beginCast("river");
 assert.equal(ordinary.fish.boosts,undefined);
 assert.equal(ordinary.snapshot.luck,0);
-await save.finishCast(ordinary.id);
+const skilled = await save.finishCast(ordinary.id,undefined,100,null,2);
+assert.equal(skilled.perfectPercent,10);
+assert.equal(skilled.perfectXP,Math.ceil(catchXP(skilled.fish)*.10));
+assert.equal(skilled.xp,catchXP(skilled.fish)+skilled.perfectXP);
+assert.equal(await save.finishCast(ordinary.id,undefined,100,null,6),null);
 // A potion used now cannot reprice previously stored catches.
 await save.changeSave(s => { s.money = 1000; s.bag.items.money = 1; });
 assert.ok(await save.usePotion("money"));
@@ -86,7 +99,9 @@ await save.configureAutoSell({enabled:true,maxRarity:"cosmic"});
 const gold = save.game.money;
 const auto = await save.beginCast("river");
 now += POTION_MS;
-const sold = await save.finishCast(auto.id);
+const sold = await save.finishCast(auto.id,undefined,100,null,99);
+assert.equal(sold.perfectPercent,30);
+assert.equal(sold.xp,catchXP(sold.fish)+Math.ceil(catchXP(sold.fish)*.30));
 assert.equal(sold.autoSale,priceOf({...auto.fish,boosts:[]}) * 1.25);
 assert.equal(save.game.money, gold + sold.autoSale);
 assert.equal(save.game.inventory.length,0);
@@ -193,7 +208,9 @@ assert.equal(granted.tackle.bait,11127);
 assert.equal(granted.rankWallet.tickets,5);
 assert.ok(granted.rankWallet.pearl);
 assert.equal(granted.money,125555);
-assert.deepEqual(granted.bag.items,{money:4,xp:1,weight:3,luck:3});
+assert.deepEqual(granted.bag.items,{money:1003,xp:1000,weight:1002,luck:1002});
+assert.equal(granted.adminGift.potionQuantity,1000);
+assert.equal(save.adminGiftPending(),false);
 assert.deepEqual(granted.bag.claimed,[1,3,6]);
 assert.equal(granted.season.rp,0);
 assert.deepEqual(granted.museum,{});
@@ -205,6 +222,38 @@ assert.equal(await save.claimAdminGift({...gift,season:1}),false);
 other.refreshGame();
 assert.equal(other.game.anglerProfile.avatar,"tide");
 assert.equal(other.game.tackle.bait,11127);
-assert.equal(other.game.bag.items.xp,undefined);
+assert.equal(other.game.bag.items.xp,999);
 assert.equal(other.game.rankWallet.tickets,5);
-console.log("PASS permanent gift, tab races, old rewards, switch-off and no refills");
+// A previously redeemed save is entitled to 999 extra bottles per type,
+// even if its original bottles have all been consumed. Never re-grant gear.
+localStorage.setItem("gameData",JSON.stringify({
+  money:321, tackle:{bait:17}, bag:{items:{xp:2},claimed:[1,3,6]},
+  rankWallet:{tickets:2}, adminGift:{received:true,receivedAt:now-1000,season:0,portraits:["tide"]}
+}));
+save.refreshGame();
+assert.equal(save.adminGiftPending(),true);
+assert.equal(await save.claimAdminGift({available:false}),false);
+const topups = await Promise.all([save.claimAdminGift(gift),other.claimAdminGift(gift)]);
+assert.deepEqual(topups.sort(),[false,true]);
+save.refreshGame();
+assert.deepEqual(save.game.bag.items,{money:999,xp:1001,weight:999,luck:999});
+assert.deepEqual(save.game.adminGift.portraits,["tide"]);
+assert.equal(save.game.adminGift.potionQuantity,1000);
+assert.equal(save.game.money,321);
+assert.equal(save.game.tackle.bait,17);
+assert.equal(save.game.rankWallet.tickets,2);
+assert.equal(save.adminGiftPending(),false);
+assert.equal(await save.claimAdminGift({...gift,season:1}),false);
+// A save already credited with ten bottles only gets the remaining 990.
+localStorage.setItem("gameData",JSON.stringify({
+  money:321,tackle:{bait:17},bag:{items:{xp:2},claimed:[1,3,6]},
+  rankWallet:{tickets:2},adminGift:{received:true,receivedAt:now-1000,season:0,potionQuantity:10,portraits:["tide"]}
+}));
+save.refreshGame();
+assert.equal(await save.claimAdminGift(gift),true);
+assert.deepEqual(save.game.bag.items,{money:990,xp:992,weight:990,luck:990});
+assert.equal(save.game.adminGift.potionQuantity,1000);
+assert.equal(await other.claimAdminGift(gift),false);
+assert.equal(other.game.money,321);
+assert.equal(other.game.rankWallet.tickets,2);
+console.log("PASS 1000-bottle admin gift, potion-only legacy top-up, tab races, switch-off and no refills");

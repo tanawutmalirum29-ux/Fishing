@@ -524,7 +524,9 @@ class ScreenLayouts(unittest.TestCase):
               <strong>จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์</strong>
               <span>จักรวาล · 166,650 กก. · สายรุ้ง</span></div>`;
             document.querySelector('#fishHealthValue').textContent = '100 HP';
-            document.querySelector('#battleFlash').textContent = 'สายจะขาด!';
+            document.querySelector('#fishHealthCue').textContent = 'ค่อยดึง';
+            document.querySelector('#battleFlash').textContent = 'PERFECT!';
+            document.querySelector('#battleFlash').dataset.tone = 'perfect';
             await document.fonts.ready;
         }""")
         expect(self.page.locator("#dockBoosts time")).to_have_count(4)
@@ -568,6 +570,9 @@ class ScreenLayouts(unittest.TestCase):
                                 const hp = box('#fishHealth');
                                 if (hp.left<scene.left || hp.right>scene.right || hp.bottom>scene.bottom)
                                     issues.push('HP outside scene');
+                                const cue = box('#fishHealthCue'), value = box('#fishHealthValue');
+                                if (cue.left < hp.left || cue.right > value.left || value.right > hp.right)
+                                    issues.push('HP guidance clipped or overlapping');
                             }
                         }
                     }

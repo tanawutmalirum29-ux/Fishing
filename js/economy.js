@@ -11,7 +11,10 @@ export function priceOf(fish) {
   const condition = fishHP(fish) === 0 ? deadPricePercent / 100 : 1;
   return base * Math.max(0, Number(fish.weight) || 0) ** exponent * multiplier * condition;
 }
-export function catchXP(fish) {
+export function perfectXPPercent(perfects = 0) {
+  return Number.isSafeInteger(perfects) && perfects > 0 ? Math.min(6, perfects) * 5 : 0;
+}
+export function catchXP(fish, perfects = 0) {
   const multiplier = { common: 4, rare: 3, epic: 2 }[fish.rarity] || 1;
   // Keep the early curve. Above 2 t the reward still increases with the
   // actual catch weight, with a continuous slope at the transition.
@@ -19,5 +22,7 @@ export function catchXP(fish) {
   const weightForXP = fish.weight <= threshold ? fish.weight
     : 2 * Math.sqrt(threshold * fish.weight) - threshold;
   const xp = Math.max(1, Math.floor(weightForXP * 0.5)) * multiplier;
-  return Math.ceil(xp * (1 + boostBonus(fish.boosts, "xp") / 100));
+  const base = Math.ceil(xp * (1 + boostBonus(fish.boosts, "xp") / 100));
+  // Award on landing only; apply to catch XP, not quest XP or rank points.
+  return base + Math.ceil(base * perfectXPPercent(perfects) / 100);
 }
