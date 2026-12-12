@@ -494,7 +494,14 @@ class ScreenLayouts(unittest.TestCase):
                     for (const [a,b] of [['.scene-toolbar','#catchReveal'],['#catchReveal','.dock-outfit'],
                                         ['#phaseTitle','#phaseHint'],['#phaseHint','#actionButton']]) {
                         const x = box(a), y = box(b);
-                        if (x.bottom > y.top + 1 && x.right > y.left + 1) issues.push(a+' overlaps '+b);
+                        // Rectangle intersection must be symmetric: in the compact
+                        // landscape console the hint is BELOW the action button.
+                        // Keep the 1px subpixel allowance, but test all four edges.
+                        const overlapX = Math.min(x.right,y.right) - Math.max(x.left,y.left);
+                        const overlapY = Math.min(x.bottom,y.bottom) - Math.max(x.top,y.top);
+                        if (overlapX > 1 && overlapY > 1) issues.push(a+' overlaps '+b+' '+JSON.stringify({
+                            a:[x.left,x.top,x.width,x.height], b:[y.left,y.top,y.width,y.height]
+                        }));
                     }
                     for (const sel of ['#phaseHint','#catchReveal','#dockBaitLink','#phaseTitle']) {
                         const node = el(sel);

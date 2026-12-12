@@ -164,6 +164,11 @@ class SinglePageNavigation(unittest.TestCase):
         self.page.locator('nav a[href="#storage"]').click()
         expect(self.page.locator("#search")).to_have_value("ปลากระดี่")
         self.page.locator('nav a[href="#game"]').click()
+        # hashchange is asynchronous. Do not freeze the clock or force-click
+        # the retained, hidden fishing screen before the route has mounted.
+        expect(self.page.locator("body")).to_have_attribute("data-page", "game")
+        expect(self.page.locator("#actionButton")).to_be_visible()
+        expect(self.page.locator("#actionButton")).to_be_enabled()
         # Drive the cast clock explicitly so slow CI cannot reach the bite
         # before the navigation and filter assertions run.
         start = datetime.now(timezone.utc)
@@ -172,6 +177,7 @@ class SinglePageNavigation(unittest.TestCase):
         self.page.locator("#actionButton").click(force=True)
         expect(self.page.locator("#scene")).to_have_attribute("data-state", "casting")
         self.page.locator('nav a[href="#storage"]').click(force=True)
+        self.page.clock.run_for(32)
         expect(self.page.locator("body")).to_have_attribute("data-page", "storage")
         expect(self.page.locator("#search")).to_have_value("ปลากระดี่")
         self.page.clock.run_for(1700)
