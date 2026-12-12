@@ -39,6 +39,8 @@ function hint(b) {
 export function resetBattleView() {
   health.hidden = true;
   $("lineEnd").style.removeProperty("transform");
+  scene.style.removeProperty("--fish-x");
+  scene.style.removeProperty("--fish-y");
   delete scene.dataset.move;
   button.removeAttribute("aria-pressed");
   delete button.dataset.ease;
@@ -76,6 +78,8 @@ export function battleView(b, splash) {
       const shake = !reduced && (warning || rush) ? Math.sin(b.time*76)*.011 : 0;
       poseRod("reeling", b.tension, { x,y,shake, direction:b.direction, tier:b.tier });
       $("lineEnd").style.transform = `translate(${percent(x)},${percent(y)})`;
+      scene.style.setProperty("--fish-x", percent(x));
+      scene.style.setProperty("--fish-y", percent(y));
       track.style.setProperty("--start", percent(b.greenStart));
       track.style.setProperty("--end", percent(b.greenEnd));
     }

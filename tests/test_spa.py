@@ -157,8 +157,10 @@ class SinglePageNavigation(unittest.TestCase):
         self.page.locator('[data-water="lava"]').click()
         expect(self.page.locator("#waterName")).to_have_text("ลาวา")
         self.page.locator("#actionButton").click()
-        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
         self.page.locator('nav a[href="#storage"]').click()
+        expect(self.page.locator("body")).to_have_attribute("data-page", "storage")
+        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
+        expect(self.page.locator('nav a[href="#game"]')).to_have_attribute("data-fishing","reeling")
         expect(self.page.locator("body")).to_have_attribute("data-page", "storage")
         self.page.locator("#search").fill("ปลากระดี่")
         self.page.locator('nav a[href="#museum"]').click()
@@ -171,6 +173,47 @@ class SinglePageNavigation(unittest.TestCase):
         self.assertEqual(
             self.page.evaluate("document.querySelectorAll('#clubHeader').length"), 1
         )
+
+    def test_deployed_update_waits_for_active_cast_and_preserves_save(self):
+        page = self.page
+        current, latest = "a" * 64, "b" * 64
+        deployed = {"version": current}
+        shell = (ROOT / "index.html").read_text(encoding="utf-8")
+
+        def serve_shell(route):
+            route.fulfill(status=200, content_type="text/html; charset=utf-8",
+                          body=shell.replace('name="game-build" content="dev"',
+                                             'name="game-build" content="' + deployed["version"] + '"'))
+
+        def serve_version(route):
+            route.fulfill(status=200, content_type="application/json",
+                          headers={"Cache-Control": "no-store"}, body=json.dumps(deployed))
+
+        page.route("**/index.html*", serve_shell)
+        page.route("**/version.json", serve_version)
+        with page.expect_response("**/version.json"):
+            self.open_game()
+        self.assertEqual(page.locator('meta[name="game-build"]').get_attribute("content"), current)
+        before = page.evaluate("JSON.parse(localStorage.getItem('gameData')).tackle.bait")
+        page.locator("#actionButton").click()
+        page.locator('nav a[href="#bag"]').click()
+        expect(page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
+        deployed["version"] = latest
+        with page.expect_response("**/version.json"):
+            page.evaluate("window.dispatchEvent(new Event('focus'))")
+        # The update is known, but the offscreen fish remains paused.
+        page.wait_for_timeout(2300)
+        expect(page.locator("body")).to_have_attribute("data-page", "bag")
+        expect(page.locator("#scene")).to_have_attribute("data-state", "reeling")
+        self.assertEqual(page.locator('meta[name="game-build"]').get_attribute("content"), current)
+        # After returning, let the line go slack naturally; reload only after
+        # escapeCast has persisted and the result has been shown briefly.
+        page.locator('nav a[href="#game"]').click()
+        page.wait_for_url("**/index.html?build=" + latest + "#game", timeout=15000)
+        expect(page.locator('meta[name="game-build"]')).to_have_attribute("content", latest)
+        expect(page.locator("#actionButton")).to_be_enabled()
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('gameData')).tackle.bait"), before - 1)
+        self.assertEqual(page.evaluate("JSON.parse(localStorage.getItem('gameData')).totalCasts.value"), 0)
 
     def test_legacy_bookmarks_redirect_to_the_same_shell(self):
         for route in ["shop", "storage", "museum", "tournament"]:

@@ -76,6 +76,15 @@ if (["localhost","127.0.0.1"].includes(new URL(base).hostname)) {
 }
 // All six screens share the same HTML document.
 const shell = await (await fetch(base + "/index.html")).text();
+const manifest = await fetch(base + "/version.json", {cache:"no-store"});
+assert.equal(manifest.status,200);
+assert.match(manifest.headers.get("content-type") || "", /application\/json/);
+assert.match(manifest.headers.get("cache-control") || "", /no-store/);
+const {version} = await manifest.json();
+assert.match(version,/^[a-f0-9]{64}$/);
+assert.ok(shell.includes('<meta name="game-build" content="' + version + '">'));
+const refreshed = await (await fetch(base + "/?build=" + version)).text();
+assert.ok(refreshed.includes('<meta name="game-build" content="' + version + '">'));
 for (const view of ["shop", "bag", "storage", "museum", "tournament"]) {
   assert.ok(shell.includes('id="screen-' + view + '"'),
     "The app shell must embed the " + view + " template");

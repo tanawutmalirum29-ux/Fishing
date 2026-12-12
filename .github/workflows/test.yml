@@ -23,6 +23,7 @@ jobs:
       - name: Check published files
         run: |
           test -f dist/index.html
+          test -f dist/version.json
           test -f dist/shop.html
           test -f dist/storage.html
           test -f dist/museum.html
@@ -93,6 +94,8 @@ jobs:
         run: node scripts/test-tackle.mjs
       - name: Check bag purchases, timers, gear sets and expedition rewards
         run: node scripts/test-bag.mjs
+      - name: Check safe automatic updates
+        run: node scripts/test-auto-update.mjs
       - name: Check Fish Battle controls, counters and tier durations
         run: node scripts/test-battle.mjs
       - name: Check season rewards, tickets and resumable catches

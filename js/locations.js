@@ -51,7 +51,7 @@ export function sceneUrl(id) {
   return new URL("../assets/scenes/" + waterById(id).id + ".webp", import.meta.url).href;
 }
 
-const baseRates = [40.9, 35.19, 15.9, 5, 2.9, 100.1, 100.01];
+const baseRates = [40.9, 35.19, 15.9, 5, 2.9, 0.1, 0.01];
 // Relative weights, NOT percentages. Each successive tier has a
 // nondecreasing likelihood ratio by rarity (also for clocktower).
 export const buffRates = Object.freeze([
