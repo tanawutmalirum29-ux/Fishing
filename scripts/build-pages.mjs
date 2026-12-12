@@ -1,4 +1,6 @@
-import { access, cp, mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { access, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,4 +43,31 @@ for (const line of redirects.trim().split(/\r?\n/)) {
   if (!pages.includes(target.slice(1))) throw new Error(`Unknown redirect destination: ${target}`);
 }
 
-console.log(`Cast Club single-page app is ready in dist/ (${pages.length} HTML pages).`);
+// Derive one stable identifier from the actual deploy contents, including
+// Worker-only changes. Never depend on a manually maintained version number.
+const digest = createHash('sha256');
+async function hashDirectory(directory, prefix = '') {
+  const entries = await readdir(directory, { withFileTypes: true });
+  entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  for (const entry of entries) {
+    const file = join(directory, entry.name);
+    const relative = prefix + entry.name;
+    if (entry.isDirectory()) await hashDirectory(file, relative + '/');
+    else if (entry.isFile()) {
+      const fileDigest = createHash('sha256');
+      for await (const chunk of createReadStream(file)) fileDigest.update(chunk);
+      digest.update(relative + '\0' + fileDigest.digest('hex') + '\n');
+    }
+  }
+}
+await hashDirectory(output, 'site/');
+await hashDirectory(join(root, 'worker'), 'worker/');
+digest.update(await readFile(join(root, 'wrangler.jsonc')));
+const version = digest.digest('hex');
+const index = join(output, 'index.html');
+const marker = '<meta name="game-build" content="dev">';
+const shell = await readFile(index, 'utf8');
+if (shell.split(marker).length !== 2) throw new Error('Missing unique game-build marker');
+await writeFile(index, shell.replace(marker, '<meta name="game-build" content="' + version + '">'));
+await writeFile(join(output, 'version.json'), JSON.stringify({ version }) + '\n');
+console.log(`Cast Club single-page app is ready in dist/ (${pages.length} HTML pages, build ${version.slice(0,12)}).`);

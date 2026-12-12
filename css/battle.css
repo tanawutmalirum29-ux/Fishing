@@ -3,7 +3,7 @@
 .play-console {
   display: grid;
   grid-template-columns: minmax(0,1fr) clamp(165px,26cqw,280px);
-  grid-template-rows: 23px 36px;
+  grid-template-rows: 28px 36px;
   grid-template-areas: "state action" "hint action";
   align-items: center;
   column-gap: clamp(10px,2.2cqw,26px);
@@ -13,6 +13,8 @@
 .session-line { grid-area: state; min-width: 0; gap: 6px; }
 .session-state, .session-state strong, .play-console .hint { min-width: 0; }
 .session-state strong, .play-console .retry { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Thai ascenders and descenders can extend beyond a tight line box in Firefox. */
+.session-state strong { display: block; line-height: 1.5; padding-block: 1px; }
 .state-dot { flex: none; }
 .play-console .retry { flex: 0 1 auto; max-width: 58%; min-width: 0; margin: 0; padding-block: 2px; font-size: 12px; }
 .play-console .hint {
@@ -159,24 +161,25 @@ html[data-motion="low"] #battleFlash { animation: none; }
 @container (width < 580px) {
   .play-console {
     grid-template-columns: minmax(0,1fr);
-    grid-template-rows: 22px 30px 38px;
+    grid-template-rows: 27px 32px 38px;
     grid-template-areas: "state" "hint" "action";
     row-gap: 0; padding: 4px 9px 6px;
   }
   .play-console .cast-btn { height: 36px; font-size: clamp(12px,4.5cqw,16px); gap: 6px; }
   .play-console .cast-btn kbd, .cast-key { display: none; }
-  .session-state strong { font-size: clamp(12px,4.5cqw,16px); line-height: 1.2; }
+  .session-state strong { font-size: clamp(12px,4.5cqw,16px); }
   .play-console .hint { font-size: clamp(10px,3.5cqw,12px); }
   .play-console .retry { font-size: 11px; }
 }
 @media (max-height: 510px) {
-  .play-console { grid-template-rows: 20px 30px; padding-block: 4px 5px; }
+  .play-console { grid-template-rows: 26px 30px; padding-block: 4px 5px; }
+  .session-state strong { font-size: clamp(12px,3.7cqw,15px); }
   .play-console .cast-btn { height: 34px; font-size: clamp(12px,4.5cqw,14px); }
   .play-console .hint { font-size: 11px; }
   @container (width < 580px) {
     /* Allow two complete reward lines and Thai font ascenders even at
        320x480. Explicit gaps keep the cast target clear of the text. */
-    .play-console { grid-template-rows: 22px 32px 36px; row-gap: 2px; }
+    .play-console { grid-template-rows: 26px 32px 36px; row-gap: 2px; }
     .play-console .cast-btn { height: 32px; }
   }
 }

@@ -1,13 +1,15 @@
 // One document, one header and one audio graph for every Cast Club screen.
 // Screen markup is bundled into index.html; only the active view is mounted,
 // preventing duplicate IDs while preserving filters and in-progress fishing.
-import "../game.js";
+import { canReloadGame } from "../game.js";
+import { startAutoUpdate } from "./auto-update.js";
 import { collection } from "./collection.js";
 import { initShop } from "./shop.js";
 import { initBag } from "./bag.js";
 import { initTournament } from "../tournament.js";
 import { initUI, closePanel, setActivePage } from "./ui.js";
-import { saveReady } from "./save.js";
+import { saveReady, saveWritesPending } from "./save.js";
+import { toast } from "./ui.js";
 
 initUI();
 await saveReady;
@@ -92,3 +94,4 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) requestAnimationFrame(() => controllers.get(active)?.activate?.());
 });
 openRoute();
+startAutoUpdate({ canReload: () => canReloadGame() && !saveWritesPending() && !dialog.open && !document.querySelector('.club-select-menu[open]'), notify: toast });

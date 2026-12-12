@@ -59,6 +59,11 @@ function preloadScene(id) {
   return promise;
 }
 const idle = () => ["ready","caught","escaped"].includes(phase);
+let phaseChangedAt = performance.now();
+export function canReloadGame() {
+  return idle() && !changingScene && !checkingGift && pointer === null && key === null
+    && performance.now() - phaseChangedAt >= 1800;
+}
 
 function setPhase(next) {
   if (phase === "reeling" && next !== phase) {
@@ -67,6 +72,7 @@ function setPhase(next) {
     releaseControls();
     battle = renderBattle = null;
   }
+  if (phase !== next) phaseChangedAt = performance.now();
   phase = next;
   missingBait = 0;
   missingBaitRod = null;

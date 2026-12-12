@@ -499,7 +499,7 @@ class ScreenLayouts(unittest.TestCase):
                     for (const sel of ['#phaseHint','#catchReveal','#dockBaitLink','#phaseTitle']) {
                         const node = el(sel);
                         if (node.scrollWidth > node.clientWidth+2 || node.scrollHeight > node.clientHeight+2)
-                            issues.push(sel+' clipped');
+                            issues.push(sel+' clipped '+JSON.stringify({width:node.clientWidth,scrollWidth:node.scrollWidth,height:node.clientHeight,scrollHeight:node.scrollHeight,lineHeight:getComputedStyle(node).lineHeight}));
                     }
                     return [issues, ['#phaseTitle','#catchReveal strong','.dock-outfit','#actionButton']
                         .map(s => parseFloat(getComputedStyle(el(s)).fontSize))];
