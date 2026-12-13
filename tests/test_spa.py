@@ -206,12 +206,22 @@ class SinglePageNavigation(unittest.TestCase):
 
         page.route("**/index.html*", serve_shell)
         page.route("**/version.json", serve_version)
+        # The battle advances by capped animation frames. Drive those frames
+        # explicitly so a slow WebKit runner cannot stretch the fight past the
+        # navigation timeout or bite before the bag has opened.
+        start = datetime.now(timezone.utc)
+        page.clock.install(time=start)
+        page.clock.pause_at(start + timedelta(seconds=5))
         with page.expect_response("**/version.json"):
             self.open_game()
         self.assertEqual(page.locator('meta[name="game-build"]').get_attribute("content"), current)
         before = page.evaluate("JSON.parse(localStorage.getItem('gameData')).tackle.bait")
-        page.locator("#actionButton").click()
-        page.locator('nav a[href="#bag"]').click()
+        page.locator("#actionButton").click(force=True)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "casting")
+        page.locator('nav a[href="#bag"]').click(force=True)
+        page.clock.run_for(32)
+        expect(page.locator("body")).to_have_attribute("data-page", "bag")
+        page.clock.run_for(1700)
         expect(page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
         deployed["version"] = latest
         with page.expect_response("**/version.json"):
@@ -221,7 +231,15 @@ class SinglePageNavigation(unittest.TestCase):
         expect(page.locator("body")).to_have_attribute("data-page", "game")
         expect(page.locator("body")).to_have_attribute("data-fishing-locked", "")
         self.assertEqual(page.locator('meta[name="game-build"]').get_attribute("content"), current)
-        # Let the line go slack naturally; reload only after the escape is saved.
+        # Let the line go slack. Resolve and persist the escape before
+        # resuming real time for the idle interval and document navigation.
+        for _ in range(12):
+            if page.locator("#scene").get_attribute("data-state") != "reeling":
+                break
+            page.clock.run_for(500)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "escaped")
+        self.assertEqual(page.locator('meta[name="game-build"]').get_attribute("content"), current)
+        page.clock.resume()
         page.wait_for_url("**/index.html?build=" + latest + "#game", timeout=15000)
         expect(page.locator('meta[name="game-build"]')).to_have_attribute("content", latest)
         expect(page.locator("#actionButton")).to_be_enabled()

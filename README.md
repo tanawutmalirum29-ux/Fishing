@@ -31,7 +31,7 @@ Optional Google sign-in uses the Firebase configuration in `auth.js`. That confi
 
 ## Fish Battle
 
-Hold the action button or Space to pull. Release to reduce tension and let the fish swim back. Progress reaches 100% for a catch. The right side of the striped green band gives the fastest pull. Above 90% tension the line can break, and below 12% the fish can slip off. A red bar shows how much of the grace period has elapsed. Open a dialog or another game screen to pause the fight. The ticketed sea's real-time expiry still applies.
+Hold the action button or Space to pull. Release to reduce tension and let the fish swim back. Progress reaches 100% for a catch. The right side of the striped green band gives the fastest pull. Above 90% tension the line can break, and below 12% the fish can slip off. A red bar shows how much of the grace period has elapsed. Browse other screens while casting or waiting. A bite closes any open panel, returns to the dock and locks navigation until the catch or escape has been saved. During a fight you can hold anywhere on the game screen to reel. The ticketed sea's real-time expiry still applies.
 
 The fish guide shows each species’ fighting style. Dashers give a brief warning before a surge. Power fish resist steadily and give longer openings when tired. A feint looks like a rest, but pulling hard during it increases the next surge. Cosmic bosses cycle through all three patterns and fight harder near shore. For a **Perfect Counter**, release during the warning, stay released through the surge and pull as soon as the fish rests. The extra progress has no direct effect on season scores.
 
