@@ -293,6 +293,41 @@ class ScreenLayouts(unittest.TestCase):
                 self.assert_fits(COMMON + CONTROLS["shop.html"])
                 self.assertEqual(grid.evaluate("el => el.scrollLeft"), 0)
 
+    def test_shop_tabs_and_lure_art_stay_aligned(self):
+        self.page.goto(self.url + "#shop/lure")
+        tabs = self.page.locator(".shop-tabs button")
+        expect(tabs).to_have_count(5)
+        self.page.evaluate("document.fonts.ready")
+        for size in [(360, 800), (320, 568), (390, 844), (568, 320), (1280, 720)]:
+            with self.subTest(size=size):
+                self.resize(*size)
+                positions = []
+                for kind in ("bait", "boost", "lure"):
+                    self.page.locator(f'[data-kind="{kind}"]').click()
+                    expect(self.page.locator("#shopBait")).to_be_visible()
+                    positions.append(tabs.evaluate_all("""buttons => buttons.map(b => {
+                      const {x,y,width,height} = b.getBoundingClientRect();
+                      return [x,y,width,height];
+                    })"""))
+                self.assertEqual(positions[0], positions[1])
+                self.assertEqual(positions[0], positions[2])
+                cards = self.page.locator('#shopGrid [data-category="lure"]')
+                expect(cards).to_have_count(15)
+                metrics = cards.evaluate_all("""cards => cards.map(card => {
+                  const find = sel => card.querySelector(sel);
+                  const frame = find('.item-display'), img = find('.gear-art'), text = find('p');
+                  return [frame.clientWidth, frame.clientHeight, img.clientWidth, img.clientHeight,
+                    text.getBoundingClientRect().bottom - find('.shop-action').getBoundingClientRect().top];
+                })""")
+                *dimensions, overlaps = zip(*metrics)
+                self.assertLessEqual(max(overlaps), 1)
+                for dimension in dimensions:
+                    self.assertGreater(min(dimension), 0)
+                    self.assertLessEqual(max(dimension) - min(dimension), 1)
+                font = "el => parseFloat(getComputedStyle(el).fontSize)"
+                self.assertLess(self.page.locator('[data-product="eclipse"] p').evaluate(font),
+                                self.page.locator('[data-product="wood"] p').evaluate(font))
+
     def test_potion_shop_and_bag_at_all_viewports(self):
         self.page.goto(self.url + "#shop/boost")
         grid = self.page.locator("#shopGrid")
