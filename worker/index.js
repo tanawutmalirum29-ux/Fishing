@@ -1,6 +1,27 @@
 import { DurableObject } from "cloudflare:workers";
 import { seasonId } from "../js/rank-season.js";
 import { FishingBoard } from "./board.js";
+import { authRoute } from "./auth.js";
+
+// Each Google subject has its own SQLite-backed object, independent of ranked play.
+export class FishingSaves extends DurableObject {
+  constructor(ctx,env) {
+    super(ctx,env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec("CREATE TABLE IF NOT EXISTS saves (id INTEGER PRIMARY KEY, revision INTEGER, data TEXT)");
+  }
+  readSave() {
+    return this.sql.exec("SELECT revision, data FROM saves WHERE id=1").toArray()[0] || null;
+  }
+  writeSave(expected,data) {
+    // Synchronous Durable Object methods run without interleaved requests.
+    const save = this.readSave();
+    if (save?.data === data) return { revision:save.revision };
+    if ((save?.revision || 0) !== expected) return { conflict:true, save };
+    this.sql.exec("INSERT OR REPLACE INTO saves (id, revision, data) VALUES (1,?,?)",expected+1,data);
+    return { revision:expected+1 };
+  }
+}
 
 const json = (data,status=200) => Response.json(data,{
   status, headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}
@@ -18,6 +39,7 @@ export class FishingRanks extends DurableObject {
 export default {
   async fetch(request,env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/auth/")) return authRoute(request,env);
     if (url.pathname === "/api/gift") {
       if (request.method !== "GET") return json({error:"method"},405);
       // A dashboard switch controls availability. Never expose Worker bindings.

@@ -7,7 +7,7 @@ import { collection } from "./collection.js";
 import { initShop } from "./shop.js";
 import { initBag } from "./bag.js";
 import { initTournament } from "../tournament.js";
-import { initUI, closePanel, setActivePage, toast } from "./ui.js";
+import { initUI, closePanel, setActivePage, showWelcome, toast } from "./ui.js";
 import { saveReady, saveWritesPending } from "./save.js";
 
 initUI();
@@ -101,4 +101,5 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) requestAnimationFrame(() => controllers.get(active)?.activate?.());
 });
 openRoute();
+showWelcome();
 startAutoUpdate({ canReload: () => canReloadGame() && !saveWritesPending() && !dialog.open && !document.querySelector('.club-select-menu[open]'), notify: toast });

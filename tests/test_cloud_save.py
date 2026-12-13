@@ -85,12 +85,84 @@ class CloudSave(unittest.TestCase):
             body=SDK[route.request.url.split("/")[-1]], content_type="text/javascript",
             headers={"access-control-allow-origin": "*"}))
         self.page.goto(self.url)
+        self.page.locator("#guestPlay").click()
         self.page.locator("#profileButton").click()
         expect(self.page.locator("#googleLoginBtn")).to_be_in_viewport()
         expect(self.page.locator("#googleLoginBtn")).to_be_enabled()
 
     def cloud(self):
         return self.page.evaluate("JSON.parse(localStorage.getItem('gameSaves/angler'))")
+
+    def test_first_visit_guest_is_remembered_and_can_login_later(self):
+        self.page.goto(self.url)
+        guest = self.page.get_by_role("button", name="เข้าเล่นแบบผู้เล่นชั่วคราว")
+        expect(guest).to_be_visible()
+        self.page.evaluate("document.fonts.ready")
+        for width, height in [(280,653), (320,480), (360,800), (568,320), (1280,720)]:
+            with self.subTest(size=(width,height)):
+                self.page.set_viewport_size({"width": width, "height": height})
+                expect(guest).to_be_in_viewport(ratio=1)
+                expect(self.page.locator("#googleLoginBtn")).to_be_in_viewport(ratio=1)
+                self.assertTrue(self.page.locator("#dialogBody").evaluate(
+                    "el => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1"))
+        player = self.page.evaluate("JSON.parse(localStorage.gameData).playerId")
+        guest.click()
+        self.page.reload()
+        self.page.locator("#profileButton").click()
+        expect(self.page.locator("#googleLoginBtn")).to_be_visible()
+        self.assertEqual(player,self.page.evaluate("JSON.parse(localStorage.gameData).playerId"))
+        self.assertEqual(self.page.evaluate("localStorage['club.saveMode']"),"guest")
+
+    def test_worker_login_first_save_restore_and_sign_out(self):
+        state = {"user":None,"save":None}
+        endpoints = []
+
+        def auth(route):
+            path = route.request.url.split("/api/auth/")[1].split("?")[0]
+            endpoints.append(path)
+            if path == "session":
+                return route.fulfill(json={"enabled":True,"user":state["user"]})
+            if path == "google":
+                state["user"] = {"username":"Cast","uid":"account-a","email":"a@example.test"}
+                # WebKit cannot synthesize a 303 via Playwright routing.
+                return route.fulfill(content_type="text/html",
+                                     body='<script>location.replace("/?login=ok#shop")</script>')
+            if path == "logout":
+                state["user"] = None
+                return route.fulfill(json={"ok":True})
+            self.assertEqual(path,"save")
+            self.assertEqual(route.request.headers["x-cast-account"],"account-a")
+            if route.request.method == "GET":
+                return route.fulfill(body=json.dumps(state["save"]), content_type="application/json")
+            self.assertEqual(route.request.method,"PUT")
+            payload = route.request.post_data_json
+            self.assertEqual(payload["expected"], (state["save"] or {}).get("revision",0))
+            state["save"] = {"revision":payload["expected"]+1, "data":payload["data"]}
+            return route.fulfill(json={"revision":state["save"]["revision"]})
+
+        self.page.route("**/api/auth/**",auth)
+        self.page.goto(self.url)
+        self.page.locator("#googleLoginBtn").click()
+        self.page.wait_for_function("window.gameAuth?.state === 'synced'")
+        expect(self.page.locator("#clubDialog")).not_to_be_visible()
+        self.assertNotIn("login=", self.page.url)
+        self.assertIn("google",endpoints)
+        first = json.loads(state["save"]["data"])["progress"]
+        self.page.evaluate("""() => {
+          localStorage.removeItem('club.cloud.worker');
+          localStorage.removeItem('club.saveMode');
+          localStorage.removeItem('gameData');
+        }""")
+        self.page.reload()
+        self.page.once("dialog",lambda dialog: dialog.accept())
+        with self.page.expect_navigation():
+            self.page.locator("#useCloud").click()
+        self.page.locator("#profileButton").click()
+        expect(self.page.locator(".google-user")).to_have_text("a@example.test")
+        self.assertEqual(first["playerId"], self.page.evaluate("JSON.parse(localStorage.gameData).playerId"))
+        self.page.locator("#logoutBtn").click()
+        expect(self.page.locator("#googleLoginBtn")).to_be_visible()
+        self.assertIsNone(state["user"])
 
     def login(self):
         self.page.locator("#googleLoginBtn").click()
