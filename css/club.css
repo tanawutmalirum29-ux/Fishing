@@ -1108,12 +1108,12 @@ dialog:has(#profileEditor) { width: min(480px,calc(100% - 14px)); max-width: cal
 .profile-tabs button[aria-pressed="true"] { background: #245363; color: #fff; }
 #frameGrid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(4px,1.2vw,8px); }
 #frameGrid button {
-  aspect-ratio: auto; justify-items: center; align-content: center; grid-template-columns: minmax(0,1fr);
+  container-type: inline-size; aspect-ratio: auto; justify-items: center; align-content: center; grid-template-columns: minmax(0,1fr);
   gap: 3px; padding: 4px 0; border-radius: 12px; background: radial-gradient(ellipse at center,#254f65,#0c2234);
 }
 #frameGrid .portrait-badge { width: min(94%,18vmin,85px); }
 #frameGrid .portrait-badge[data-frame-id=""] img { width: 75%; height: 75%; }
-#frameGrid .rarity { font-size: clamp(10px,2.5vw,12px); padding-inline: .7em; }
+#frameGrid .rarity { font-size: clamp(10px,2.5vw,12px); padding-inline: 7px; gap: 2px; }
 #frameGrid [aria-pressed="true"] { background: #194946; }
 #frameGrid button:hover { border-color: var(--green); }
 #frameGrid button i { bottom: auto; top: -3px; }
@@ -1121,8 +1121,12 @@ dialog:has(#profileEditor) { width: min(480px,calc(100% - 14px)); max-width: cal
   #frameGrid .rarity { font-size: 10px; }
   #frameGrid small { font-size: 10px; }
 }
-@media (max-width: 354px) {
+@container (width < 77px) {
   #frameGrid .rarity svg { display: none; }
+}
+@media (max-width: 310px) and (min-height: 550px) {
+  #frameGrid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #frameGrid [data-frame=""] { grid-column: span 2; }
 }
 .portrait-collection small { color: var(--green); font-size: 12px; font-weight: 400; }
 .portrait-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: clamp(5px,1.5vmin,10px); margin-top: 7px; }
