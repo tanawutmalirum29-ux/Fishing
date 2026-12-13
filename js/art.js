@@ -32,7 +32,8 @@ export function rarityLabel(rarity = "common", label = "") {
   const key = Object.hasOwn(rarities, rarity) ? rarity : "common";
   const [shape, shine] = crests[key];
   const crest = `<svg viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="${shape}"/><path fill="#fff5cb" d="${shine}"/></svg>`;
-  return `<span class="rarity ${key}">${crest}${label ? esc(label) + " · " : ""}${rarities[key]}</span>`;
+  const text = label ? `<span><span class="rarity-prefix">${esc(label)} · </span>${rarities[key]}</span>` : rarities[key];
+  return `<span class="rarity ${key}">${crest}${text}</span>`;
 }
 export function card(fish, detail = "", action = "", eager = false) {
   const rarity = Object.hasOwn(rarities, fish.rarity) ? fish.rarity : "common";

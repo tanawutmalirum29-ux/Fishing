@@ -169,7 +169,7 @@ class SeasonalFishing(unittest.TestCase):
         page.goto(self.url + "#bag")
         page.locator("#bagSkins").click()
         expect(page.locator(".skin-grid .rarity svg")).to_have_count(6)
-        for width, height in [(280, 653), (320, 480), (390, 844), (568, 320), (1280, 720)]:
+        for width, height in [(280, 653), (320, 480), (360, 360), (390, 844), (480, 320), (568, 320), (1280, 720)]:
             page.set_viewport_size({"width": width, "height": height})
             page.wait_for_function("""() => {
                 const body = document.querySelector('#dialogBody');
