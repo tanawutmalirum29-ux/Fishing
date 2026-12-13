@@ -10,7 +10,7 @@ real locations, species artwork and account saves.
 - Responsive grids, safe areas, custom pagination and no-document-scroll rules.
 - The shared modal/dialog, real fish data, manual sales and quests.
 - Guest save data persists in this browser via localStorage. Profiles support
-  optional [Google sign-in and Firestore cloud saves](firebase.md).
+  optional [Google sign-in and cloud saves](google-login.md).
 - Unique authentic fish portraits: missing art is deliberately left unassigned,
   never substituted with another species' illustration.
 - Existing reduced-motion and keyboard input support.

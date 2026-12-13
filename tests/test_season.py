@@ -9,6 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from player_context import guest_context
 
 from play_battle import land_fish
 
@@ -45,7 +46,7 @@ class SeasonalFishing(unittest.TestCase):
         cls.thread.join()
 
     def setUp(self):
-        self.context = self.browser.new_context(timezone_id="UTC", viewport={"width": 820, "height": 1180})
+        self.context = guest_context(self.browser, self.url, timezone_id="UTC", viewport={"width": 820, "height": 1180})
         self.errors = []
         self.context.on("page", lambda page: page.on("pageerror", lambda error: self.errors.append(str(error))))
         self.page = self.context.new_page()

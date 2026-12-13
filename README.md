@@ -27,7 +27,7 @@ Each illustrated species has its own entry in `js/portraits.js`. The game shows 
 
 Use the speaker to mute the game. The angler profile has independent music and habitat switches, master volume and motion settings. Tap or press a key to enable playback. Leaving the tab pauses audio and returning resumes the same musical phrase. The soundtrack in `assets/audio/harbor.mp3` loops from second 1 to 97 with one second of extra music on each side to avoid MP3 padding. Regenerate the track with `python3 scripts/compose-music.py` using NumPy, SciPy and ffmpeg.
 
-The profile includes Google sign-in and optional Firestore backups. Follow the [Firebase setup guide](docs/firebase.md) to enable them. Until configured in `auth.js`, the game saves locally and loads no Firebase SDK.
+First-time visitors choose Google sign-in or temporary guest play. Guests keep a local save and can connect later from the profile. [Cloudflare Google setup](docs/google-login.md) uses the Worker bindings `CLIENT_ID` and `CLIENT_SECRET`, with `/api/auth/callback` as the Google redirect path. A standalone static deployment can opt into [Firebase](docs/firebase.md).
 
 ## Fish Battle
 
@@ -312,7 +312,7 @@ changes the selected portrait, equipped frame or potion count.
 
 ## Save data
 
-Guest progress is local to this browser and origin. With [Google and Firestore](docs/firebase.md) configured, sign in from the profile to back up progress and restore it on another device. Conflicting versions require a choice before replacing a save. Signing out leaves local progress in place. Online ranking credentials and pending submissions remain device-specific. Cloudflare Pages redirects previous Thai HTML paths to English page addresses using `_redirects`.
+Guest progress is local to this browser and origin. [Google sign-in](docs/google-login.md) stores revision-checked saves in a private Durable Object per player. Conflicting versions require a choice before replacing a save. Signing out leaves local progress in place. Online ranking credentials and pending submissions remain device-specific. Cloudflare Pages redirects previous Thai HTML paths to English page addresses using `_redirects`.
 
 ## Tests
 

@@ -1,6 +1,7 @@
 import { cloudSnapshot, readCloudSnapshot, restoreCloudSnapshot, saveReady, stored } from "./js/save.js";
 
-// ใส่ค่า Web App จาก Firebase Console แล้วเปิด Google และ Firestore ตาม docs/firebase.md
+// Workers use Google OAuth with server-side credentials by default. Only set
+// these public fields to opt into Firebase on a standalone static site.
 // ห้ามใส่ private key หรือบัญชีบริการในไฟล์นี้
 const FIREBASE_CONFIG = {
   apiKey: "",
@@ -10,17 +11,29 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "",
   appId: "",
 };
-const configured = ["apiKey","authDomain","projectId","appId"].every(key => FIREBASE_CONFIG[key]);
+const useFirebase = ["apiKey","authDomain","projectId","appId"].every(key => FIREBASE_CONFIG[key]);
 const sdk = "https://www.gstatic.com/firebasejs/10.13.0/";
-const linkKey = "club.cloud." + FIREBASE_CONFIG.projectId;
+const linkKey = "club.cloud." + (useFirebase ? FIREBASE_CONFIG.projectId : "worker");
+const modeKey = "club.saveMode";
+const url = new URL(location.href);
+const loginResult = url.searchParams.get("login");
+if (loginResult) {
+  url.searchParams.delete("login");
+  history.replaceState(history.state, "", url);
+}
 const localOnly = "บันทึกเกมในเครื่องนี้";
 const account = window.gameAuth = {
-  profile: null, isGoogleLoginEnabled: configured, state: "guest", message: localOnly,
+  profile:null, state:"guest", message:localOnly,
+  showWelcome: Boolean(loginResult) || !localStorage.getItem(modeKey),
+  playAsGuest() {
+    localStorage.setItem(modeKey,"guest");
+    account.showWelcome = false;
+  },
   signInWithGoogle, signOut, syncGameState: scheduleSave,
   check: () => sync("check"), useDevice: () => sync("overwrite"), useCloud: () => sync("restore")
 };
 
-let auth, identity, store, db, session, timer;
+let auth, identity, store, db, session, timer, workerEnabled = false;
 function status(state, message) {
   account.state = state;
   account.message = message;
@@ -28,11 +41,34 @@ function status(state, message) {
   document.dispatchEvent(new Event("club-profile"));
 }
 function current(active) {
-  return active && session === active && auth.currentUser?.uid === active.uid;
+  return active && session === active && (!useFirebase || auth.currentUser?.uid === active.uid);
+}
+function setUser(user, message = localOnly) {
+  clearTimeout(timer);
+  session = null;
+  account.profile = null;
+  if (!user) return status("guest",message);
+  localStorage.setItem(modeKey,"google");
+  account.profile = { username:user.username || user.displayName || user.email?.split("@")[0] || "นักตกปลา", email:user.email };
+  session = { uid:user.uid, ref:useFirebase ? store.doc(db,"gameSaves",user.uid) : null, revision:null, saved:null };
+  sync("check");
+}
+async function workerSession() {
+  const response = await fetch("./api/auth/session",{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  if (!response.ok) throw new Error("Login unavailable");
+  const {enabled,user} = await response.json();
+  workerEnabled = enabled === true;
+  return user;
 }
 async function connect() {
   status("login", "กำลังเชื่อมต่อ Google…");
   try {
+    if (!useFirebase) {
+      const [user] = await Promise.all([workerSession(), saveReady]);
+      const message = loginResult === "cancelled" ? "ยกเลิกการเข้าสู่ระบบแล้ว"
+        : loginResult && !user ? "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งได้" : localOnly;
+      return setUser(user,message);
+    }
     const [app, users, database] = await Promise.all([
       import(sdk + "firebase-app.js"), import(sdk + "firebase-auth.js"), import(sdk + "firebase-firestore-lite.js")
     ]);
@@ -42,21 +78,25 @@ async function connect() {
     store = database;
     db = database.getFirestore(firebase);
     await saveReady;
-    users.onAuthStateChanged(auth, user => {
-      clearTimeout(timer);
-      session = null;
-      account.profile = null;
-      if (!user) return status("guest", localOnly);
-      account.profile = { username: user.displayName || user.email?.split("@")[0] || "นักตกปลา", email: user.email };
-      session = { uid: user.uid, ref: store.doc(db, "gameSaves", user.uid), revision: null, saved: null };
-      sync("check");
-    });
+    users.onAuthStateChanged(auth, user => setUser(user));
   } catch {
-    status("guest", "เชื่อมต่อ Google ไม่สำเร็จ · " + localOnly);
+    status("guest", loginResult || useFirebase ? "เชื่อมต่อ Google ไม่สำเร็จ · " + localOnly : localOnly);
   }
 }
 async function signInWithGoogle() {
-  if (!configured) return status("guest", "ยังไม่เปิดบริการ Google · " + localOnly);
+  if (!useFirebase) {
+    if (!workerEnabled) {
+      status("login","กำลังเชื่อมต่อ Google…");
+      const user = await workerSession().catch(() => null);
+      if (user) return setUser(user);
+      if (!workerEnabled) return status("guest","เชื่อมต่อ Google ไม่ได้ในขณะนี้ · " + localOnly);
+    }
+    if (!["ready","caught","escaped"].includes(document.getElementById("scene")?.dataset.state))
+      return status("guest","กรุณาตกปลาให้จบก่อนเข้าสู่ระบบ");
+    status("login","กำลังเปิด Google…");
+    location.assign("./api/auth/google?screen=" + encodeURIComponent(location.hash.slice(1)));
+    return;
+  }
   if (!auth) return connect();
   status("login", "กำลังเข้าสู่ระบบ…");
   try {
@@ -70,18 +110,51 @@ async function signInWithGoogle() {
 }
 async function signOut() {
   clearTimeout(timer);
-  try { await identity.signOut(auth); }
+  try {
+    if (useFirebase) await identity.signOut(auth);
+    else {
+      const response = await fetch("./api/auth/logout",{method:"POST",cache:"no-store",signal:AbortSignal.timeout(8000)});
+      if (!response.ok) throw new Error("Logout failed");
+      setUser(null);
+    }
+    account.playAsGuest();
+  }
   catch { status("error", "ออกจากระบบไม่สำเร็จ ลองอีกครั้ง"); }
 }
 
-function remoteSave(doc) {
-  if (!doc.exists()) return { revision: 0, data: null };
-  const value = doc.data();
-  if (value.schema !== 1 || !Number.isSafeInteger(value.revision) || value.revision < 1)
+function remoteSave(value) {
+  if (!value) return { revision: 0, data: null };
+  if ((useFirebase && value.schema !== 1) || !Number.isSafeInteger(value.revision) || value.revision < 1)
     throw new Error("Unsupported cloud save");
   const { progress } = readCloudSnapshot(value.data);
   return { revision: value.revision, data: value.data, level: progress.currentLevel };
 }
+async function workerSave(active, write) {
+  const response = await fetch("./api/auth/save",{
+    method:write ? "PUT" : "GET", cache:"no-store", signal:AbortSignal.timeout(15000),
+    headers:{"X-Cast-Account":active.uid, "Content-Type":"application/json"},
+    body:write ? JSON.stringify(write) : undefined
+  });
+  if (response.status === 401 && current(active)) setUser(null,"บัญชีเปลี่ยนหรือหมดเวลา กรุณาเข้าสู่ระบบอีกครั้ง");
+  if (!response.ok && response.status !== 409) throw new Error("Cloud save unavailable");
+  const result = await response.json();
+  if (!write) return remoteSave(result);
+  if (response.status === 409) return remoteSave(result.save);
+  if (!Number.isSafeInteger(result.revision)) throw new Error("Missing revision");
+  return {revision:result.revision, data:write.data};
+}
+async function firebaseSave(active, write) {
+  if (!write) return remoteSave((await store.getDoc(active.ref)).data());
+  return store.runTransaction(db,async tx => {
+    const remote = remoteSave((await tx.get(active.ref)).data());
+    if (!current(active)) throw new Error("Account changed");
+    if (remote.data === write.data || remote.revision !== write.expected) return remote;
+    const next = { schema:1, revision:write.expected+1, data:write.data, savedAt:store.serverTimestamp() };
+    tx.set(active.ref,next);
+    return next;
+  });
+}
+const accessSave = useFirebase ? firebaseSave : workerSave;
 function choose(active, remote) {
   active.choice = remote;
   status("conflict", remote.data
@@ -102,13 +175,14 @@ function scheduleSave() {
   clearTimeout(timer);
   timer = setTimeout(() => sync("auto"), 2000);
 }
-if (configured) {
-  connect();
-  window.addEventListener("online", () => { if (account.state === "error") sync("check"); });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && account.state === "synced") sync("auto");
-  });
-}
+connect();
+window.addEventListener("online", () => { if (account.state === "error") sync("check"); });
+window.addEventListener("pageshow", event => {
+  if (!useFirebase && event.persisted) connect();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && account.state === "synced") sync("auto");
+});
 
 // Only a matching device/account/revision may resume automatic writes.
 // A server read alone cannot guard against a second device saving after it.
@@ -130,8 +204,7 @@ async function sync(action) {
     status("syncing", "กำลังตรวจสอบเซฟคลาวด์…");
     let expected = active.revision;
     if (action === "check" || action === "restore") {
-      // Lite reads from the server without opening a live listener across reloads.
-      const remote = remoteSave(await store.getDoc(active.ref));
+      const remote = await accessSave(active);
       if (!current(active)) return;
       if (action === "restore") {
         if (!remote.data || choice.revision !== remote.revision) return choose(active, remote);
@@ -156,14 +229,7 @@ async function sync(action) {
     }
     if (new TextEncoder().encode(data).length > 900000)
       return status("error", "เซฟใหญ่เกินไป ลองขายปลาในคลังแล้วบันทึกอีกครั้ง");
-    const result = await store.runTransaction(db, async tx => {
-      const remote = remoteSave(await tx.get(active.ref));
-      if (!current(active)) throw new Error("Account changed");
-      if (remote.data === data || remote.revision !== expected) return remote;
-      const next = { schema: 1, revision: expected + 1, data, savedAt: store.serverTimestamp() };
-      tx.set(active.ref, next);
-      return next;
-    });
+    const result = await accessSave(active,{expected,data});
     if (!current(active)) return;
     if (result.data !== data) return choose(active, result);
     remember(active, result.revision, data);

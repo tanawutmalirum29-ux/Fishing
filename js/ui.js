@@ -57,6 +57,7 @@ export function initUI() {
   $("clubDialog").addEventListener("click", e => { if (e.target === $("clubDialog")) dismissPanel(); });
   // Escape matches the visible X while viewing a fish opened from the guide.
   $("clubDialog").addEventListener("cancel", e => {
+    if ($("entryChoice")) { e.preventDefault(); return; }
     if (closeAction) { e.preventDefault(); dismissPanel(); }
   });
   $("clubDialog").addEventListener("close", () => {
@@ -139,6 +140,7 @@ export function horizontalPanel(title, toolbar, gridClass, template, options = {
 }
 export function closePanel() { closeStyledSelect(); $("clubDialog").close(); }
 function dismissPanel() {
+  if ($("entryChoice")) return;
   const action = closeAction;
   if (action) {
     closeAction = null;
@@ -307,13 +309,46 @@ function editProfile() {
   };
 }
 
+export function showWelcome() {
+  const account = window.gameAuth;
+  if (!account.showWelcome || account.state === "synced") return;
+  panel("เลือกวิธีเข้าเล่น", `<section id="entryChoice">
+    <div class="entry-scene"><span><img src="./assets/ui/bobber.png" alt="">CAST CLUB</span></div>
+    <h2>เลือกวิธีเข้าเล่น</h2>
+    <section id="cloudSave" aria-label="เซฟบนคลาวด์"></section>
+    <div id="guestOption">
+      <button type="button" id="guestPlay">${icon("person-circle")} เข้าเล่นแบบผู้เล่นชั่วคราว</button>
+      <p>บันทึกเกมในเครื่องนี้<br>เชื่อม Google ภายหลังได้ที่โปรไฟล์</p>
+    </div>
+  </section>`);
+  $("guestPlay").onclick = () => {
+    account.playAsGuest();
+    closePanel();
+  };
+  renderAccount();
+  $("googleLoginBtn")?.focus({preventScroll:true});
+}
+
 function renderAccount() {
   const box = $("cloudSave");
   if (!box || !$("clubDialog").open) return;
   const account = window.gameAuth;
   const { state, profile, message } = account;
+  const welcome = $("entryChoice");
+  if (welcome && state === "synced") {
+    account.showWelcome = false;
+    closePanel();
+    toast("เชื่อมต่อ Google และซิงก์เซฟแล้ว");
+    return;
+  }
+  if (welcome) {
+    $("guestOption").hidden = Boolean(profile);
+    welcome.querySelector("h2").textContent = profile ? "เซฟของคุณ" : "เลือกวิธีเข้าเล่น";
+  }
   const busy = state === "login" || state === "syncing";
   const conflict = state === "conflict";
+  const hint = welcome && !profile && message === "บันทึกเกมในเครื่องนี้"
+    ? "เข้าสู่ระบบเพื่อเซฟบนคลาวด์และเล่นต่อบนเครื่องอื่น" : message;
   box.dataset.state = state;
   box.innerHTML = `<div class="cloud-title">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -322,7 +357,7 @@ function renderAccount() {
       ${profile ? '<button id="logoutBtn" type="button">ออกจากระบบ</button>' : ""}
     </div>
     ${profile ? `<small class="google-user">${esc(profile.email || profile.username)}</small>` : ""}
-    <p role="status" id="authStatus">${esc(message)}</p>
+    <p role="status" id="authStatus">${esc(hint)}</p>
     <div class="cloud-actions">${profile ? conflict
       ? `${account.canRestore ? '<button type="button" id="useCloud">ใช้เซฟคลาวด์</button>' : ""}
          <button type="button" id="useDevice">ใช้เซฟเครื่องนี้</button>`

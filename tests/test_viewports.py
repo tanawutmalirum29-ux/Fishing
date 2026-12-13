@@ -7,6 +7,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from player_context import guest_context
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,7 +55,7 @@ class ScreenLayouts(unittest.TestCase):
         cls.thread.join()
 
     def setUp(self):
-        self.context = self.browser.new_context()
+        self.context = guest_context(self.browser, self.url)
         # Freeze only season/buff wall time. Playwright's whole-clock shim
         # replaces performance entries and animation frames, which would stop
         # these tests from exercising native WebKit viewport/resize timing.
@@ -454,7 +455,7 @@ class ScreenLayouts(unittest.TestCase):
     def test_touch_swipe_is_local_and_does_not_activate_cards(self):
         if os.getenv("BROWSER_ENGINE", "chromium") != "chromium":
             self.skipTest("Native CDP touch input is Chromium-specific; drag and viewport tests cover all engines")
-        context = self.browser.new_context(viewport={"width":390,"height":720}, has_touch=True, is_mobile=True)
+        context = guest_context(self.browser, self.url, viewport={"width":390,"height":720}, has_touch=True, is_mobile=True)
         try:
             page = context.new_page()
             session = context.new_cdp_session(page)
@@ -802,7 +803,7 @@ class ScreenLayouts(unittest.TestCase):
     def test_touch_swipe_map_and_guide_without_selecting(self):
         if os.getenv("BROWSER_ENGINE", "chromium") != "chromium":
             self.skipTest("Native CDP touch input is Chromium-specific")
-        context = self.browser.new_context(viewport={"width":390,"height":720}, has_touch=True, is_mobile=True)
+        context = guest_context(self.browser, self.url, viewport={"width":390,"height":720}, has_touch=True, is_mobile=True)
         try:
             page = context.new_page()
             session = context.new_cdp_session(page)

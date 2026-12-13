@@ -8,6 +8,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from player_context import guest_context
 
 from play_battle import land_fish
 
@@ -43,7 +44,7 @@ class FishingFlows(unittest.TestCase):
         cls.thread.join()
 
     def setUp(self):
-        self.context = self.browser.new_context(timezone_id="UTC")
+        self.context = guest_context(self.browser, self.url, timezone_id="UTC")
         self.errors = []
         self.context.on("page", lambda p: p.on("pageerror", lambda e: self.errors.append(str(e))))
         self.page = self.context.new_page()
@@ -553,7 +554,7 @@ class FishingFlows(unittest.TestCase):
         expect(page.locator("#dockModArt")).to_have_attribute("src", "./assets/tackle/mod-pearl.webp")
 
     def test_touch_before_game_load_and_after_load(self):
-        context = self.browser.new_context(viewport={"width":1024,"height":690}, has_touch=True, is_mobile=True)
+        context = guest_context(self.browser, self.url, viewport={"width":1024,"height":690}, has_touch=True, is_mobile=True)
         try:
             page = context.new_page()
             held = []

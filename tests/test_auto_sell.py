@@ -8,6 +8,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+from player_context import guest_context
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -40,7 +41,7 @@ class CanvasAndAutoSale(unittest.TestCase):
         cls.thread.join()
 
     def setUp(self):
-        self.context = self.browser.new_context()
+        self.context = guest_context(self.browser, self.url)
         self.page = self.context.new_page()
         self.errors = []
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
@@ -79,7 +80,7 @@ class CanvasAndAutoSale(unittest.TestCase):
                 # WebKit page cannot cause a false follow-on failure in the
                 # next viewport, and large decoded scene resources are freed.
                 self.context.close()
-                self.context = self.browser.new_context(viewport={"width": width, "height": height})
+                self.context = guest_context(self.browser, self.url, viewport={"width": width, "height": height})
                 self.page = self.context.new_page()
                 self.page.on("pageerror", lambda error: self.errors.append(str(error)))
                 # The game advances its physics by animation frames, not wall

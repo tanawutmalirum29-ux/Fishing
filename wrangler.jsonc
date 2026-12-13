@@ -4,12 +4,18 @@
   "keep_vars": true,
   "main": "./worker/index.js",
   "durable_objects": {
-    "bindings": [{ "name": "RANKS", "class_name": "FishingRanks" }]
+    "bindings": [
+      { "name": "RANKS", "class_name": "FishingRanks" },
+      { "name": "SAVES", "class_name": "FishingSaves" }
+    ]
   },
-  "migrations": [{ "tag": "rank-v1", "new_sqlite_classes": ["FishingRanks"] }],
+  "migrations": [
+    { "tag": "rank-v1", "new_sqlite_classes": ["FishingRanks"] },
+    { "tag": "saves-v1", "new_sqlite_classes": ["FishingSaves"] }
+  ],
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/api/rank/*", "/api/gift"],
+    "run_worker_first": ["/api/rank/*", "/api/gift", "/api/auth/*"],
     "directory": "./dist",
     "html_handling": "auto-trailing-slash"
   },

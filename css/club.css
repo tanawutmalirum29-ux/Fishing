@@ -1273,3 +1273,40 @@ dialog:has(.quest-grid) .close-btn:hover { background:var(--deep); }
   .quest-item { padding-block:9px 7px; gap:5px 12px; }
   .quest-art { height:73px; }
 }
+
+/* First visit uses the same sign-in, conflict and retry controls as the profile. */
+dialog:has(#entryChoice) {
+  width: min(412px, calc(100% - 24px)); border-color: #356074;
+  border-radius: 20px; background: linear-gradient(#14394a,#0c2334);
+}
+dialog:has(#entryChoice) .dialog-head, #entryChoice .cloud-title:not(:has(button)) { display: none; }
+dialog:has(#entryChoice) #dialogBody { padding: 0; }
+#entryChoice { text-align: center; padding: 0 20px 20px; }
+.entry-scene {
+  margin: 0 -20px 10px; height: clamp(92px,21dvh,172px);
+  background: linear-gradient(transparent 50%,#102f41), url("../assets/scenes/river.webp") 50% 53% / cover;
+  display: grid; align-items: end; justify-items: center; padding-bottom: 9px;
+}
+.entry-scene span { display: flex; gap: 8px; align-items: center; font: italic 25px "Archivo Black",sans-serif; text-shadow: 0 3px 0 #0b2030; }
+.entry-scene img { width: 38px; image-rendering: pixelated; }
+#entryChoice h2 { font-size: clamp(21px,6vw,26px); }
+#entryChoice #cloudSave { background: none; border: 0; padding: 0; margin: 4px 0 0; }
+#entryChoice #authStatus, #guestOption p { font-size: 13px; line-height: 1.45; color: #bad0dd; text-wrap: balance; }
+#entryChoice .cloud-actions { margin-top: 17px; }
+#entryChoice #googleLoginBtn, #guestPlay { width: 100%; min-height: 46px; border-radius: 24px; font-size: 15px; }
+#guestPlay {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px 0;
+  color: #cafff4; border: 1px solid #429384; background: #12433f; font-weight: 600; padding: 6px;
+}
+#guestPlay .icon { font-size: 19px; }
+#guestPlay:hover { background: #196157; }
+@media(max-height:490px) {
+  #entryChoice { padding: 0 14px 12px; }
+  .entry-scene { height: 53px; margin: 0 -14px 3px; padding-bottom: 5px; }
+  .entry-scene span { font-size: 19px; }
+  .entry-scene img { width: 26px; }
+  #entryChoice .cloud-actions, #guestPlay { margin-block: 6px; }
+  #entryChoice #googleLoginBtn, #guestPlay { min-height: 38px; }
+  #entryChoice h2 { font-size: 19px; }
+  #entryChoice #authStatus, #guestOption p { font-size: 12px; }
+}
