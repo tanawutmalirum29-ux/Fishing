@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="aurora" x2=".7" y2="1">
+      <stop stop-color="#fff6af"/><stop offset=".2" stop-color="#57ffef"/><stop offset=".45" stop-color="#7180ff"/><stop offset=".6" stop-color="#f994fc"/><stop offset=".8" stop-color="#41fff2"/><stop offset="1" stop-color="#ffefa1"/>
+    </linearGradient>
+    <g id="fin" stroke-linejoin="round">
+      <path d="M18 88L4 76L10 64L1 39L13 47L5 19L24 33L30 30Q9 63 18 88Z M52 114L29 120L33 111L9 112L18 94Z" fill="url(#aurora)" stroke="#0c275a" stroke-width="2"/>
+      <path d="M9 27L18 38L15 45Z M6 47L13 54L12 61Z M16 108L24 103L32 107Z" fill="#fff9d5"/>
+      <path d="M14 54L17 64L23 67L16 70L12 81L9 70L1 66L10 63Z" fill="#ffe084" stroke="#422463" stroke-width="1.8"/>
+      <path d="M13 62L16 66L12 72L10 66Z" fill="white"/>
+    </g>
+    <path id="star" d="M0 -7L2 -2L7 0L2 2L0 7L-2 2L-7 0L-2 -2Z" fill="#fffcd5"/>
+  </defs>
+  <circle cx="64" cy="64" r="59" stroke="#64faff" stroke-dasharray="18 8 2 4" stroke-width="1.7" fill="none"/>
+  <circle cx="64" cy="64" r="52" stroke="#231951" stroke-width="12" fill="none"/>
+  <circle cx="64" cy="64" r="52" stroke="url(#aurora)" stroke-width="8" fill="none"/>
+  <circle cx="64" cy="64" r="49" stroke="#fff2ac" stroke-width="2" fill="none"/>
+  <use href="#fin"/><use href="#fin" transform="translate(128 0) scale(-1 1)"/>
+  <g fill="url(#aurora)" stroke="#fff3ac" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M35 9L51 13L47 4L60 10L64 1L68 10L81 4L77 13L93 9L81 20L64 16L47 20Z"/>
+    <path d="M37 114L56 111L64 104L72 111L91 114L75 117L64 126L53 117Z"/>
+  </g>
+  <path d="M64 3L71 13L64 22L57 13Z M64 107L73 116L64 124L55 116Z" fill="#294892" stroke="#ffe894" stroke-width="2"/>
+  <use href="#star" x="64" y="13"/><use href="#star" x="64" y="116"/>
+  <use href="#star" x="25" y="20"/><use href="#star" x="103" y="20"/>
+  <use href="#star" x="10" y="90"/><use href="#star" x="118" y="90"/>
+</svg>

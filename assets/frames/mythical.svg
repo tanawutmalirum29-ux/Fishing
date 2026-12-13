@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="fire" x2="0" y2="1">
+      <stop stop-color="#ffea8c"/><stop offset=".34" stop-color="#ff587e"/><stop offset=".6" stop-color="#c41568"/><stop offset=".83" stop-color="#ff8067"/><stop offset="1" stop-color="#fff69b"/>
+    </linearGradient>
+    <g id="phoenix" stroke-linejoin="round">
+      <path d="M67 116C21 129 6 98 7 80L13 88Q-6 61 7 32Q8 48 15 50Q6 26 33 7Q16 28 22 43Q5 92 67 116Z" fill="url(#fire)" stroke="#650d37" stroke-width="2"/>
+      <path d="M14 74Q2 63 6 49Q6 56 12 58Z M33 109Q17 107 12 92L19 98L17 91Z M17 43Q14 32 23 21Z" fill="#fff8c9"/>
+      <path d="M21 23L20 9L27 16Z M4 24L10 29L7 36Z M13 102L9 113L23 110Z" fill="#ff6189" stroke="#942150" stroke-width="1.4"/>
+    </g>
+  </defs>
+  <circle cx="64" cy="64" r="51" stroke="#620930" stroke-width="10" fill="none"/>
+  <circle cx="64" cy="64" r="51" stroke="url(#fire)" stroke-width="6" fill="none"/>
+  <circle cx="64" cy="64" r="49" stroke="#ffeca4" stroke-width="1.5" fill="none"/>
+  <use href="#phoenix"/><use href="#phoenix" transform="translate(128 0) scale(-1 1)"/>
+  <path d="M50 16Q58 11 55 5L62 9L65 1L71 9L76 5Q74 11 80 16Z M42 112Q57 125 64 104Q71 125 86 112Q78 125 64 126Q50 125 42 112Z" fill="url(#fire)" stroke="#650d37" stroke-width="2"/>
+  <path d="M64 110L59 119L64 124L69 119Z M64 8L61 13L64 17L67 13Z" fill="#fff6be"/>
+</svg>

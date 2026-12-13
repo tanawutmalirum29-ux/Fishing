@@ -1,7 +1,7 @@
 // All visible selection menus are Cast Club HTML/CSS, never the operating
 // system's native select picker. The original <select> remains as a hidden
 // model so filters, accessibility labels, existing events and saves stay intact.
-import { esc, icon } from "./art.js";
+import { esc, icon, rarityLabel } from "./art.js";
 import { choicePreview } from "./choice-art.js";
 import { horizontalList } from "./horizontal-list.js";
 
@@ -24,7 +24,10 @@ function sync(state) {
   if (!state.select.isConnected) return;
   const item = state.select.selectedOptions[0];
   const label = item?.textContent?.trim() || "เลือก...";
-  if (state.value.textContent !== label) state.value.textContent = label;
+  if (state.value.textContent !== label) {
+    if (item?.dataset.rarity) state.value.innerHTML = rarityLabel(item.dataset.rarity);
+    else state.value.textContent = label;
+  }
   state.trigger.disabled = state.select.disabled || !state.select.options.length;
   if (activeMenu?.state === state && state.trigger.disabled) closeStyledSelect();
 }
@@ -158,7 +161,8 @@ function openStyledSelect(state) {
     row.dataset.value = option.value;
     row.innerHTML = choicePreview(state.select, option.value);
     const name = document.createElement("strong");
-    name.textContent = label;
+    if (option.dataset.rarity) name.innerHTML = rarityLabel(option.dataset.rarity);
+    else name.textContent = label;
     row.firstElementChild.after(name);
     const note = row.querySelector("small");
     if (note) row.setAttribute("aria-description", note.textContent);

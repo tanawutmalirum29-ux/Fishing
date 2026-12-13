@@ -1,5 +1,5 @@
 // Images and captions for the shared picker. Opening a preview never changes a loadout.
-import { esc, fishArt, icon, num } from "./art.js";
+import { esc, fishArt, icon, num, rarityLabel } from "./art.js";
 import { catalog, equipped, gearImage, gearSlots, skinArt, skinHue } from "./equipment.js";
 import { sceneUrl, speciesByName, waterById } from "./locations.js";
 import { fishPortrait } from "./portraits.js";
@@ -12,7 +12,7 @@ const symbols = {
 };
 
 export function choicePreview(select, value) {
-  const kind = select.dataset.fit;
+  const kind = select.id === "skinRod" ? "rod" : select.dataset.fit;
   if (kind) {
     const item = catalog[kind].find(entry => entry.id === value);
     const owned = game.tackle[gearSlots[kind]].includes(value);
@@ -20,7 +20,7 @@ export function choicePreview(select, value) {
     const src = skin ? skinArt(skin) : gearImage(kind, value);
     const hue = skin ? `style="filter:hue-rotate(${skinHue(skin.season)}deg)"` : "";
     const status = owned ? (game.tackle[kind] === value ? "สวมอยู่" : "มีแล้ว") : num(item.price) + " G";
-    return `<span class="choice-art choice-${kind}"><img src="${esc(src)}" alt="" ${hue}></span>
+    return `<span class="choice-art choice-${kind}"><img src="${esc(src)}" alt="" ${hue}>${kind === "rod" ? rarityLabel(item.rarity) : ""}</span>
       <small class="${owned ? "owned" : "price"}">${kind === "mod" ? `<span>${esc(item.effect)}</span>` : ""}${status}</small>`;
   }
   if (select.id === "fitWater") {

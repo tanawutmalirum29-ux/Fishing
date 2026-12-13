@@ -31,6 +31,24 @@ export function canWearPortrait(state, item) {
   return !item.earned || item.earned(state);
 }
 
+// A prior gift receipt is a permanent entitlement, independent of /api/gift.
+// Museum progress is also retroactive and survives selling the fish.
+export const frames = [
+  { id:"common", name:"ใบไผ่ริมน้ำ", goal:0 },
+  { id:"rare", name:"คลื่นแก้ว", goal:5 },
+  { id:"epic", name:"ผลึกอเมทิสต์", goal:15 },
+  { id:"legendary", name:"ราชันสุริยา", goal:40 },
+  { id:"mythical", name:"ปีกเพลิง", goal:100 },
+  { id:"secret", name:"เงาจันทรา", goal:200 },
+  { id:"cosmic", name:"ดาราสมุทร", goal:400 }
+];
+export const publicFrame = id => frames.find(f => f.id === id)?.id || "";
+export function canWearFrame(state,id) {
+  if (id === "") return true;
+  const frame = frames.find(f => f.id === id);
+  return !!frame && (state.adminGift?.received === true || Object.keys(state.museum).length >= frame.goal);
+}
+
 export const nameLimit = 20;
 const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("th") : null;
 export function cleanPlayerName(input) {
@@ -44,7 +62,9 @@ export function cleanPlayerName(input) {
 
 export function readPlayerProfile(raw, state) {
   const item = portraits.find(p => p.id === raw?.avatar);
-  return { name:cleanPlayerName(raw?.name), avatar:canWearPortrait(state, item) ? item.id : "angler" };
+  const profile = { name:cleanPlayerName(raw?.name), avatar:canWearPortrait(state, item) ? item.id : "angler" };
+  if (raw?.frame && canWearFrame(state,raw.frame)) profile.frame = raw.frame;
+  return profile;
 }
 
 // This is display data from the local profile. Never use it for battle or RP.

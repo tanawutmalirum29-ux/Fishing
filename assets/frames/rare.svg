@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#c6ffff"/><stop offset=".4" stop-color="#2c88ed"/><stop offset="1" stop-color="#54fbff"/>
+    </linearGradient>
+    <g id="surf" stroke-linejoin="round">
+      <path d="M41 111C6 107 1 76 9 57C7 78 19 74 21 91Q15 86 14 95C14 101 20 103 24 101Q21 100 23 97Q28 93 32 104Z" fill="url(#sea)" stroke="#103664" stroke-width="2"/>
+      <path d="M9 78Q9 100 25 105Q13 96 20 90Q13 90 9 78Z" fill="#ddffff"/>
+      <circle cx="8" cy="49" r="4" fill="#8cf3ff" stroke="#264471" stroke-width="2"/>
+      <circle cx="13" cy="38" r="2.5" fill="#f2ffff"/>
+    </g>
+  </defs>
+  <circle cx="64" cy="64" r="51.5" stroke="#183a60" stroke-width="10" fill="none"/>
+  <circle cx="64" cy="64" r="51.5" stroke="url(#sea)" stroke-width="6" fill="none"/>
+  <circle cx="64" cy="64" r="51.5" stroke="#fff" stroke-width="1.5" stroke-dasharray="18 9" fill="none"/>
+  <use href="#surf"/><use href="#surf" transform="translate(128 0) scale(-1 1)"/>
+  <path d="M64 107Q49 120 64 125Q79 120 64 107Z" fill="url(#sea)" stroke="#183a60" stroke-width="2"/>
+  <path d="M64 114L66 118L63 121Z" fill="white"/>
+</svg>
