@@ -60,8 +60,7 @@ function readRift(raw) {
 // Aggregate weight cannot be reconstructed: the old museum only stored count
 // and maximum per species, and some old fish have already been sold.
 const FISH_STATS_VERSION = 1;
-function load() {
-  const raw = stored("gameData", {});
+function load(raw = stored("gameData", {})) {
   const resetStats = raw.fishStatsVersion !== FISH_STATS_VERSION;
   const state = {
     ...raw,
@@ -152,6 +151,63 @@ export function changeSave(edit) {
   catch (error) { pendingWrites--; throw error; }
 }
 export const saveReady = changeSave(() => {});
+
+// A portable save contains progress only. The ranking capability, leaderboard,
+// pending proofs and per-document fishing receipts belong to this browser.
+const progressFields = [
+  "playerId", "anglerProfile", "money", "currentLevel", "currentXP", "inventory",
+  "recentCatches", "museum", "fishStatsVersion", "totalCasts", "totalWeight", "heaviestFish",
+  "completedDockQuests", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
+];
+const progressKeys = ["quests","lastQuestReroll","lastLocation","lastCheckDate","lastCheckTime","lastBonusTime"];
+const progressOnly = state => Object.fromEntries(progressFields.map(key => [key, state[key]]));
+export function cloudSnapshot() {
+  const state = stored("gameData", null);
+  if (!state?.playerId) throw new Error("Local save unavailable");
+  return JSON.stringify({
+    progress: progressOnly(state),
+    extras: Object.fromEntries(progressKeys.map(key => [key, localStorage.getItem(key)]))
+  });
+}
+export function readCloudSnapshot(data) {
+  const { progress, extras } = JSON.parse(data);
+  if (typeof progress?.playerId !== "string" || !progress.playerId || !Number.isFinite(progress.money)
+      || !Number.isInteger(progress.currentLevel) || progress.currentLevel < 1
+      || !Array.isArray(progress.inventory) || !progress.tackle || !progress.bag || !progress.museum
+      || !progressKeys.every(key => extras?.[key] === null || typeof extras?.[key] === "string")
+      || (extras.quests !== null && !Array.isArray(JSON.parse(extras.quests)))) {
+    throw new Error("Invalid game save");
+  }
+  return { progress: progressOnly(progress), extras };
+}
+export function restoreCloudSnapshot(data, previous, isCurrent) {
+  const { progress, extras } = readCloudSnapshot(data);
+  return withSaveLock(() => {
+    const current = load();
+    // Recheck after waiting for the lock, including casts in other tabs.
+    if (!isCurrent() || saveWritesPending() || current.rankPending || cloudSnapshot() !== previous ||
+        !["ready","caught","escaped"].includes(document.getElementById("scene")?.dataset.state) ||
+        Object.values(current.pendingFishing).some(cast =>
+          cast.phase === "active" && Date.now() - cast.updatedAt < 300000)) return false;
+    const next = load(progress);
+    const before = Object.fromEntries(progressKeys.map(key => [key, localStorage.getItem(key)]));
+    const writeExtras = values => {
+      for (const key of progressKeys) {
+        if (values[key] === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, values[key]);
+      }
+    };
+    try {
+      writeExtras(extras);
+      localStorage.setItem("gameData", JSON.stringify(next));
+    } catch (error) {
+      writeExtras(before);
+      throw error;
+    }
+    game = next;
+    return true;
+  });
+}
 window.addEventListener("storage", event => {
   if (event.key === "gameData" || event.key === null) refreshGame();
 });

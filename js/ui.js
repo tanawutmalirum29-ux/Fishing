@@ -51,7 +51,7 @@ export function initUI() {
   document.body.insertAdjacentHTML("beforeend", `<dialog id="clubDialog" aria-labelledby="dialogTitle">
     <div class="dialog-frame"><div class="dialog-head"><button id="dialogBack" class="icon-btn" aria-label="ย้อนกลับ" hidden>${icon("arrow-left")}</button>
     <h2 id="dialogTitle"></h2><button class="icon-btn close-btn" id="dialogClose" aria-label="ปิด">${icon("x-lg")}</button></div><div id="dialogBody"></div></div></dialog>
-    <p id="clubToast" class="toast" role="status" hidden></p><p id="authStatus" class="toast" role="status" hidden></p>`);
+    <p id="clubToast" class="toast" role="status" hidden></p>`);
   $("dialogClose").onclick = dismissPanel;
   $("dialogBack").onclick = () => backAction?.();
   $("clubDialog").addEventListener("click", e => { if (e.target === $("clubDialog")) dismissPanel(); });
@@ -72,7 +72,7 @@ export function initUI() {
     if (settings().enabled) sound("bite");
   };
   $("profileButton").onclick = profile;
-  document.addEventListener("club-profile", () => { updateIdentity(); if ($("profileName")) profile(); });
+  document.addEventListener("club-profile", () => { updateIdentity(); renderAccount(); });
   document.addEventListener("club-save", updateIdentity);
   updateIdentity();
   document.addEventListener("club-save", updateWallet);
@@ -307,13 +307,57 @@ function editProfile() {
   };
 }
 
+function renderAccount() {
+  const box = $("cloudSave");
+  if (!box || !$("clubDialog").open) return;
+  const account = window.gameAuth;
+  const { state, profile, message } = account;
+  const busy = state === "login" || state === "syncing";
+  const conflict = state === "conflict";
+  box.dataset.state = state;
+  box.innerHTML = `<div class="cloud-title">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M7 18H6a5 5 0 0 1 0-10 7 7 0 0 1 13.4 2A4 4 0 0 1 18 18h-1M12 20V11m-4 4 4-4 4 4"/></svg>
+      <strong>เซฟบนคลาวด์</strong>
+      ${profile ? '<button id="logoutBtn" type="button">ออกจากระบบ</button>' : ""}
+    </div>
+    ${profile ? `<small class="google-user">${esc(profile.email || profile.username)}</small>` : ""}
+    <p role="status" id="authStatus">${esc(message)}</p>
+    <div class="cloud-actions">${profile ? conflict
+      ? `${account.canRestore ? '<button type="button" id="useCloud">ใช้เซฟคลาวด์</button>' : ""}
+         <button type="button" id="useDevice">ใช้เซฟเครื่องนี้</button>`
+      : `<button type="button" id="syncCloud" ${busy ? "disabled" : ""}>${icon("arrow-repeat")} ${state === "error" ? "ลองซิงก์อีกครั้ง" : "ซิงก์ตอนนี้"}</button>`
+      : `<button id="googleLoginBtn" type="button" ${busy ? "disabled" : ""}>
+          <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+            <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.49h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.91c1.7-1.57 2.69-3.87 2.69-6.63Z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.47-.81 5.95-2.18l-2.91-2.25c-.81.54-1.85.86-3.04.86a5.4 5.4 0 0 1-5.05-3.73H.94v2.33A9 9 0 0 0 9 18Z"/>
+            <path fill="#FBBC05" d="M3.95 10.7a5.4 5.4 0 0 1 0-3.4V4.97H.94a9 9 0 0 0 0 8.06Z"/>
+            <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.34l2.58-2.58A8.64 8.64 0 0 0 9 0 9 9 0 0 0 .94 4.97L3.95 7.3A5.4 5.4 0 0 1 9 3.58Z"/>
+          </svg>เข้าสู่ระบบด้วย Google</button>`}</div>`;
+  if (!profile) {
+    $("googleLoginBtn").onclick = account.signInWithGoogle;
+    return;
+  }
+  $("logoutBtn").onclick = account.signOut;
+  if (!conflict) {
+    $("syncCloud").onclick = account.check;
+    return;
+  }
+  if ($("useCloud")) $("useCloud").onclick = () => {
+    if (confirm("นำเซฟคลาวด์มาแทนเซฟในเครื่องนี้และโหลดเกมใหม่หรือไม่?")) account.useCloud();
+  };
+  $("useDevice").onclick = () => {
+    if (confirm("ใช้เซฟในเครื่องนี้แทนข้อมูลบนคลาวด์ของบัญชีนี้หรือไม่?")) account.useDevice();
+  };
+}
+
 function profile() {
   const { enabled, ambience, music, volume } = settings();
-  const account = window.gameAuth;
   const body = panel("โปรไฟล์และการตั้งค่า", `<button type="button" class="profile-heading" id="editProfile">
     ${portraitBadge(game.anglerProfile,"profilePortrait")}
     <span><strong id="profileName">${esc(profileLabel())}</strong><small class="mono">${esc(game.playerId)}</small></span>
     <b>แก้ไข ${icon("chevron-right")}</b></button>
+    <section id="cloudSave" aria-label="เซฟบนคลาวด์"></section>
     ${game.adminGift?.received ? `<div class="gift-receipt">
       <img src="./assets/ui/bag.webp" alt=""><span><b>รับของขวัญพิเศษแล้ว ${icon("check-circle")}</b>
       <small>ปลดล็อกอุปกรณ์ สกิน รูปและกรอบโปรไฟล์แล้ว</small></span></div>` : ""}
@@ -326,8 +370,8 @@ function profile() {
     <label class="setting">เพลงประกอบ<input type="checkbox" id="settingMusic" ${music ? "checked" : ""}></label>
     <label class="setting">เสียงน้ำรอบตัว<input type="checkbox" id="settingWater" ${ambience ? "checked" : ""}></label>
     <label class="setting">ความดัง<input type="range" id="settingVolume" min="0" max="100" value="${Math.round(volume*100)}"></label>
-    <label class="setting">เอฟเฟกต์ภาพ<select id="settingMotion"><option value="system">ตามอุปกรณ์</option><option value="high">เต็มรูปแบบ</option><option value="medium">ปานกลาง</option><option value="low">ลดการเคลื่อนไหว</option></select></label>
-    ${account?.isGoogleLoginEnabled ? `<button id="accountAction" class="soft-btn">${account.profile ? "ออกจากระบบ" : "เข้าสู่ระบบด้วย Google"}</button>` : ""}`);
+    <label class="setting">เอฟเฟกต์ภาพ<select id="settingMotion"><option value="system">ตามอุปกรณ์</option><option value="high">เต็มรูปแบบ</option><option value="medium">ปานกลาง</option><option value="low">ลดการเคลื่อนไหว</option></select></label>`);
+  renderAccount();
   $("editProfile").onclick = editProfile;
   body.querySelector("#settingSound").onchange = e => {
     setAudio("enabled", e.target.checked);
@@ -345,5 +389,4 @@ function profile() {
     else localStorage.setItem("graphicsMode", e.target.value);
     setMotion();
   };
-  if ($("accountAction")) $("accountAction").onclick = account.profile ? account.signOut : account.signInWithGoogle;
 }
