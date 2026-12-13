@@ -1,215 +1,177 @@
-(function () {
-  "use strict";
+import { cloudSnapshot, readCloudSnapshot, restoreCloudSnapshot, saveReady, stored } from "./js/save.js";
 
-  // ============================================================
-  // 🔑 Google Login (Firebase Authentication)
-  // ------------------------------------------------------------
-  // ตอนนี้ยังไม่ได้ตั้งค่า (FIREBASE_CONFIG ว่างอยู่) เกมจึงเล่นได้
-  // เลยทันทีแบบ "ผู้เล่นทั่วไป (Guest)" โดยเซฟลง localStorage ตามปกติ
-  // ปุ่ม "เข้าสู่ระบบด้วย Google" จะโชว์ข้อความ "เร็วๆ นี้" ไปก่อน
-  //
-  // เมื่อพร้อม deploy จริงแล้วอยากเปิดใช้ Google Login ให้ทำตามนี้:
-  //   1) ไปสร้างโปรเจกต์ที่ https://console.firebase.google.com
-  //   2) เมนู Build > Authentication > Sign-in method > เปิด "Google"
-  //   3) ไปที่ Project settings > General > Your apps > เพิ่ม Web App
-  //      แล้วคัดลอกค่า config (apiKey, authDomain, projectId, ...)
-  //      มาแปะแทนที่ FIREBASE_CONFIG ด้านล่างนี้
-  //   4) ในหน้า Authentication > Settings > Authorized domains
-  //      เพิ่มโดเมนที่ deploy จริง (เช่น โดเมนจาก Replit) เข้าไปด้วย
-  //   5) แค่นี้ปุ่ม Google Login จะทำงานได้เลย ไม่ต้องแก้โค้ดส่วนอื่น
-  //
-  // *ไม่ต้องมี backend/server ของตัวเองก็ใช้ Google Login ได้*
-  // (Firebase Authentication ทำงานฝั่ง client ล้วนๆ)
-  // ============================================================
-  const FIREBASE_CONFIG = {
-    apiKey: "",
-    authDomain: "",
-    projectId: "",
-    storageBucket: "",
-    messagingSenderId: "",
-    appId: "",
-  };
-  const GOOGLE_LOGIN_ENABLED = Boolean(FIREBASE_CONFIG.apiKey);
-  const FIREBASE_SDK_VERSION = "10.13.0";
+// ใส่ค่า Web App จาก Firebase Console แล้วเปิด Google และ Firestore ตาม docs/firebase.md
+// ห้ามใส่ private key หรือบัญชีบริการในไฟล์นี้
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: "",
+};
+const configured = ["apiKey","authDomain","projectId","appId"].every(key => FIREBASE_CONFIG[key]);
+const sdk = "https://www.gstatic.com/firebasejs/10.13.0/";
+const linkKey = "club.cloud." + FIREBASE_CONFIG.projectId;
+const localOnly = "บันทึกเกมในเครื่องนี้";
+const account = window.gameAuth = {
+  profile: null, isGoogleLoginEnabled: configured, state: "guest", message: localOnly,
+  signInWithGoogle, signOut, syncGameState: scheduleSave,
+  check: () => sync("check"), useDevice: () => sync("overwrite"), useCloud: () => sync("restore")
+};
 
-  const PROFILE_CACHE_KEY = "fishing888.profile";
-
-  function byId(id) {
-    return document.getElementById(id);
+let auth, identity, store, db, session, timer;
+function status(state, message) {
+  account.state = state;
+  account.message = message;
+  account.canRestore = Boolean(session?.choice?.data);
+  document.dispatchEvent(new Event("club-profile"));
+}
+function current(active) {
+  return active && session === active && auth.currentUser?.uid === active.uid;
+}
+async function connect() {
+  status("login", "กำลังเชื่อมต่อ Google…");
+  try {
+    const [app, users, database] = await Promise.all([
+      import(sdk + "firebase-app.js"), import(sdk + "firebase-auth.js"), import(sdk + "firebase-firestore-lite.js")
+    ]);
+    const firebase = app.initializeApp(FIREBASE_CONFIG);
+    identity = users;
+    auth = users.getAuth(firebase);
+    store = database;
+    db = database.getFirestore(firebase);
+    await saveReady;
+    users.onAuthStateChanged(auth, user => {
+      clearTimeout(timer);
+      session = null;
+      account.profile = null;
+      if (!user) return status("guest", localOnly);
+      account.profile = { username: user.displayName || user.email?.split("@")[0] || "นักตกปลา", email: user.email };
+      session = { uid: user.uid, ref: store.doc(db, "gameSaves", user.uid), revision: null, saved: null };
+      sync("check");
+    });
+  } catch {
+    status("guest", "เชื่อมต่อ Google ไม่สำเร็จ · " + localOnly);
   }
-
-  let statusHideTimer = null;
-  function setStatus(message, isError) {
-    const status = byId("authStatus");
-    if (!status) return;
-    if (statusHideTimer) {
-      clearTimeout(statusHideTimer);
-      statusHideTimer = null;
-    }
-    status.textContent = message || "";
-    status.classList.toggle("is-error", Boolean(isError));
-    status.hidden = !message;
-    if (message && !isError) {
-      statusHideTimer = setTimeout(() => { status.hidden = true; }, 3500);
-    }
+}
+async function signInWithGoogle() {
+  if (!configured) return status("guest", "ยังไม่เปิดบริการ Google · " + localOnly);
+  if (!auth) return connect();
+  status("login", "กำลังเข้าสู่ระบบ…");
+  try {
+    await identity.signInWithPopup(auth, new identity.GoogleAuthProvider());
+  } catch (error) {
+    if (session) return;
+    const reason = error.code === "auth/popup-closed-by-user" ? "ยกเลิกการเข้าสู่ระบบ"
+      : error.code === "auth/popup-blocked" ? "กรุณาอนุญาตป๊อปอัป Google" : "เข้าสู่ระบบไม่ได้";
+    status("guest", reason + " · " + localOnly);
   }
+}
+async function signOut() {
+  clearTimeout(timer);
+  try { await identity.signOut(auth); }
+  catch { status("error", "ออกจากระบบไม่สำเร็จ ลองอีกครั้ง"); }
+}
 
-  // === โปรไฟล์ที่แคชไว้ในเครื่อง (guest หรือบัญชี Google ที่เคยล็อกอิน) ===
-  function loadCachedProfile() {
-    try {
-      return JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || "null");
-    } catch {
-      return null;
-    }
-  }
+function remoteSave(doc) {
+  if (!doc.exists()) return { revision: 0, data: null };
+  const value = doc.data();
+  if (value.schema !== 1 || !Number.isSafeInteger(value.revision) || value.revision < 1)
+    throw new Error("Unsupported cloud save");
+  const { progress } = readCloudSnapshot(value.data);
+  return { revision: value.revision, data: value.data, level: progress.currentLevel };
+}
+function choose(active, remote) {
+  active.choice = remote;
+  status("conflict", remote.data
+    ? "พบเซฟคลาวด์เลเวล " + remote.level + " ที่ต่างจากในเครื่อง เลือกเซฟที่ต้องการใช้"
+    : "เซฟในเครื่องเคยเชื่อมกับบัญชีอื่น ยืนยันก่อนอัปโหลด");
+}
+function remember(active, revision, data) {
+  const { progress } = readCloudSnapshot(data);
+  localStorage.setItem(linkKey, JSON.stringify({ uid: active.uid, playerId: progress.playerId, revision }));
+  active.saved = data;
+  active.revision = revision;
+  active.choice = null;
+}
+function scheduleSave() {
+  if (!session) return;
+  if (session.busy) { session.changed = true; return; }
+  if (account.state !== "synced") return;
+  clearTimeout(timer);
+  timer = setTimeout(() => sync("auto"), 2000);
+}
+if (configured) {
+  connect();
+  window.addEventListener("online", () => { if (account.state === "error") sync("check"); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && account.state === "synced") sync("auto");
+  });
+}
 
-  function saveCachedProfile(profile) {
-    if (profile) {
-      localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(profile));
-    } else {
-      localStorage.removeItem(PROFILE_CACHE_KEY);
-    }
-  }
-
-  // === Firebase (โหลดแบบ lazy เฉพาะตอนตั้งค่าแล้ว/กดล็อกอิน) ===
-  let firebaseAuthPromise = null;
-
-  function loadFirebaseAuth() {
-    if (firebaseAuthPromise) return firebaseAuthPromise;
-    firebaseAuthPromise = (async () => {
-      const [{ initializeApp }, authModule] = await Promise.all([
-        import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/firebase-app.js`),
-        import(`https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/firebase-auth.js`),
-      ]);
-      const app = initializeApp(FIREBASE_CONFIG);
-      const auth = authModule.getAuth(app);
-      return { auth, authModule };
-    })();
-    return firebaseAuthPromise;
-  }
-
-  function profileFromFirebaseUser(user) {
-    return {
-      userId: user.uid,
-      username: user.displayName || (user.email ? user.email.split("@")[0] : "ผู้เล่น"),
-      email: user.email || null,
-      photoURL: user.photoURL || null,
-      provider: "google",
-    };
-  }
-
-  function applyProfile(profile) {
-    saveCachedProfile(profile);
-    window.gameAuth.profile = profile;
-    updateHeaderUI(profile);
-    document.dispatchEvent(new Event("club-profile"));
-  }
-
-  async function signInWithGoogle() {
-    if (!GOOGLE_LOGIN_ENABLED) {
-      setStatus("ระบบล็อกอินด้วย Google ยังไม่เปิดใช้งานตอนนี้ เร็วๆ นี้จะเปิดให้ใช้ครับ 🙏", false);
-      return;
-    }
-    const loginBtn = byId("googleLoginBtn");
-    if (loginBtn) loginBtn.disabled = true;
-    setStatus("กำลังพาไปยัง Google...");
-    try {
-      const { auth, authModule } = await loadFirebaseAuth();
-      const provider = new authModule.GoogleAuthProvider();
-      const result = await authModule.signInWithPopup(auth, provider);
-      applyProfile(profileFromFirebaseUser(result.user));
-      setStatus("เข้าสู่ระบบสำเร็จ ✅");
-
-      // TODO(future backend/Firestore): ตรงนี้คือจุดที่จะ sync ข้อมูลเซฟ
-      // (localStorage: gameData, tournamentData) ขึ้น server/Firestore
-      // จริงๆ เมื่อมี backend พร้อมใช้งาน — ตอนนี้ยังเก็บแค่ในเครื่องผู้เล่น
-    } catch (error) {
-      console.error("Google sign-in failed:", error);
-      setStatus(error && error.message ? error.message : "เข้าสู่ระบบด้วย Google ไม่สำเร็จ", true);
-    } finally {
-      if (loginBtn) loginBtn.disabled = false;
-    }
-  }
-
-  async function signOutUser() {
-    try {
-      if (GOOGLE_LOGIN_ENABLED && firebaseAuthPromise) {
-        const { auth, authModule } = await loadFirebaseAuth();
-        await authModule.signOut(auth);
+// Only a matching device/account/revision may resume automatic writes.
+// A server read alone cannot guard against a second device saving after it.
+async function sync(action) {
+  const active = session;
+  if (!current(active) || active.busy) return;
+  const choice = active.choice;
+  if ((action === "overwrite" || action === "restore") && !choice) return;
+  if (action === "auto" && account.state !== "synced") return;
+  if (action === "auto" && !["ready", "caught", "escaped"].includes(document.getElementById("scene")?.dataset.state))
+    return scheduleSave();
+  clearTimeout(timer);
+  active.busy = true;
+  active.changed = false;
+  try {
+    const data = cloudSnapshot();
+    if (action === "auto" && data === active.saved) return;
+    const { progress } = readCloudSnapshot(data);
+    status("syncing", "กำลังตรวจสอบเซฟคลาวด์…");
+    let expected = active.revision;
+    if (action === "check" || action === "restore") {
+      // Lite reads from the server without opening a live listener across reloads.
+      const remote = remoteSave(await store.getDoc(active.ref));
+      if (!current(active)) return;
+      if (action === "restore") {
+        if (!remote.data || choice.revision !== remote.revision) return choose(active, remote);
+        const ok = await restoreCloudSnapshot(remote.data, data, () => current(active));
+        if (!current(active)) return;
+        if (!ok) return status("conflict", "เกมกำลังเปลี่ยนแปลง ลองอีกครั้งเมื่อจบการตกปลา");
+        remember(active, remote.revision, remote.data);
+        location.reload();
+        return;
       }
-    } catch (error) {
-      console.warn("ออกจากระบบ Google ไม่สำเร็จ:", error.message);
+      const link = stored(linkKey, null);
+      const matches = link?.uid === active.uid && link.playerId === progress.playerId;
+      if (remote.data === data) {
+        remember(active, remote.revision, data);
+        return status("synced", "เซฟตรงกับคลาวด์แล้ว · บันทึกอัตโนมัติ");
+      }
+      if (remote.revision ? !matches || link.revision !== remote.revision : link && !matches)
+        return choose(active, remote);
+      expected = remote.revision;
+    } else if (action === "overwrite") {
+      expected = choice.revision;
     }
-    applyProfile(null);
-    setStatus("ออกจากระบบแล้ว");
+    if (new TextEncoder().encode(data).length > 900000)
+      return status("error", "เซฟใหญ่เกินไป ลองขายปลาในคลังแล้วบันทึกอีกครั้ง");
+    const result = await store.runTransaction(db, async tx => {
+      const remote = remoteSave(await tx.get(active.ref));
+      if (!current(active)) throw new Error("Account changed");
+      if (remote.data === data || remote.revision !== expected) return remote;
+      const next = { schema: 1, revision: expected + 1, data, savedAt: store.serverTimestamp() };
+      tx.set(active.ref, next);
+      return next;
+    });
+    if (!current(active)) return;
+    if (result.data !== data) return choose(active, result);
+    remember(active, result.revision, data);
+    status("synced", "บันทึกบนคลาวด์แล้ว · บันทึกอัตโนมัติ");
+  } catch {
+    if (current(active)) status("error", "ซิงก์ไม่สำเร็จ · เซฟในเครื่องยังอยู่");
+  } finally {
+    active.busy = false;
+    if (current(active) && active.changed) scheduleSave();
   }
-
-  function updateHeaderUI(profile) {
-    const badge = byId("playerNameBadge");
-    const loginBtn = byId("googleLoginBtn");
-    const logoutBtn = byId("logoutBtn");
-    if (profile) {
-      if (badge) badge.textContent = profile.username;
-      if (loginBtn) loginBtn.hidden = true;
-      if (logoutBtn) logoutBtn.hidden = false;
-    } else {
-      if (badge) badge.textContent = "ผู้เล่น (Guest)";
-      if (loginBtn) loginBtn.hidden = false;
-      if (logoutBtn) logoutBtn.hidden = true;
-    }
-  }
-
-  function bindHeaderButtons() {
-    const loginBtn = byId("googleLoginBtn");
-    if (loginBtn && !loginBtn.dataset.bound) {
-      loginBtn.dataset.bound = "true";
-      loginBtn.addEventListener("click", signInWithGoogle);
-    }
-    const logoutBtn = byId("logoutBtn");
-    if (logoutBtn && !logoutBtn.dataset.bound) {
-      logoutBtn.dataset.bound = "true";
-      logoutBtn.addEventListener("click", signOutUser);
-    }
-  }
-
-  function boot() {
-    const cachedProfile = loadCachedProfile();
-
-    // ตั้งค่า window.gameAuth ให้พร้อมใช้งานเสมอ (guest หรือล็อกอินแล้วก็ได้)
-    // syncGameState / syncTournament ตอนนี้เป็นแค่ placeholder เผื่อไว้
-    // สำหรับต่อกับ backend/Firestore ในอนาคต โดยไม่ต้องแก้โค้ดเกมส่วนอื่น
-    window.gameAuth = {
-      profile: cachedProfile,
-      isGoogleLoginEnabled: GOOGLE_LOGIN_ENABLED,
-      signInWithGoogle,
-      signOut: signOutUser,
-      syncGameState(_state) {
-        // TODO(future backend/Firestore): ส่ง _state ขึ้นเซิร์ฟเวอร์ตรงนี้
-      },
-      syncTournament(_data) {
-        // TODO(future backend/Firestore): ส่ง _data ขึ้นเซิร์ฟเวอร์ตรงนี้
-      },
-    };
-
-    bindHeaderButtons();
-    updateHeaderUI(cachedProfile);
-
-    // ถ้าเปิดใช้ Google Login แล้ว ให้เช็คสถานะล็อกอินจริงจาก Firebase เงียบๆ
-    // เผื่อผู้เล่นเคยล็อกอินไว้ (auto sign-in) โดยไม่กระทบการเล่นเกมตอนนี้
-    if (GOOGLE_LOGIN_ENABLED) {
-      loadFirebaseAuth()
-        .then(({ auth, authModule }) => {
-          authModule.onAuthStateChanged(auth, (user) => {
-            if (user) {
-              applyProfile(profileFromFirebaseUser(user));
-            } else if (window.gameAuth.profile && window.gameAuth.profile.provider === "google") {
-              applyProfile(null);
-            }
-          });
-        })
-        .catch((error) => console.warn("โหลด Firebase ไม่สำเร็จ:", error));
-    }
-  }
-
-  boot();
-})();
+}

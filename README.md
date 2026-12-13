@@ -27,7 +27,7 @@ Each illustrated species has its own entry in `js/portraits.js`. The game shows 
 
 Use the speaker to mute the game. The angler profile has independent music and habitat switches, master volume and motion settings. Tap or press a key to enable playback. Leaving the tab pauses audio and returning resumes the same musical phrase. The soundtrack in `assets/audio/harbor.mp3` loops from second 1 to 97 with one second of extra music on each side to avoid MP3 padding. Regenerate the track with `python3 scripts/compose-music.py` using NumPy, SciPy and ffmpeg.
 
-Optional Google sign-in uses the Firebase configuration in `auth.js`. That configuration is empty by default.
+The profile includes Google sign-in and optional Firestore backups. Follow the [Firebase setup guide](docs/firebase.md) to enable them. Until configured in `auth.js`, the game saves locally and loads no Firebase SDK.
 
 ## Fish Battle
 
@@ -312,7 +312,7 @@ changes the selected portrait, equipped frame or potion count.
 
 ## Save data
 
-Progress, inventory, quests and tournament scores use `localStorage`. Existing saves work on the same browser and origin. Switching to a new domain starts a separate local save. Cloudflare Pages redirects the previous Thai HTML paths to the English page addresses using `_redirects`.
+Guest progress is local to this browser and origin. With [Google and Firestore](docs/firebase.md) configured, sign in from the profile to back up progress and restore it on another device. Conflicting versions require a choice before replacing a save. Signing out leaves local progress in place. Online ranking credentials and pending submissions remain device-specific. Cloudflare Pages redirects previous Thai HTML paths to English page addresses using `_redirects`.
 
 ## Tests
 
@@ -443,7 +443,6 @@ Storage includes **ขายอัตโนมัติ** (automatic sale). It i
 for all existing and new saves. Turn it on and choose the **maximum rarity**
 to sell: any *new* catch from Common through the selected level (inclusive)
 is sold immediately at the same price as manual sale. Higher rarities remain
-in storage. The setting is saved in this browser's `gameData` localStorage;
-cross-device account/Firestore syncing is not yet implemented in `auth.js`.
+in storage. The setting is saved in `gameData` and included in optional cloud backups.
 Changing it never liquidates existing inventory. Auto-sold catches still count
 for the fishing history, XP, recent catches, species museum and quests.

@@ -330,13 +330,29 @@ dialog:has(.fit-layout) #dialogBody::-webkit-scrollbar { display: none; }
 #tryPair:hover { background: #4c3b1f; }
 #openBag { gap: 5px; padding: 3px 12px; color: var(--green); }
 #openBag img { width: 30px; height: 30px; object-fit: contain; }
-@media (max-width: 540px) {
-  .shop-screen[data-category="boost"] .shop-mast { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr); height: clamp(64px,14vh,135px); }
-  .shop-screen[data-category="boost"] .bait-book { display: none; }
-  #openBag { min-height: 34px; }
+/* Both actions share one slot so switching to the potion shop keeps the tabs still. */
+.shop-toolbar :is(#openBag,#tryLoadout) { min-height: 34px; height: 34px; padding-block: 0; }
+@media (max-height: 510px) {
+  .shop-toolbar :is(#openBag,#tryLoadout) { min-height: 26px; height: 26px; }
+  #openBag img { height: 22px; }
+}
+@media (max-width: 490px) {
+  .shop-toolbar :is(#openBag,#tryLoadout) { width: 32px; font-size: 0; gap: 0; padding: 0; }
+  #tryLoadout .icon { font-size: 16px; }
+}
+/* Reserve room for two lines of effect text on every lure. */
+.shop-card[data-category="lure"] { container-type: inline-size; }
+.shop-card[data-category="lure"] .item-info { padding: 5px 3px; }
+.shop-card[data-category="lure"] h2 { font-size: clamp(13px,8.8cqi,20px); }
+.shop-card[data-category="lure"] p { font-size: clamp(11px,7.3cqi,13px); line-height: 1.2; }
+.shop-card[data-category="lure"] .long-effect { font-size: clamp(10px,6.3cqi,12px); }
+@media (min-height: 511px) {
+  .shop-card[data-category="lure"] { grid-template-rows: minmax(0,1fr) 62px 32px; }
 }
 @media (max-height: 510px) {
-  #openBag { min-height: 26px; }
+  .shop-card[data-category="lure"] h2 { font-size: 14px; }
+  .shop-card[data-category="lure"] p { font-size: 11px; }
+  .shop-card[data-category="lure"] .long-effect { font-size: 10px; }
 }
 .shop-tabs button, .shop-toolbar > * { white-space: nowrap; }
 .shop-tabs button[data-kind="boost"]:not([aria-pressed="true"]), .pair-effect { color: var(--gold); }
@@ -372,9 +388,6 @@ dialog:has(.fit-layout) #dialogBody::-webkit-scrollbar { display: none; }
   .shop-screen[data-category="boost"] .shop-scene { background-position: 85% 50%; }
 }
 @media (max-width: 425px) {
-  #tryLoadout { font-size: 0; width: 32px; padding: 3px; gap: 0; }
-  #tryLoadout .icon { font-size: 16px; }
-  #openBag { font-size: 0; gap: 0; padding: 2px 4px; }
   .shop-tabs button { padding-inline: 4px; font-size: clamp(10px,3.2vw,12px); }
 }
 @media (min-width: 320px) and (min-height: 655px) {

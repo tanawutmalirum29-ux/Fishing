@@ -41,7 +41,7 @@ function itemCard(kind, item) {
   return `<article class="shop-card" data-product="${item.id}" data-category="${kind}" data-equipped="${worn}"${item.upgradeOf ? ` data-upgrade="${item.upgradeOf}"` : ""}>
     ${isBait ? `<div class="item-display">${illustration}</div>`
       : `<button type="button" class="item-display${isRod ? " " + item.rarity : ""}" data-preview="${item.id}" aria-label="ทดลองจัดชุด ${esc(name)}${isRod ? " ระดับ" + rarities[item.rarity] : ""}">${illustration}<span class="item-preview-icon">${icon("sliders")}</span></button>`}
-    <div class="item-info"><h2>${esc(name)}</h2><p>${esc(facts)}</p>
+    <div class="item-info"><h2>${esc(name)}</h2><p${kind === "lure" && facts.length > 24 ? ' class="long-effect"' : ""}>${esc(facts)}</p>
       ${isRod ? `<small class="item-luck">${icon("stars")} โชค +${num(item.luck)}%${item.min ? ` · ${castBaitCost(item)} เหยื่อ` : ""}</small>` : ""}
     </div>
     <button class="shop-action" type="button" data-action="${action}" data-item="${item.id}" ${disabled ? "disabled" : ""}
