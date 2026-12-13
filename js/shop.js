@@ -40,7 +40,7 @@ function itemCard(kind, item) {
   const illustration = `<span class="item-type">${item.upgradeOf ? icon("stars") + " รุ่นพิเศษ" : tag}</span>${productArt(kind, item.id)}${isRod ? rarityLabel(item.rarity) : ""}`;
   return `<article class="shop-card" data-product="${item.id}" data-category="${kind}" data-equipped="${worn}"${item.upgradeOf ? ` data-upgrade="${item.upgradeOf}"` : ""}>
     ${isBait ? `<div class="item-display">${illustration}</div>`
-      : `<button type="button" class="item-display" data-preview="${item.id}" aria-label="ทดลองจัดชุด ${esc(name)}${isRod ? " ระดับ" + rarities[item.rarity] : ""}">${illustration}<span class="item-preview-icon">${icon("sliders")}</span></button>`}
+      : `<button type="button" class="item-display${isRod ? " " + item.rarity : ""}" data-preview="${item.id}" aria-label="ทดลองจัดชุด ${esc(name)}${isRod ? " ระดับ" + rarities[item.rarity] : ""}">${illustration}<span class="item-preview-icon">${icon("sliders")}</span></button>`}
     <div class="item-info"><h2>${esc(name)}</h2><p>${esc(facts)}</p>
       ${isRod ? `<small class="item-luck">${icon("stars")} โชค +${num(item.luck)}%${item.min ? ` · ${castBaitCost(item)} เหยื่อ` : ""}</small>` : ""}
     </div>
@@ -115,13 +115,13 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     const cell = row => row.possible && Number(row.percent) !== 0 ? row.percent + "%" : "0%";
     if (inRift) {
       odds.innerHTML = '<table class="fit-odds-table"><caption>โอกาสห้วงสมุทร · ไม่มีบัพ</caption><thead><tr><th scope="col">ระดับปลา</th><th scope="col">โอกาสจริง</th></tr></thead><tbody>'
-        + a.map(row => '<tr><th scope="row">' + esc(rarities[row.key]) + '</th><td>' + cell(row) + '</td></tr>').join("") + '</tbody></table>';
+        + a.map(row => '<tr><th scope="row">' + rarityLabel(row.key) + '</th><td>' + cell(row) + '</td></tr>').join("") + '</tbody></table>';
       return;
     }
     const label = boosts.includes("luck") ? "น้ำยา" + (buff ? " + บัพ Lv." + buff.level : "") :
       mode === "live" ? (buff ? "บัพจริง Lv." + buff.level : "บัพจริง (ไม่มี)") : "จำลอง Lv." + buff.level;
     odds.innerHTML = '<table class="fit-odds-table"><caption>โอกาสตกปลาจริง</caption><thead><tr><th scope="col">ระดับปลา</th><th scope="col">ไม่มีบัพ</th><th scope="col">' + label
-      + '</th></tr></thead><tbody>' + a.map((row, i) => '<tr><th scope="row">' + esc(rarities[row.key])
+      + '</th></tr></thead><tbody>' + a.map((row, i) => '<tr><th scope="row">' + rarityLabel(row.key)
         + '</th><td>' + cell(row) + '</td><td>' + cell(b[i]) + '</td></tr>').join("") + '</tbody></table>';
   }
   function update() {

@@ -1,4 +1,4 @@
-import { cleanPlayerName, portraits, canWearPortrait, readPlayerProfile } from "./profiles.js";
+import { cleanPlayerName, portraits, canWearPortrait, canWearFrame, readPlayerProfile } from "./profiles.js";
 import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-season.js";
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
 import { catchXP, perfectXPPercent, priceOf } from "./economy.js";
@@ -283,11 +283,14 @@ export function claimEmergencyBait() {
     return true;
   });
 }
-export function savePlayerProfile(name, avatar) {
+export function savePlayerProfile(name, avatar, frame) {
   return changeSave(state => {
     const clean = cleanPlayerName(name);
     if (!clean || !canWearPortrait(state, portraits.find(p => p.id === avatar))) return false;
+    const choice = frame === undefined ? state.anglerProfile.frame || "" : frame;
+    if (!canWearFrame(state,choice)) return false;
     state.anglerProfile = { name:clean, avatar };
+    if (choice) state.anglerProfile.frame = choice;
     return true;
   });
 }

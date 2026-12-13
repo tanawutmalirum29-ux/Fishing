@@ -67,12 +67,14 @@ assert.deepEqual(view("c",{stats:{landed:500}}).board[1].stats,other.board[0].st
 // through the public stats, and changing cosmetic gear never advances RP.
 const heaviest = {name:"ปลาปักเป้าธารา",status:"ทอง",weight:112.31};
 const skin = {tier:"epic",season:1};
-view("a",{...one,showcase:{rod:"titanium",skin:{...skin,key:"private"},landed:1000,
+view("a",{...one,frame:"cosmic",showcase:{rod:"titanium",skin:{...skin,key:"private"},landed:1000,
   heaviest:{...heaviest,id:"private",snapshot:{secret:true}},rp:100000,completed:6}});
 const shown = view("b",two).board[0];
 assert.equal(shown.rp,5);
+assert.equal(shown.frame,"cosmic");
 assert.deepEqual(shown.stats,{...firstStats,rod:"titanium",skin,heaviest});
-view("a",{...one,showcase:{rod:"bamboo",skin,heaviest:{...heaviest,weight:90000}}});
+view("a",{...one,frame:"../invalid",showcase:{rod:"bamboo",skin,heaviest:{...heaviest,weight:90000}}});
+assert.ok(!("frame" in view("b",two).board[0]));
 view("a",{...one,showcase:{rod:"unknown",skin,heaviest:{...heaviest,weight:110}}});
 assert.deepEqual(view("b",two).board[0].stats,{...firstStats,heaviest});
 assert.equal(view("a",{name:"สมุทร",avatar:"invalid"}).place,1);

@@ -8,7 +8,7 @@ import { riftOpen, riftWater, riftRates, RIFT_COST } from "./js/rift.js";
 import { missions, missionCount, podium, POSEIDON_MIN_RP, publicSeasonStats, rankNames, rankStage, rankStarMilestones, historyReward, seasonEnd, seasonLabel, standing, tiers } from "./js/rank-season.js";
 import { changeSave, equipSkin, game, redeemPearl } from "./js/save.js";
 import { horizontalList } from "./js/horizontal-list.js";
-import { closePanel, initUI, panel, toast } from "./js/ui.js";
+import { closePanel, initUI, panel, portraitBadge, toast } from "./js/ui.js";
 import { enterRift } from "./game.js";
 
 function badgePosition(name) {
@@ -49,7 +49,7 @@ function riftDialog() {
   const body = panel(riftWater.name, `<img class="rift-panorama" src="./assets/scenes/rift.webp" alt="ซากวิหารใต้สมุทรและทะเลเรืองแสง">
     <p>ใช้ 3 ตั๋วเปิดรอบ · 10 โอกาสภายใน 24 ชั่วโมง</p>
     <p class="rank-note">ทุกครั้งรวมการลองใหม่ใช้ 1 โอกาส ฟรีเหยื่อ · รับปลาและ EXP ตามปกติ · 0 RP</p>
-    <dl class="detail-list">${Object.entries(riftRates).map(([r,n]) => `<div><dt>${rarities[r]}</dt><dd>${n}%</dd></div>`).join("")}</dl>
+    <dl class="detail-list">${Object.entries(riftRates).map(([r,n]) => `<div><dt>${rarityLabel(r)}</dt><dd>${n}%</dd></div>`).join("")}</dl>
     <p>${open ? `รอบปัจจุบันเหลือ ${run.left} ครั้ง · หมดเวลาใน ${countdown(run.expiresAt-Date.now())}` : `ตั๋วสะสม ${tickets} ใบ · ${fits ? "อุปกรณ์พร้อม" : "เปลี่ยนเบ็ดให้รองรับปลาครบทั้ง 5 ระดับ เช่น ไฟเบอร์"}`}</p>
     <div class="dialog-actions"><a class="soft-btn" href="#shop">ร้านอุปกรณ์</a><button class="primary-btn" id="openRift" ${allowed ? "" : "disabled"}>${open ? "กลับเข้ารอบเดิม" : "ใช้ 3 ตั๋วเข้าด่าน"}</button></div>`);
   body.querySelector("#openRift").onclick = async e => {
@@ -65,34 +65,73 @@ function skinBadge(tier) {
     ? `<span class="special-skin" title="สกินพิเศษ Poseidon">${rarityLabel(tier,"สกินพิเศษ")}</span>`
     : rarityLabel(tier,"สกิน");
 }
-export function skinsDialog(selectedRod = game.tackle.rod) {
+function skinCard(skin, selectedRod) {
+  const {tier,rodId,key,season} = skin;
+  const rod = catalog.rod.find(r => r.id === rodId);
+  const selected = rodId === selectedRod;
+  const owned = game.tackle.ownedRods.includes(rodId);
+  const worn = game.tackle.skinByRod[rodId] === key;
+  const action = worn ? icon("check-circle") + " ใส่อยู่" : "ใส่สกิน";
+  return `<article class="skin-card ${tier}${selected ? " selected" : ""}">
+    <button type="button" class="skin-option" data-skin="${esc(key)}"
+      aria-pressed="${worn}" ${selected ? "" : "disabled"}>
+      ${skinBadge(tier)}
+      <img src="${skinArt(skin)}" style="--hue:${skinHue(season)}deg" alt="">
+      <span class="skin-model">${esc(rod.name)} <b>+${skinLuck[tier]}%</b></span>
+      ${selected ? `<span class="skin-action">${action}</span>` : ""}
+    </button>
+    ${selected ? "" : `<button type="button" class="skin-switch" data-select-rod="${rodId}"
+      aria-label="เลือกเบ็ด${esc(rod.name)}" ${owned ? "" : "disabled"}>
+      ${owned ? (worn ? icon("check-circle") + " ใส่อยู่" : "เลือกเบ็ด") + " " + icon("chevron-right") : icon("lock") + " ยังไม่มีเบ็ด"}</button>`}
+  </article>`;
+}
+
+// Each season has at most six distinct skins. Keep every action in view,
+// even when several seasons have accumulated in the same save.
+export function skinsDialog(selectedRod, selectedSeason) {
   const { tackle,rankWallet } = game;
-  const worn = tackle.skinByRod[selectedRod];
-  const body = panel("สกินเฉพาะรุ่นเบ็ด", `<label class="setting">เลือกเบ็ดที่มีอยู่<select id="skinRod">${catalog.rod.filter(r => tackle.ownedRods.includes(r.id)).map(r =>
-    `<option value="${r.id}" ${r.id === selectedRod ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>
-    <p class="rank-note">สกินแต่ละแบบออกแบบให้ใช้กับเบ็ดเพียงรุ่นเดียว ไม่สามารถย้ายไปเบ็ดอื่นได้</p>
-    ${tackle.skins.length ? tackle.skins.map(s => {
-      const target = catalog.rod.find(r => r.id === skinRod[s.tier]);
-      const compatible = target?.id === selectedRod;
-      return `<button type="button" class="skin-option soft-btn${compatible ? "" : " incompatible"}" data-skin="${esc(s.key)}"
-        aria-pressed="${compatible && s.key === worn}" ${compatible ? "" : 'disabled aria-disabled="true"'}>
-        <img src="${skinArt(s)}" style="filter:hue-rotate(${skinHue(s.season)}deg)" alt="">
-        <span>${skinTheme(s.season)} ${skinBadge(s.tier)}
-          <small>เฉพาะเบ็ด${esc(target?.name || "")} · ${seasonLabel(s.season)} · โชค +${skinLuck[s.tier]}%${compatible ? "" : " · ใช้กับเบ็ดนี้ไม่ได้"}</small>
-        </span></button>`;
-    }).join("") : `<div class="skin-empty"><img src="./assets/season/rod-rare.webp" alt="">
+  const rods = catalog.rod.filter(r => tackle.ownedRods.includes(r.id));
+  const seasons = [...new Set(tackle.skins.map(s => s.season))].sort((a,b) => b-a);
+  const season = selectedSeason ?? seasons[0];
+  const index = seasons.indexOf(season);
+  const skins = tackle.skins.filter(s => s.season === season).sort((a,b) => skinLuck[a.tier]-skinLuck[b.tier]);
+  const fits = id => skins.some(s => s.rodId === id);
+  selectedRod ??= fits(tackle.rod) ? tackle.rod : rods.find(r => fits(r.id))?.id || tackle.rod;
+  const {rod} = equipped({...tackle,rod:selectedRod});
+  const worn = rod.skin;
+  const body = panel("ห้องแต่งสกินเบ็ด", `<div class="skin-studio">
+    <section class="skin-preview ${rod.rarity}">
+      <div class="skin-picker">${rarityLabel(rod.rarity,"เบ็ด")}
+        <select id="skinRod" aria-label="เลือกคันเบ็ดที่ต้องการแต่ง">${rods.map(r =>
+          `<option value="${r.id}" ${r.id === selectedRod ? "selected" : ""}>${esc(r.name)}</option>`).join("")}</select>
+      </div>
+      <img src="${worn ? skinArt(worn) : gearImage("rod",rod.id)}" style="--hue:${worn ? skinHue(worn.season) : 0}deg" alt="เบ็ด${esc(rod.name)}">
+      <div class="skin-equipped"><strong>${worn ? skinTheme(worn.season) : "แบบดั้งเดิม"}</strong>
+        <button type="button" id="removeSkin" ${worn ? "" : "disabled"}>ถอดสกิน</button>
+      </div>
+    </section>
+    ${skins.length ? `<div class="skin-collection">
+      ${seasons.length > 1 ? `<button data-season-step="-1" aria-label="ฤดูกาลใหม่กว่า" ${index ? "" : "disabled"}>${icon("chevron-left")}</button>` : ""}
+      <strong>${skinTheme(season)}</strong><span>${seasonLabel(season)}</span>
+      ${seasons.length > 1 ? `<button data-season-step="1" aria-label="ฤดูกาลเก่ากว่า" ${index < seasons.length-1 ? "" : "disabled"}>${icon("chevron-right")}</button>` : ""}
+      <small>${icon("stars")} โบนัสโชค</small>
+    </div>
+    <div class="skin-grid" data-count="${skins.length}">${skins.map(s => skinCard(s,selectedRod)).join("")}</div>`
+    : `<div class="skin-empty"><img src="./assets/season/rod-rare.webp" alt="">
        <p>จบฤดูกาลที่ Diamond ขึ้นไปเพื่อรับสกินชิ้นแรก</p></div>`}
-    <div class="dialog-actions"><button class="soft-btn" id="removeSkin" ${worn ? "" : "disabled"}>ถอดสกิน</button></div>
-    <p class="rank-note">เศษสกิน ${num(rankWallet.shards)} ชิ้น · 3 ชิ้นแลกตรามุกประดับชื่อ</p>
-    <button class="soft-btn" id="pearl" ${rankWallet.pearl || rankWallet.shards < 3 ? "disabled" : ""}>${rankWallet.pearl ? "ติดตรามุกแล้ว" : "แลกตรามุก"}</button>`);
-  body.querySelector("#skinRod").onchange = e => skinsDialog(e.target.value);
-  const view = body.querySelector("#pearl");
-  let busy = false;
+    <footer class="skin-wallet"><span>เศษสกิน <b>${num(rankWallet.shards)}</b> ชิ้น</span>
+      <button type="button" id="pearl" ${rankWallet.pearl || rankWallet.shards < 3 ? "disabled" : ""}>${rankWallet.pearl ? icon("check-circle") + " ติดตรามุกแล้ว" : "แลกตรามุก · 3 ชิ้น"}</button>
+    </footer>
+  </div>`);
+  body.querySelector("#skinRod").onchange = e => skinsDialog(e.target.value,season);
+  const view = body.querySelector(".skin-studio");
   body.onclick = async e => {
-    const item = e.target.closest("[data-skin],#removeSkin,#pearl");
-    if (!item || busy || item.disabled) return;
-    busy = true;
-    body.querySelectorAll("[data-skin],#removeSkin,#pearl").forEach(button => { button.disabled = true; });
+    const item = e.target.closest("button");
+    if (!item || item.disabled || view.inert) return;
+    if (item.dataset.selectRod) return skinsDialog(item.dataset.selectRod,season);
+    if (item.dataset.seasonStep) return skinsDialog(selectedRod,seasons[index + Number(item.dataset.seasonStep)]);
+    if (!item.matches("[data-skin],#removeSkin,#pearl")) return;
+    view.inert = true;
     try {
       const applied = item.id === "pearl" ? await redeemPearl() : await equipSkin(selectedRod,item.dataset.skin || null);
       if (!applied) toast("สกินนี้ไม่ใช่ของเบ็ดที่เลือก หรือรายการเปลี่ยนไปแล้ว");
@@ -101,7 +140,7 @@ export function skinsDialog(selectedRod = game.tackle.rod) {
     } catch {
       toast("บันทึกการเปลี่ยนแปลงไม่สำเร็จ กรุณาลองอีกครั้ง");
     } finally {
-      if (body.querySelector("#pearl") === view && body.closest("dialog").open) skinsDialog(selectedRod);
+      if (view.isConnected && body.closest("dialog").open) skinsDialog(selectedRod,season);
     }
   };
 }
@@ -134,7 +173,7 @@ function rankRewardDetails(name) {
       <div class="rank-payouts">${payouts.map(p => `<div class="rank-payout">
         <strong>${p.label ? "อันดับ "+p.label : name}</strong>
         ${rewardIcons(p,currentSeason().id)}
-        ${p.skin ? `<small>เฉพาะเบ็ด${esc(catalog.rod.find(rod => rod.id === skinRod[p.skin]).name)}</small>` : ""}</div>`).join("")}</div></div>
+        ${p.skin ? `<small>${skinBadge(p.skin)} เฉพาะเบ็ด${esc(catalog.rod.find(rod => rod.id === skinRod[p.skin]).name)}</small>` : ""}</div>`).join("")}</div></div>
     <div class="rank-portraits"><strong>รูปโปรไฟล์ที่ปลดล็อก</strong>${rankPortraits(name).map(item =>
       `<img src="${portraitSrc(item.id)}" alt="${item.name}" title="${item.name} · ${item.rank}">`).join("")}</div>
     <p class="rank-detail-footnote">รับรางวัลหนึ่งชุดตามอันดับเมื่อปิดฤดูกาล · ต้องจับปลาสำเร็จอย่างน้อย 1 ตัว</p></article>`;
@@ -164,13 +203,13 @@ function anglerHighlights(player) {
   </div>`;
 }
 function playerDialog(player,season) {
-  const { name,avatar,rp,place,self } = player;
+  const { name,rp,place,self } = player;
   const stage = rankStage(rp,place || (self ? 1 : 0));
   const stats = self ? publicSeasonStats(season) : player.stats;
   const title = place ? "อันดับ #" + num(place) : "คะแนนเฉพาะเครื่อง";
   panel(title,`<article class="angler-view" aria-label="โปรไฟล์นักตกปลา">
     <header>
-      <div class="angler-portrait"><img src="${esc(portraitSrc(avatar))}" alt="">${rankBadge(stage.name)}</div>
+      <div class="angler-portrait">${portraitBadge(player)}${rankBadge(stage.name)}</div>
       <h3>${esc(name)}</h3>
       <div class="angler-stage"><strong>${stage.name}</strong>${rankStars(stage.name,stage.stars)}<b>${num(rp)} RP</b></div>
     </header>
@@ -226,11 +265,11 @@ export function initTournament(root = document) {
         : game.onlineRank ? "ออฟไลน์ · อันดับล่าสุดที่บันทึกไว้" : "ออฟไลน์ · คะแนนเฉพาะเครื่อง";
       if (board.length) summary.textContent += " · แตะชื่อเพื่อดูสถิติ";
       players = board.map(p => p.self ? { ...p, name:game.anglerProfile.name || p.name,
-        avatar:game.anglerProfile.avatar } : p);
-      cards = players.map(({self,place,name,avatar,rp},index) =>
+        avatar:game.anglerProfile.avatar, frame:game.anglerProfile.frame } : p);
+      cards = players.map(({self,place,name,rp},index) =>
         `<button type="button" class="standing${self ? " self" : ""}" data-player="${index}" aria-haspopup="dialog"
           aria-label="ดูสถิติของ ${esc(name)}${place ? " อันดับ " + num(place) : ""} · ${num(rp)} RP">
-          <span class="rank" data-place="${num(place)}">${place ? num(place) : "–"}</span><img src="${esc(portraitSrc(avatar))}" alt="">
+          <span class="rank" data-place="${num(place)}">${place ? num(place) : "–"}</span>${portraitBadge(players[index])}
           <strong title="${esc(name)}">${self && game.rankWallet.pearl ? "✦ " : ""}${esc(name)}</strong>
           <span>${num(rp)} RP ${icon("chevron-right")}</span></button>`);
       if (!cards.length) cards.push(`<article class="standing empty-board">${rankConnected

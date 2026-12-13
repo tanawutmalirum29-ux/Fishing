@@ -691,7 +691,7 @@ async function checkGift() {
     if (await claimAdminGift(await response.json())) {
       sound("reward");
       toast(previous ? "รับน้ำยาเพิ่มเติมแล้ว · ดูในกระเป๋า" :
-        `รับของขวัญแล้ว · อุปกรณ์ สกิน รูปโปรไฟล์ และน้ำยาชนิดละ ${ADMIN_GIFT_POTIONS} ขวด`);
+        `รับของขวัญแล้ว · อุปกรณ์ สกิน รูปและกรอบโปรไฟล์ น้ำยาชนิดละ ${ADMIN_GIFT_POTIONS} ขวด`);
     }
   } catch (error) {
     // A static build or a failed request has no effect on an existing save.

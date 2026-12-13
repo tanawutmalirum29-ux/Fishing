@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="jade" x2="0" y2="1">
+      <stop stop-color="#daffbc"/><stop offset=".5" stop-color="#34bf97"/><stop offset="1" stop-color="#cff487"/>
+    </linearGradient>
+    <g id="leaves" stroke="#123930" stroke-width="1.8" stroke-linejoin="round" fill="url(#jade)">
+      <path d="M24 100Q3 94 5 70Q18 76 24 100Z"/>
+      <path d="M33 106Q20 112 8 94Q20 92 33 106Z"/>
+      <path d="M26 102L10 82M26 102L16 98" stroke="#368560" fill="none"/>
+    </g>
+  </defs>
+  <circle cx="64" cy="64" r="51" stroke="#103b33" stroke-width="9" fill="none"/>
+  <circle cx="64" cy="64" r="51" stroke="url(#jade)" stroke-width="5" fill="none"/>
+  <use href="#leaves"/><use href="#leaves" transform="translate(128 0) scale(-1 1)"/>
+  <path d="M57 115L64 109L71 115L64 121Z" stroke="#123930" stroke-width="2" fill="#ffe9a0"/>
+</svg>

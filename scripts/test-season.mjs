@@ -7,7 +7,9 @@ import {
 } from "../js/rank-season.js";
 import { equipped, readTackle, skinRod } from "../js/equipment.js";
 import { riftOpen, RIFT_ATTEMPTS, RIFT_COST, RIFT_DURATION } from "../js/rift.js";
-import { cleanPlayerName, readPlayerProfile, portraits, canWearPortrait } from "../js/profiles.js";
+import { cleanPlayerName, readPlayerProfile, portraits, canWearPortrait, frames, canWearFrame } from "../js/profiles.js";
+import { rarityKeys } from "../js/locations.js";
+import { rarityLabel } from "../js/art.js";
 import { priceOf } from "../js/economy.js";
 
 let checks = 0;
@@ -21,6 +23,25 @@ function stateAt(id = 0) {
   settleSeason(state,seasonStart(id));
   return state;
 }
+
+check("every tier uses a distinct pixel emblem and has a museum frame", () => {
+  assert.deepEqual(frames.map(f => f.id),rarityKeys);
+  const crests = new Set();
+  const state = { museum:{} };
+  for (const {id,goal} of frames) {
+    const banner = rarityLabel(id);
+    assert.match(banner,/shape-rendering="crispEdges"/);
+    crests.add(banner.match(/<svg.*<\/svg>/)[0]);
+    if (goal) {
+      state.museum = Object.fromEntries(Array.from({length:goal-1},(_,i) => [i,{count:100}]));
+      assert.ok(!canWearFrame(state,id));
+      state.museum.last = {count:1};
+    }
+    assert.ok(canWearFrame(state,id));
+  }
+  assert.equal(crests.size,rarityKeys.length);
+  assert.equal(rarityLabel("../unknown"),rarityLabel("common"));
+});
 
 check("profile unlocks follow permanent rewards and reject invalid or unearned choices", () => {
   const state = { ...stateAt(), bag:{claimed:[]}, museum:{} };
@@ -242,6 +263,26 @@ async function asyncCheck(name,run) {
   checks++;
   console.log("PASS",name);
 }
+
+await asyncCheck("old admin receipts unlock frames without another offer or payout",async()=>{
+  await reset();
+  assert.equal(await save.savePlayerProfile("ปลา","cat","cosmic"),false);
+  assert.equal(await save.savePlayerProfile("ปลา","cat","common"),true);
+  await save.changeSave(state=>{state.adminGift={received:true,season:0,receivedAt:now,potionQuantity:1000};});
+  const before=JSON.parse(localStorage.getItem("gameData"));
+  assert.equal(save.adminGiftPending(),false);
+  assert.equal(await save.claimAdminGift({available:false,season:0}),false);
+  for (const {id} of frames) assert.equal(await save.savePlayerProfile("ปลา","cat",id),true);
+  assert.equal(await other.savePlayerProfile("คลื่น","cat"),true);
+  assert.equal(other.game.anglerProfile.frame,"cosmic");
+  assert.equal(await save.savePlayerProfile("ปลา","cat","../other"),false);
+  assert.equal(await save.savePlayerProfile("ปลา","cat",""),true);
+  const after=JSON.parse(localStorage.getItem("gameData"));
+  assert.deepEqual(after.anglerProfile,{name:"ปลา",avatar:"cat"});
+  assert.deepEqual(after,{...before,anglerProfile:after.anglerProfile});
+  await reset(state=>{state.adminGift={received:true};});
+  assert.equal(await save.savePlayerProfile("ปลา","cat","cosmic"),true);
+});
 
 await asyncCheck("paid catch and retry earn RP once, including automatic sales",async()=>{
   await reset(state=>{state.tackle.bait=20;state.autoSell={enabled:true,maxRarity:"cosmic"};});

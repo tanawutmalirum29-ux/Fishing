@@ -95,6 +95,11 @@ class SeasonalFishing(unittest.TestCase):
         page.locator('[data-portrait="tide"]').click()
         expect(page.locator("#profileFeedback")).to_contain_text("Poseidon")
         expect(page.locator('[data-portrait="penguin"]')).to_have_attribute("aria-pressed","true")
+        page.locator('[aria-controls="frameGrid"]').click()
+        expect(page.locator('[data-frame][data-locked="false"]')).to_have_count(2)
+        page.locator('[data-frame="cosmic"]').click()
+        expect(page.locator("#profileFeedback")).to_contain_text("0/400")
+        expect(page.locator('[data-frame=""]')).to_have_attribute("aria-pressed", "true")
         for text in ["   ", "x"*21]:
             page.locator("#playerName").fill(text)
             page.locator("#saveProfile").click()
@@ -117,6 +122,81 @@ class SeasonalFishing(unittest.TestCase):
         page.locator("#profileButton").click()
         expect(page.locator("#profileName")).to_have_text("ต้น <ทะเล>")
 
+    def test_legacy_gift_unlocks_all_frames_without_reopening_the_offer(self):
+        receipt = {"received": True, "potionQuantity": 1000, "season": 0}
+        self.seed({"adminGift": receipt, "anglerProfile": {"avatar": "penguin", "name": "ชาวเล"}})
+        page = self.page
+        requests = []
+        page.on("request", lambda req: requests.append(req.url) if req.url.endswith("/api/gift") else None)
+        page.set_viewport_size({"width": 320, "height": 480})
+        page.goto(self.url + "#bag")
+        page.locator("#profileButton").click()
+        page.locator("#editProfile").click()
+        page.locator('[aria-controls="frameGrid"]').click()
+        expect(page.locator('[data-frame][data-locked="false"]')).to_have_count(8)
+        for tier in ("common", "rare", "epic", "legendary", "mythical", "secret", "cosmic"):
+            page.locator(f'[data-frame="{tier}"]').click()
+            preview = page.locator(f'[data-frame-id="{tier}"] > #profilePreview')
+            expect(preview).to_be_visible()
+            self.assertTrue(preview.evaluate("""img => {
+                const outer = img.parentElement.getBoundingClientRect(), face = img.getBoundingClientRect();
+                return getComputedStyle(img.parentElement).backgroundImage.includes('/assets/frames/') &&
+                    face.width >= outer.width * .7 && face.left > outer.left && face.right < outer.right &&
+                    face.top > outer.top && face.bottom < outer.bottom;
+            }"""))
+        page.locator("#saveProfile").click()
+        expect(page.locator('[data-frame-id="cosmic"] > #profilePortrait')).to_be_visible()
+        page.reload()
+        expect(page.locator('#profileButton [data-frame-id="cosmic"] img')).to_be_visible()
+        self.assertEqual(self.saved()["adminGift"], receipt)
+        self.assertEqual(requests, [])
+        page.locator("#profileButton").click()
+        page.locator("#editProfile").click()
+        page.locator('[aria-controls="frameGrid"]').click()
+        page.locator('[data-frame=""]').click()
+        page.locator("#saveProfile").click()
+        expect(page.locator('#profileButton [data-frame-id=""]')).to_be_visible()
+        self.assertNotIn("frame", self.saved()["anglerProfile"])
+
+    def test_skin_studio_fits_a_season_and_switches_rods_without_changing_tackle(self):
+        tiers = ["rare", "epic", "legendary", "mythical", "secret", "cosmic"]
+        rods = ["bamboo", "fiber", "titanium", "dragon", "abyss", "celestial", "cosmic"]
+        skins = [{"key": f"{season}/{tier}", "tier": tier, "season": season}
+                 for season in (0, -1) for tier in tiers]
+        self.seed({"tackle": {"ownedRods": rods, "rod": "fiber", "skins": skins},
+                   "rankWallet": {"shards": 3}})
+        page = self.page
+        page.goto(self.url + "#bag")
+        page.locator("#bagSkins").click()
+        expect(page.locator(".skin-grid .rarity svg")).to_have_count(6)
+        for width, height in [(280, 653), (320, 480), (390, 844), (568, 320), (1280, 720)]:
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_function("""() => {
+                const body = document.querySelector('#dialogBody');
+                return body.scrollHeight <= body.clientHeight + 1 && body.scrollWidth <= body.clientWidth + 1 &&
+                    document.querySelector('#pearl').getBoundingClientRect().bottom <= innerHeight &&
+                    [...body.querySelectorAll('.skin-card')].every(card => {
+                        const art = card.querySelector('img').getBoundingClientRect();
+                        const ribbon = card.querySelector('.rarity').getBoundingClientRect();
+                        const rect = card.getBoundingClientRect();
+                        return art.height > 10 && ribbon.left >= rect.left && ribbon.right <= rect.right;
+                    });
+            }""", timeout=5000)
+        page.locator('[data-select-rod="cosmic"]').click()
+        expect(page.locator("#skinRod")).to_have_value("cosmic")
+        page.locator('[data-season-step="1"]').click()
+        page.locator('[data-skin="-1/cosmic"]').click()
+        expect(page.locator('[data-skin="-1/cosmic"]')).to_have_attribute("aria-pressed", "true")
+        self.assertEqual(self.saved()["tackle"]["rod"], "fiber")
+        self.assertEqual(self.saved()["tackle"]["skinByRod"], {"cosmic": "-1/cosmic"})
+        page.locator('[data-season-step="-1"]').click()
+        page.locator("#removeSkin").click()
+        expect(page.locator("#removeSkin")).to_be_disabled()
+        self.assertEqual(self.saved()["tackle"]["skinByRod"], {})
+        page.locator("#pearl").click()
+        expect(page.locator("#pearl")).to_be_disabled()
+        self.assertTrue(self.saved()["rankWallet"]["pearl"])
+
     def test_public_profile_uses_selected_players_season_and_handles_old_rows(self):
         self.seed({"anglerProfile": {"name": "เจ้าของเครื่อง", "avatar": "diver"}})
         page = self.page
@@ -125,7 +205,7 @@ class SeasonalFishing(unittest.TestCase):
             {"place": 1, "name": "ต้น <ทะเล>", "avatar": "cat", "rp": 6030,
              "stats": {"landed": 542, "completed": 6, "rod": "carbon", "skin": None,
                        "heaviest": {"name": "ปลานิล", "weight": 7.8, "status": "ธรรมดา"}}},
-            {"place": 2, "name": "ต้น <ทะเล>", "avatar": "penguin", "rp": 6030,
+            {"place": 2, "name": "ต้น <ทะเล>", "avatar": "penguin", "frame": "cosmic", "rp": 6030,
              "stats": {"landed": 417, "completed": 5, "rod": "titanium",
                        "skin": {"tier": "epic", "season": 1},
                        "heaviest": {"name": "ปลาปักเป้าธารา", "weight": 112.31, "status": "ทอง"}}},
@@ -139,9 +219,10 @@ class SeasonalFishing(unittest.TestCase):
         page.goto(self.url + "#tournament")
         rows = page.locator("button.standing")
         expect(rows).to_have_count(3)
-        rows.nth(1).locator("img").click()
+        rows.nth(1).locator('[data-frame-id="cosmic"] img').click()
         expect(page.locator("#dialogTitle")).to_have_text("อันดับ #2")
         expect(page.locator(".angler-view h3")).to_have_text("ต้น <ทะเล>")
+        expect(page.locator('.angler-portrait [data-frame-id="cosmic"]')).to_be_visible()
         expect(page.locator(".angler-portrait img")).to_have_attribute("src","./assets/profiles/penguin.svg")
         expect(page.locator(".angler-stage")).to_contain_text("Poseidon")
         expect(page.locator(".angler-stage [role=img]")).to_have_attribute("aria-label","3 ดาวรุ้งติดปีก")

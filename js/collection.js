@@ -1,5 +1,5 @@
 import { deadPricePercent, fishHP } from "./fish-rules.js";
-import { card, coin, esc, icon, num, rarityOptions } from "./art.js";
+import { card, coin, esc, icon, num, rarityLabel, rarityOptions } from "./art.js";
 import { configureAutoSell, game, museumFish, museumDiscoveryCounts, priceOf, saveReady, sellFish } from "./save.js";
 import { rarities, rarityKeys, speciesByName } from "./locations.js";
 import { closePanel, initUI, panel, showFish, toast } from "./ui.js";
@@ -37,8 +37,8 @@ export async function collection(museum, root = document) {
       if (autoButton) {
         const preference = game.autoSell;
         autoButton.dataset.enabled = String(preference.enabled);
-        autoButton.textContent = preference.enabled
-          ? `ขายอัตโนมัติ · ถึง${rarities[preference.maxRarity]}`
+        autoButton.innerHTML = preference.enabled
+          ? `<span>ขายอัตโนมัติถึง</span> ${rarityLabel(preference.maxRarity)}`
           : "ขายอัตโนมัติ · ปิด";
         autoButton.setAttribute("aria-label", preference.enabled
           ? `ตั้งค่าขายปลาอัตโนมัติ สูงสุดระดับ${rarities[preference.maxRarity]}`
@@ -92,7 +92,7 @@ export async function collection(museum, root = document) {
       <h3 class="subhead">ขายถึงระดับความหายาก</h3>
       <div class="auto-sell-tiers" role="group" aria-label="เลือกระดับสูงสุดที่จะขายอัตโนมัติ">
         ${rarityKeys.map(key => `<button type="button" class="auto-sell-tier" data-auto-sell-tier="${key}"
-          aria-pressed="${selected.maxRarity === key}">${rarities[key]}</button>`).join("")}
+          aria-pressed="${selected.maxRarity === key}">${rarityLabel(key)}</button>`).join("")}
       </div>
       <p class="auto-sell-note">ปลาที่อยู่ในคลังเดิมจะไม่ถูกขายย้อนหลัง · สถิติการจับและพิพิธภัณฑ์ยังบันทึกตามปกติ</p>
       <div class="dialog-actions"><button id="autoSellCancel" class="soft-btn">ยกเลิก</button>

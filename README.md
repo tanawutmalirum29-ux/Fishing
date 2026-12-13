@@ -72,8 +72,12 @@ New and existing accounts receive the bamboo rod, wooden float and 10 bait once.
 
 Rod limits apply to the natural species and status weight ranges. Status weight multipliers are normal ×5, gold ×7, emerald ×10, diamond ×14, crystal ×19 and rainbow ×25; their relative roll weights are unchanged. The maximum active base weight is 6,666 kg, so the new maximum catch is 166,650 kg. The four late-game standard rods (Dragon, Abyss, Celestial, Cosmic) derive their caps from the maximum active species at normal, emerald, crystal and rainbow respectively. Specialist rods guarantee 100, 500, 1,500 and 3,000 kg respectively and retain their lower caps. They target farming rather than rare collections: relative mythical, secret and cosmic draw weights are multiplied by 0.7, 0.025 and 0.005 before normalization. Dragon/Abyss/Celestial/Cosmic luck is +100/+250/+500/+1000% to the relative tier-weight formula, not a direct catch probability. Prices and historical catches are unchanged. Existing catches and records retain their original weight; only new casts use the updated rules. Luck adjusts the relative draw weights by rarity. Specialist lures affect weight, status, rarity, bite time, the green tension range, counters or expedition targets. All catch records, sales, quests and tournament progress use the landed weight.
 
-The shop and leaderboard use the same seven colors for rods and fish. The
-rod tiers follow purchase progression and have no effect on gear stats.
+Use `rarityLabel(tier, optionalLabel)` from `js/art.js` for every visible
+rarity badge, including new views for fish, rods, skins and profile frames.
+The seven tiers share the same pixel-art ribbon, stepped ends and brass
+bindings inspired by the rods. Each has a distinct 12×12 symbol and a Thai
+text label. Keep plain text for screen readers and native option values.
+Rod tiers follow purchase progression and have no effect on gear stats.
 
 | Tier | Rods |
 | --- | --- |
@@ -85,8 +89,8 @@ rod tiers follow purchase progression and have no effect on gear stats.
 | Secret | Celestial, Leviathan |
 | Cosmic | Cosmic, Sovereign |
 
-An equipped skin supplies the artwork and season tint. Its badge uses the
-skin's own reward tier. The three limited Poseidon skins have a multicolor rim.
+An equipped skin supplies the artwork and season tint. Its banner uses the
+skin's own reward tier. The three limited Poseidon skins carry the **สกินพิเศษ** label.
 
 ### Dock quests
 
@@ -164,6 +168,13 @@ The second table in the simulation isolates each other potion. Bamboo and Wood e
 
 Tap the top-right portrait, choose **แก้ไข**, enter a display name of 1–20 characters and select a portrait. Press **บันทึกโปรไฟล์** to update the header and the public name and portrait on the seasonal leaderboard. This profile is stored in the local game save. It leaves the sign-in account and player ID unchanged.
 
+Choose **กรอบโปรไฟล์** in the editor to preview a frame on your chosen portrait.
+Select **ไม่ใส่กรอบ** to remove it. Common is free. Rare, Epic, Legendary,
+Mythical, Secret and Cosmic unlock at 5, 15, 40, 100, 200 and 400 distinct
+museum species respectively, including existing entries and fish already sold.
+Frame art is drawn behind the circular portrait. Saving updates the header,
+leaderboard and player card. Only the selected frame ID is shared.
+
 The angler, sailor cat, penguin and diver are available immediately. Tap a locked portrait to see the requirement. Finishing a dock quest since this update unlocks the octopus, claiming the first Six Waters reward unlocks the turtle, and collecting ten species unlocks the otter. Season payouts unlock the captain from Bronze, the koi from Gold and the sea king at Poseidon. Existing collection records and season receipts count. Portraits are cosmetic.
 
 ## Rank seasons and the Forbidden Sea
@@ -234,6 +245,11 @@ currency, bait, tickets and skins from being granted twice. Inactive seasons
 pay nothing. Run `node scripts/test-online.mjs` on Node 22.13+ for the SQLite
 standings, replay, tie, retry and payout tests.
 
+Open the rod skin room from the bag or tournament. Each season fits on
+one screen with a rod preview, up to six skins, luck bonuses, removal and
+pearl exchange. Use the arrows for older seasons. Choose a compatible rod
+to edit its skin without switching the rod in use at the dock.
+
 The six rod skins add 2/4/6/8/10/12 percentage points of rod luck for
 Rare/Epic/Legendary/Mythical/Secret/Cosmic respectively. **Each skin is bound
 to one specific rod model:** Rare → Fiber, Epic → Titanium, Legendary → Dragon,
@@ -283,11 +299,16 @@ the receipt and rewards together once per local save. Turning the switch
 off preserves ownership. Turning it on again does not refill spent items.
 
 Each recipient owns every current rod, lure, attachment and portrait,
-the six current season skins and the pearl badge. The gift adds one of
-each bait pack (11,110 bait), one of each potion, three tickets and any
+all seven frames, the six current season skins and the pearl badge. The gift adds one of
+each bait pack (11,110 bait), 1,000 of each potion, three tickets and any
 unclaimed Six Waters prizes. It preserves equipped gear, catch records,
 missions, RP and rank history. Clearing browser storage clears the local
 save including the receipt.
+
+Existing saves with `adminGift.received === true` can use all seven frames
+as soon as the updated game loads. The frame check reads the saved receipt
+even when the gift switch is off. It never claims the bundle again or
+changes the selected portrait, equipped frame or potion count.
 
 ## Save data
 

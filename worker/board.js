@@ -2,12 +2,13 @@ import { replayBattle } from "../js/battle.js";
 import { equipped, skinLuck, skinRod } from "../js/equipment.js";
 import { potions } from "../js/items.js";
 import { activeBuff, drawFish, fishingPool, locationList } from "../js/locations.js";
-import { cleanPlayerName, portraits, publicCatch, publicGear } from "../js/profiles.js";
+import { cleanPlayerName, portraits, publicFrame, publicCatch, publicGear } from "../js/profiles.js";
 import { creditCatch, newSeason, promotionLabel, publicSeasonStats, rankStage, readSeason, seasonId } from "../js/rank-season.js";
 
 // Older rows have only season counters. Picks and personal records are
 // public profile fields, separate from the server-verified score.
-function updateShowcase(season,input,ticket) {
+function updateShowcase(season,{showcase:input,frame},ticket) {
+  season.frame = publicFrame(frame);
   const gear = publicGear(input?.rod,input?.skin) || season.showcase || publicGear(ticket?.gear.rod);
   if (!gear) return;
   const records = [season.showcase?.heaviest,publicCatch(input?.heaviest),publicCatch(ticket?.fish)];
@@ -59,7 +60,8 @@ export class FishingBoard {
           const {rod,skin,heaviest} = raw.showcase;
           Object.assign(stats,publicGear(rod,skin),{heaviest:publicCatch(heaviest)});
         }
-        return {self,place:self ? place : i+1,name,avatar,rp,stats};
+        const frame = publicFrame(raw.frame);
+        return {self,place:self ? place : i+1,name,avatar,rp,stats,...(frame ? {frame} : {})};
       })};
   }
   submit(action,guest,data,now) {
@@ -70,7 +72,7 @@ export class FishingBoard {
       const mine = this.score(guest,id);
       if (mine) {
         const season = JSON.parse(mine.progress);
-        updateShowcase(season,data.showcase);
+        updateShowcase(season,data);
         const progress = JSON.stringify(season);
         if (name !== mine.name || avatar !== mine.avatar || progress !== mine.progress) {
           this.sql.exec("UPDATE scores SET name=?,avatar=?,progress=? WHERE guest=? AND season=?",
@@ -122,7 +124,7 @@ export class FishingBoard {
     const place = this.place(mine);
     const before = rankStage(season.rp,place);
     const credit = creditCatch(season,prior.fish,now,place);
-    updateShowcase(season,data.showcase,prior);
+    updateShowcase(season,data,prior);
     this.sql.exec("INSERT OR REPLACE INTO scores VALUES(?,?,?,?,?,?,?)",
       guest,id,season.rp,now,name,avatar,JSON.stringify(season));
     const result = this.standings(guest,id,now);

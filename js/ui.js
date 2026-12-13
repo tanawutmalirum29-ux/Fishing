@@ -4,7 +4,7 @@ import { deadPricePercent, fishHP } from "./fish-rules.js";
 import "./viewport.js";
 import { closeStyledSelect, installStyledControls, syncStyledSelect } from "./controls.js";
 import { horizontalList } from "./horizontal-list.js";
-import { portraits, portraitSrc, canWearPortrait, cleanPlayerName, nameLimit } from "./profiles.js";
+import { portraits, portraitSrc, canWearPortrait, frames, canWearFrame, publicFrame, cleanPlayerName, nameLimit } from "./profiles.js";
 import { museumDiscoveryCounts, game, xpForLevel, savePlayerProfile } from "./save.js";
 import { rarityKeys, speciesByName, waterById } from "./locations.js";
 import { coin, esc, fishArt, icon, num, rarityLabel } from "./art.js";
@@ -46,7 +46,7 @@ export function initUI() {
     <nav aria-label="เมนูหลัก">${nav.map(([id, href, glyph, name]) => `<a href="${href}" aria-label="${id === "tournament" ? "ทัวร์นาเมนต์" : name}"${id === "tournament" ? ' id="tourButton"' : ""}${page === id ? ' aria-current="page"' : ""}>${icon(glyph)}<span>${name}</span></a>`).join("")}</nav>
     <div class="account-tools"><span class="wallet">${coin}<span id="walletAmount">0</span><small>G</small></span>
       <button id="audioButton" class="icon-btn round-tool"></button>
-      <button id="profileButton" class="avatar" aria-label="โปรไฟล์และการตั้งค่า"><img src="${portraitSrc(game.anglerProfile.avatar)}" alt=""></button>
+      <button id="profileButton" class="avatar" aria-label="โปรไฟล์และการตั้งค่า">${portraitBadge(game.anglerProfile)}</button>
     </div></div>`;
   document.body.insertAdjacentHTML("beforeend", `<dialog id="clubDialog" aria-labelledby="dialogTitle">
     <div class="dialog-frame"><div class="dialog-head"><button id="dialogBack" class="icon-btn" aria-label="ย้อนกลับ" hidden>${icon("arrow-left")}</button>
@@ -173,10 +173,19 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
 }
 const profileLabel = () => game.anglerProfile.name || window.gameAuth?.profile?.username || "นักตกปลารับเชิญ";
 
+// The ornament is a background behind the portrait. No frame can paint
+// over the face, even when scaled down to the navigation button.
+export function portraitBadge({avatar,frame}, imageId = "") {
+  return `<span class="portrait-badge" data-frame-id="${publicFrame(frame)}">
+    <img ${imageId ? `id="${imageId}"` : ""} src="${esc(portraitSrc(avatar))}" alt=""></span>`;
+}
+
 function updateIdentity() {
   const src = portraitSrc(game.anglerProfile.avatar);
   for (const image of document.querySelectorAll("#profileButton img, #profilePortrait")) {
     if (image.getAttribute("src") !== src) image.src = src;
+    const frame = game.anglerProfile.frame || "";
+    if (image.parentElement.dataset.frameId !== frame) image.parentElement.dataset.frameId = frame;
   }
   $("profileButton").title = profileLabel();
   if ($("profileName")) $("profileName").textContent = profileLabel();
@@ -184,22 +193,42 @@ function updateIdentity() {
 
 function editProfile() {
   let selected = game.anglerProfile.avatar;
+  let frame = game.anglerProfile.frame || "";
+  const frameChoices = [{id:"",name:"ไม่ใส่กรอบ"}, ...frames];
+  function frameLabel(item) {
+    if (!item.id) return item.name;
+    return item.name + " · " + (canWearFrame(game,item.id)
+      ? item.goal ? "ปลดล็อกแล้ว" : "ฟรี"
+      : `ค้นพบปลาในพิพิธภัณฑ์ ${Object.keys(game.museum).length}/${item.goal} ชนิด`);
+  }
   const body = panel("แก้ไขโปรไฟล์", `<form id="profileEditor">
     <div class="identity-fields">
-      <img class="large-avatar" id="profilePreview" src="${portraitSrc(selected)}" alt="">
+      ${portraitBadge(game.anglerProfile,"profilePreview")}
       <label for="playerName">ชื่อในเกม · แสดงในอันดับ
         <input id="playerName" name="playerName" value="${esc(profileLabel())}" maxlength="128"
           autocomplete="off" spellcheck="false" aria-describedby="profileFeedback">
       </label>
     </div>
     <div class="portrait-collection">
-      <h3>เลือกรูปโปรไฟล์ <small>ปลดล็อก ${portraits.filter(p => canWearPortrait(game,p)).length}/${portraits.length}</small></h3>
-      <div class="portrait-grid">${portraits.map(item => {
+      <div class="profile-tabs">
+        <button type="button" aria-controls="portraitGrid" aria-pressed="true">รูปโปรไฟล์ <small>${portraits.filter(p => canWearPortrait(game,p)).length}/${portraits.length}</small></button>
+        <button type="button" aria-controls="frameGrid" aria-pressed="false">กรอบโปรไฟล์ <small>${frames.filter(f => canWearFrame(game,f.id)).length}/${frames.length}</small></button>
+      </div>
+      <div id="portraitGrid" class="portrait-grid">${portraits.map(item => {
         const locked = !canWearPortrait(game,item);
         const label = item.name + " · " + (locked ? item.requirement : item.requirement ? "ปลดล็อกแล้ว" : "ฟรี");
         return `<button type="button" data-portrait="${item.id}" data-locked="${locked}"
           title="${label}" aria-label="${label}" aria-pressed="${selected === item.id}">
           <img src="${portraitSrc(item.id)}" alt="">${icon(locked ? "lock" : "check2")}</button>`;
+      }).join("")}</div>
+      <div id="frameGrid" class="portrait-grid" hidden>${frameChoices.map(item => {
+        const locked = !canWearFrame(game,item.id);
+        const label = frameLabel(item);
+        return `<button type="button" data-frame="${item.id}" data-locked="${locked}"
+          title="${label}" aria-label="${label}" aria-pressed="${frame === item.id}">
+          ${portraitBadge({avatar:selected,frame:item.id})}
+          ${item.id ? rarityLabel(item.id) : "<small>ไม่ใส่กรอบ</small>"}${icon(locked ? "lock" : "check2")}
+        </button>`;
       }).join("")}</div>
     </div>
     <p id="profileFeedback" role="status"></p>
@@ -215,14 +244,40 @@ function editProfile() {
     status.textContent = item.name + " · " + (locked ? item.requirement : item.requirement ? "ปลดล็อกแล้ว" : "ฟรี");
   }
   describe(portraits.find(item => item.id === selected));
-  form.querySelector(".portrait-grid").onclick = event => {
+  function describeFrame(item) {
+    status.classList.toggle("notice",!canWearFrame(game,item.id));
+    status.textContent = frameLabel(item);
+  }
+  form.querySelector(".profile-tabs").onclick = event => {
+    const tab = event.target.closest("button");
+    if (!tab) return;
+    for (const b of form.querySelectorAll(".profile-tabs button")) {
+      b.setAttribute("aria-pressed",String(b === tab));
+      $(b.getAttribute("aria-controls")).hidden = b !== tab;
+    }
+    if ($("frameGrid").hidden) describe(portraits.find(item => item.id === selected));
+    else describeFrame(frameChoices.find(item => item.id === frame));
+  };
+  $("frameGrid").onclick = event => {
+    const button = event.target.closest("[data-frame]");
+    if (!button || save.disabled) return;
+    const item = frameChoices.find(item => item.id === button.dataset.frame);
+    describeFrame(item);
+    if (!canWearFrame(game,item.id)) return;
+    frame = item.id;
+    $("profilePreview").parentElement.dataset.frameId = frame;
+    for (const b of form.querySelectorAll("[data-frame]"))
+      b.setAttribute("aria-pressed",String(b === button));
+  };
+  $("portraitGrid").onclick = event => {
     const button = event.target.closest("[data-portrait]");
     if (!button || save.disabled) return;
     const item = portraits.find(item => item.id === button.dataset.portrait);
     describe(item);
     if (!canWearPortrait(game,item)) return;
     selected = item.id;
-    $("profilePreview").src = portraitSrc(selected);
+    for (const image of form.querySelectorAll("#profilePreview, #frameGrid img"))
+      image.src = portraitSrc(selected);
     for (const b of form.querySelectorAll("[data-portrait]"))
       b.setAttribute("aria-pressed",String(b === button));
   };
@@ -237,13 +292,13 @@ function editProfile() {
     }
     save.disabled = true;
     try {
-      const ok = await savePlayerProfile(input.value,selected);
+      const ok = await savePlayerProfile(input.value,selected,frame);
       if (!form.isConnected) return;
       if (ok) {
         profile();
         document.dispatchEvent(new Event("club-identity"));
         toast("บันทึกโปรไฟล์แล้ว");
-      } else status.textContent = "ยังใช้รูปนี้ไม่ได้ กรุณาเลือกรูปใหม่";
+      } else status.textContent = "ยังใช้รูปหรือกรอบนี้ไม่ได้ กรุณาเลือกใหม่";
     } catch {
       status.textContent = "บันทึกโปรไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง";
     } finally {
@@ -256,12 +311,12 @@ function profile() {
   const { enabled, ambience, music, volume } = settings();
   const account = window.gameAuth;
   const body = panel("โปรไฟล์และการตั้งค่า", `<button type="button" class="profile-heading" id="editProfile">
-    <img class="large-avatar" id="profilePortrait" src="${portraitSrc(game.anglerProfile.avatar)}" alt="">
+    ${portraitBadge(game.anglerProfile,"profilePortrait")}
     <span><strong id="profileName">${esc(profileLabel())}</strong><small class="mono">${esc(game.playerId)}</small></span>
     <b>แก้ไข ${icon("chevron-right")}</b></button>
     ${game.adminGift?.received ? `<div class="gift-receipt">
       <img src="./assets/ui/bag.webp" alt=""><span><b>รับของขวัญพิเศษแล้ว ${icon("check-circle")}</b>
-      <small>อุปกรณ์ สกิน และรูปโปรไฟล์เก็บไว้ในเซฟนี้แล้ว</small></span></div>` : ""}
+      <small>ปลดล็อกอุปกรณ์ สกิน รูปและกรอบโปรไฟล์แล้ว</small></span></div>` : ""}
     <div class="level-line"><b>เลเวล ${num(game.currentLevel)}</b><small>${num(game.currentXP)} / ${num(xpForLevel(game.currentLevel))} XP</small></div>
     <progress value="${game.currentXP}" max="${xpForLevel(game.currentLevel)}" aria-label="ประสบการณ์"></progress>
     <dl class="detail-list"><div><dt>เงินในเกม</dt><dd>${num(game.money)} G</dd></div><div><dt>ชนิดที่ค้นพบ</dt><dd>${num(museumDiscoveryCounts().active)} / ${num(speciesByName.size)}</dd></div>
