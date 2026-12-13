@@ -109,7 +109,7 @@ class ScreenLayouts(unittest.TestCase):
                 break;
               }
               const hit = document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-              if (!el.contains(hit) && !el.disabled) { issues.push(sel+' covered by '+hit?.tagName); break; }
+              if (!el.contains(hit) && !el.disabled && !el.closest('[inert]')) { issues.push(sel+' covered by '+hit?.tagName); break; }
             }
           }
           scrollTo(innerWidth,innerHeight);
@@ -494,7 +494,14 @@ class ScreenLayouts(unittest.TestCase):
                     for (const [a,b] of [['.scene-toolbar','#catchReveal'],['#catchReveal','.dock-outfit'],
                                         ['#phaseTitle','#phaseHint'],['#phaseHint','#actionButton']]) {
                         const x = box(a), y = box(b);
-                        if (x.bottom > y.top + 1 && x.right > y.left + 1) issues.push(a+' overlaps '+b);
+                        // Rectangle intersection must be symmetric: in the compact
+                        // landscape console the hint is BELOW the action button.
+                        // Keep the 1px subpixel allowance, but test all four edges.
+                        const overlapX = Math.min(x.right,y.right) - Math.max(x.left,y.left);
+                        const overlapY = Math.min(x.bottom,y.bottom) - Math.max(x.top,y.top);
+                        if (overlapX > 1 && overlapY > 1) issues.push(a+' overlaps '+b+' '+JSON.stringify({
+                            a:[x.left,x.top,x.width,x.height], b:[y.left,y.top,y.width,y.height]
+                        }));
                     }
                     for (const sel of ['#phaseHint','#catchReveal','#dockBaitLink','#phaseTitle']) {
                         const node = el(sel);
@@ -545,7 +552,10 @@ class ScreenLayouts(unittest.TestCase):
                     function separate(a,b) {
                         const x = box(a), y = box(b);
                         if (x.left < y.right && y.left < x.right && x.top < y.bottom && y.top < x.bottom)
-                            issues.push(a + ' overlaps ' + b);
+                            issues.push(a + ' overlaps ' + b + ' ' + JSON.stringify({
+                                a:[x.left,x.top,x.width,x.height], b:[y.left,y.top,y.width,y.height],
+                                scene:[box('#scene').width,box('#scene').height]
+                            }));
                     }
                     let before;
                     for (const phase of ['ready','casting','waiting','reeling','caught','escaped']) {
@@ -573,18 +583,19 @@ class ScreenLayouts(unittest.TestCase):
                                 const hud = box('#fishBattleHud'), tension = box('#meter'), progress = box('#catchProgress');
                                 if (hud.left<scene.left || hud.right>scene.right || hud.top<scene.top || hud.bottom>scene.bottom)
                                     issues.push('HUD outside scene');
-                                if (progress.bottom > tension.top || tension.bottom > box('#fishHealth').top)
+                                const command = box('.battle-command');
+                                if (command.bottom > tension.top || tension.bottom > progress.top)
                                     issues.push('HUD rows out of order');
                                 separate('#fishHealth','#dockBoosts');
                                 separate('#fishHealth','#battleFlash');
                                 const hp = box('#fishHealth');
                                 if (hp.left<scene.left || hp.right>scene.right || hp.bottom>scene.bottom)
                                     issues.push('HP outside scene');
-                                const cue = box('#fishHealthCue'), value = box('#fishHealthValue');
-                                if (cue.left < hp.left || cue.right > value.left || value.right > hp.right)
-                                    issues.push('HP guidance clipped or overlapping at '+x+'/'+y+' '+JSON.stringify({
-                                        hp:[hp.left,hp.right], cue:[cue.left,cue.right], value:[value.left,value.right]
-                                    }));
+                                const cue = box('#fishHealthCue'), value = box('#fishHealthValue'), flash = box('#battleFlash');
+                                if (cue.left < hud.left-1 || cue.right > hud.right+1 || cue.bottom > tension.top ||
+                                    progress.right > value.left+1 || value.right > hp.right+1 ||
+                                    (flash.width && cue.right > flash.left+1))
+                                    issues.push('HUD guidance or progress overlaps at '+x+'/'+y);
                             }
                         }
                     }

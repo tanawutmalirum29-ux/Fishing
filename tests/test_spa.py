@@ -3,6 +3,7 @@ import json
 import os
 import threading
 import unittest
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -156,20 +157,34 @@ class SinglePageNavigation(unittest.TestCase):
         self.page.locator("#locationButton").click()
         self.page.locator('[data-water="lava"]').click()
         expect(self.page.locator("#waterName")).to_have_text("ลาวา")
-        self.page.locator("#actionButton").click()
         self.page.locator('nav a[href="#storage"]').click()
-        expect(self.page.locator("body")).to_have_attribute("data-page", "storage")
-        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
-        expect(self.page.locator('nav a[href="#game"]')).to_have_attribute("data-fishing","reeling")
-        expect(self.page.locator("body")).to_have_attribute("data-page", "storage")
         self.page.locator("#search").fill("ปลากระดี่")
         self.page.locator('nav a[href="#museum"]').click()
         expect(self.page.locator("body")).to_have_attribute("data-page", "museum")
         self.page.locator('nav a[href="#storage"]').click()
         expect(self.page.locator("#search")).to_have_value("ปลากระดี่")
         self.page.locator('nav a[href="#game"]').click()
+        # hashchange is asynchronous. Do not freeze the clock or force-click
+        # the retained, hidden fishing screen before the route has mounted.
+        expect(self.page.locator("body")).to_have_attribute("data-page", "game")
+        expect(self.page.locator("#actionButton")).to_be_visible()
+        expect(self.page.locator("#actionButton")).to_be_enabled()
+        # Drive the cast clock explicitly so slow CI cannot reach the bite
+        # before the navigation and filter assertions run.
+        start = datetime.now(timezone.utc)
+        self.page.clock.install(time=start)
+        self.page.clock.pause_at(start + timedelta(seconds=5))
+        self.page.locator("#actionButton").click(force=True)
+        expect(self.page.locator("#scene")).to_have_attribute("data-state", "casting")
+        self.page.locator('nav a[href="#storage"]').click(force=True)
+        self.page.clock.run_for(32)
+        expect(self.page.locator("body")).to_have_attribute("data-page", "storage")
+        expect(self.page.locator("#search")).to_have_value("ปลากระดี่")
+        self.page.clock.run_for(1700)
+        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
+        expect(self.page.locator("body")).to_have_attribute("data-page", "game")
         expect(self.page.locator("#waterName")).to_have_text("ลาวา")
-        expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling")
+        expect(self.page.locator("#clubHeader")).to_have_attribute("inert", "")
         self.assertEqual(
             self.page.evaluate("document.querySelectorAll('#clubHeader').length"), 1
         )
@@ -191,24 +206,40 @@ class SinglePageNavigation(unittest.TestCase):
 
         page.route("**/index.html*", serve_shell)
         page.route("**/version.json", serve_version)
+        # The battle advances by capped animation frames. Drive those frames
+        # explicitly so a slow WebKit runner cannot stretch the fight past the
+        # navigation timeout or bite before the bag has opened.
+        start = datetime.now(timezone.utc)
+        page.clock.install(time=start)
+        page.clock.pause_at(start + timedelta(seconds=5))
         with page.expect_response("**/version.json"):
             self.open_game()
         self.assertEqual(page.locator('meta[name="game-build"]').get_attribute("content"), current)
         before = page.evaluate("JSON.parse(localStorage.getItem('gameData')).tackle.bait")
-        page.locator("#actionButton").click()
-        page.locator('nav a[href="#bag"]').click()
+        page.locator("#actionButton").click(force=True)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "casting")
+        page.locator('nav a[href="#bag"]').click(force=True)
+        page.clock.run_for(32)
+        expect(page.locator("body")).to_have_attribute("data-page", "bag")
+        page.clock.run_for(1700)
         expect(page.locator("#scene")).to_have_attribute("data-state", "reeling", timeout=15000)
         deployed["version"] = latest
         with page.expect_response("**/version.json"):
             page.evaluate("window.dispatchEvent(new Event('focus'))")
-        # The update is known, but the offscreen fish remains paused.
-        page.wait_for_timeout(2300)
-        expect(page.locator("body")).to_have_attribute("data-page", "bag")
-        expect(page.locator("#scene")).to_have_attribute("data-state", "reeling")
+        # A bite returns the player from the bag to the dock; the known update
+        # must wait until the live fish is resolved.
+        expect(page.locator("body")).to_have_attribute("data-page", "game")
+        expect(page.locator("body")).to_have_attribute("data-fishing-locked", "")
         self.assertEqual(page.locator('meta[name="game-build"]').get_attribute("content"), current)
-        # After returning, let the line go slack naturally; reload only after
-        # escapeCast has persisted and the result has been shown briefly.
-        page.locator('nav a[href="#game"]').click()
+        # Let the line go slack. Resolve and persist the escape before
+        # resuming real time for the idle interval and document navigation.
+        for _ in range(12):
+            if page.locator("#scene").get_attribute("data-state") != "reeling":
+                break
+            page.clock.run_for(500)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "escaped")
+        self.assertEqual(page.locator('meta[name="game-build"]').get_attribute("content"), current)
+        page.clock.resume()
         page.wait_for_url("**/index.html?build=" + latest + "#game", timeout=15000)
         expect(page.locator('meta[name="game-build"]')).to_have_attribute("content", latest)
         expect(page.locator("#actionButton")).to_be_enabled()

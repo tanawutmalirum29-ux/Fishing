@@ -7,7 +7,7 @@ import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage, skinArt, skinHue } from "./js/equipment.js";
 import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
-import { initUI, panel, reducedMotion, showFish, toast } from "./js/ui.js";
+import { initUI, closePanel, panel, reducedMotion, showFish, toast } from "./js/ui.js";
 import { chooseLocation, guide, showHelp, showQuests, updateTimers } from "./js/dock.js";
 
 import { requestTicket, startRanking, submitCatch } from "./js/online.js";
@@ -59,6 +59,21 @@ function preloadScene(id) {
   return promise;
 }
 const idle = () => ["ready","caught","escaped"].includes(phase);
+// Waiting and casting allow browsing; a bite locks all in-game navigation
+// until the catch/escape transaction has finished.
+export const fishingLocked = () => ["reeling","landing","escaping"].includes(phase);
+function updateFishingLock() {
+  const locked = fishingLocked();
+  const previous = document.body.hasAttribute("data-fishing-locked");
+  document.body.toggleAttribute("data-fishing-locked", locked);
+  for (const node of document.querySelectorAll("#clubHeader,.title-actions,.dock-outfit,.dock-journal,.scene-toolbar,.dock-overlays")) {
+    node.inert = locked;
+  }
+  if (locked && !previous) {
+    closePanel();
+    document.dispatchEvent(new Event("club-fishing-lock"));
+  }
+}
 let phaseChangedAt = performance.now();
 export function canReloadGame() {
   return idle() && !changingScene && !checkingGift && pointer === null && key === null
@@ -77,11 +92,7 @@ function setPhase(next) {
   missingBait = 0;
   missingBaitRod = null;
   scene.dataset.state = next;
-  const dockNav = document.querySelector('#clubHeader nav a[href="#game"]');
-  if (dockNav) {
-    dockNav.dataset.fishing = next;
-    dockNav.title = next === "reeling" ? "ปลากินเบ็ดแล้ว · กลับไปเย่อ" : "ท่าตกปลา";
-  }
+  updateFishingLock();
   $("fishBattleHud").hidden = next !== "reeling";
   renderOutfit();
   poseRod(next);
@@ -180,7 +191,7 @@ function bite() {
   renderBattle();
   splash();
   sound("bite");
-  if (!battleActive()) toast("ปลากินเบ็ดแล้ว · กลับไปท่าตกปลาเพื่อเย่อ");
+  // The router returns to the dock synchronously when the bite locks input.
   lastTick = performance.now();
   frame = requestAnimationFrame(animate);
 }
@@ -559,23 +570,22 @@ if (locationId !== "river") {
   }
 }
 renderWater(); renderBook(); renderBuff(); setPhase("ready"); restoreRiftAttempt();
-// While a fish is on the line, every noninteractive area on the dock can
-// be held to reel. Explicit buttons/links keep their normal jobs.
+// A bite turns every part of the game document into a reel target, even
+// the visible menus. Before the bite, native navigation remains unchanged.
 let battlePress = false;
-const interactive = 'a,button,input,select,textarea,label,summary,[contenteditable],[role="button"],[role="link"],[role="slider"],[role="combobox"],[role="tab"],dialog';
-function reelTarget(target) {
-  return target instanceof Element && battleActive() &&
-    (button.contains(target) || target.closest("#fishBattleHud") || !target.closest(interactive));
-}
-// Prevent WebKit long-press callouts only on reel targets.
 document.addEventListener("touchstart", event => {
-  if (reelTarget(event.target) && event.cancelable) event.preventDefault();
+  if (fishingLocked() && event.cancelable) event.preventDefault();
 }, {passive:false,capture:true});
 document.addEventListener("pointerdown", event => {
-  if (event.button !== 0 || !event.isPrimary || pointer !== null) return;
-  battlePress = reelTarget(event.target);
-  if (!battlePress) return;
+  if (!fishingLocked()) {
+    if (event.isPrimary) battlePress = false;
+    return;
+  }
   if (event.cancelable) event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.button !== 0 || !event.isPrimary || pointer !== null) return;
+  battlePress = true;
+  if (!battleActive()) return;
   unlockAudio();
   pointer = event.pointerId;
   captureSurface = button.contains(event.target) ? button : scene;
@@ -589,11 +599,11 @@ function pointerEnd(event) {
 }
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
   document.addEventListener(type, pointerEnd, {capture:true});
-// A completed fight may restore the cast button before the finger lifts.
-// Never treat the synthesized click from that reel gesture as a new cast.
+// Block synthetic/keyboard clicks as well as ordinary clicks during the
+// lock. A reel gesture ending after settlement cannot cast another fish.
 document.addEventListener("click", event => {
-  if (!battlePress || !event.detail) return;
-  battlePress = false;
+  if (!fishingLocked() && !(battlePress && event.detail)) return;
+  if (event.detail) battlePress = false;
   event.preventDefault();
   event.stopImmediatePropagation();
 }, {capture:true});
@@ -611,6 +621,17 @@ $("teasers").onclick = e => {
   if (btn) showFish({ ...fishAt(locationId).find(f => f.name === btn.dataset.species), location:locationId });
 };
 document.addEventListener("keydown", e => {
+  if (fishingLocked() && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (["Space","Enter","Tab","Escape"].includes(e.code)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+    if (["Space","Enter"].includes(e.code) && battleActive() && !e.repeat && !key) {
+      key = e.code;
+      setPull(battle, true);
+    }
+    return;
+  }
   if (document.body.dataset.page !== "game" || e.altKey || e.ctrlKey || e.metaKey || $("clubDialog").open) return;
   if (e.code !== "Space" && !(e.code === "Enter" && e.target === button)) return;
   if (e.target.closest("a,input,select,textarea,[contenteditable],button") && e.target !== button) return;
@@ -620,7 +641,7 @@ document.addEventListener("keydown", e => {
     key = e.code;
     setPull(battle, true);
   } else act();
-});
+}, true);
 document.addEventListener("keyup", e => {
   if (e.code !== key) return;
   key = null;

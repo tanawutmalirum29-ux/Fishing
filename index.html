@@ -82,10 +82,9 @@
             <div id="splashLayer" class="splash-layer"></div>
           </div>
           <div id="fishBattleHud" role="group" aria-label="มินิเกมเย่อปลา" hidden>
-            <div class="catch-progress" id="catchProgress" hidden>
-              <span class="progress-caption"><label for="catchBar">ดึงได้</label><span class="battle-flash" id="battleFlash" aria-hidden="true" hidden></span></span>
-              <progress id="catchBar" max="100" value="0"></progress>
-              <b id="catchPercent">0%</b>
+            <div class="battle-command">
+              <strong id="fishHealthCue"></strong>
+              <span class="battle-flash" id="battleFlash" aria-hidden="true" hidden></span>
             </div>
             <div id="meter" class="tension" hidden>
               <span>แรงตึง</span>
@@ -95,8 +94,15 @@
               </div>
               <b id="tensionPercent">42%</b>
             </div>
-            <div id="fishHealth" role="meter" aria-label="เลือดปลา" aria-valuemin="0" aria-valuemax="100" hidden>
-              <strong id="fishHealthCue"></strong><i aria-hidden="true"></i><b id="fishHealthValue"></b>
+            <div class="battle-result-row">
+              <div class="catch-progress" id="catchProgress" hidden>
+                <label for="catchBar">ดึงได้</label>
+                <progress id="catchBar" max="100" value="0"></progress>
+                <b id="catchPercent">0%</b>
+              </div>
+              <div id="fishHealth" role="meter" aria-label="เลือดปลา" aria-valuemin="0" aria-valuemax="100" hidden>
+                <i aria-hidden="true"></i><b id="fishHealthValue"></b>
+              </div>
             </div>
           </div>
           <div class="dock-overlays">

@@ -221,7 +221,7 @@ class FishingFlows(unittest.TestCase):
         page.evaluate("Math.random = window.originalRandom")
         expect(page.locator("#phaseTitle")).to_have_text("Lv.1 · เย่อเบ็ด")
         health = page.locator("#fishHealth")
-        cue = health.locator("#fishHealthCue")
+        cue = page.locator("#fishHealthCue")
         expect(cue).to_be_visible()
         expect(page.locator("#phaseHint")).to_be_hidden()
         expect(page.locator("#battleFlash")).to_be_hidden()
@@ -230,7 +230,8 @@ class FishingFlows(unittest.TestCase):
         self.assertEqual(timers.bounding_box(), initial_timers)
         first = page.locator("#tensionBar").evaluate("el => parseFloat(el.style.getPropertyValue('--start'))")
         expect(page.locator("#fishBattleHud")).to_be_visible()
-        self.assertLess(page.locator("#meter").bounding_box()["y"], health.bounding_box()["y"])
+        self.assertLess(cue.bounding_box()["y"], page.locator("#meter").bounding_box()["y"])
+        self.assertLess(page.locator("#meter").bounding_box()["y"], page.locator("#catchProgress").bounding_box()["y"])
         finger("Start", "#scene")
         page.clock.run_for(700)
         self.assertLess(int(health.get_attribute("aria-valuenow")), 100)
@@ -268,7 +269,7 @@ class FishingFlows(unittest.TestCase):
         self.assertTrue(0 < hp < 100)
         expect(page.locator("#catchReveal")).to_contain_text(f"ปลาเป็น · {hp} HP")
 
-    def test_reel_on_blank_dock_and_keep_navigation_native(self):
+    def test_reel_on_entire_dock_and_lock_navigation_until_settled(self):
         page = self.page
         start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
         page.clock.install(time=start)
@@ -282,8 +283,13 @@ class FishingFlows(unittest.TestCase):
         # Network and save locks run outside the paused animation clock.
         # Start advancing the cast only after bait has been charged.
         expect(page.locator("#scene")).to_have_attribute("data-state", "casting")
-        page.clock.run_for(1700)
+        page.clock.run_for(600)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "waiting")
+        page.locator("#helpButton").click(force=True)
+        expect(page.locator("#clubDialog")).to_be_visible()
+        page.clock.run_for(1100)
         expect(page.locator("#scene")).to_have_attribute("data-state", "reeling")
+        expect(page.locator("#clubDialog")).not_to_be_visible()
         scene = page.locator("#scene").bounding_box()
         page.mouse.move(scene["x"]+scene["width"]*.25, scene["y"]+scene["height"]*.45)
         page.mouse.down()
@@ -292,18 +298,37 @@ class FishingFlows(unittest.TestCase):
         page.mouse.up()
         page.clock.run_for(20)
         expect(page.locator("#actionButton")).to_have_attribute("aria-pressed", "false")
+        expect(page.locator("body")).to_have_attribute("data-fishing-locked", "")
+        # The former menu target itself is now a reel surface.
+        bag = page.locator('nav a[href="#bag"]').bounding_box()
+        page.mouse.move(bag["x"]+bag["width"]/2, bag["y"]+bag["height"]/2)
+        page.mouse.down()
+        page.clock.run_for(30)
+        expect(page.locator("#actionButton")).to_have_attribute("aria-pressed", "true")
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(page.locator("#actionButton")).to_have_attribute("aria-pressed", "false")
+        # Even synthetic clicks and direct SPA hash navigation cannot bypass the lock.
+        page.evaluate("""() => {
+          for (const selector of ['#helpButton','#profileButton','#guideButton','#questButton',
+            '#recentButton','#dockOdds','#dockBaitLink','.outfit-link','nav a[href="#bag"]'])
+            document.querySelector(selector).click();
+          location.hash = 'shop';
+        }""")
+        expect(page.locator("#clubDialog")).not_to_be_visible()
+        expect(page.locator("body")).to_have_attribute("data-page", "game")
+        expect(page).to_have_url(self.url + "#game")
+        expect(page.locator("#scene")).to_have_attribute("data-state", "reeling")
+        self.assertEqual(self.saved()["tackle"]["bait"], 9)
+        # Let the fish escape naturally, then every menu is available again.
+        page.clock.run_for(15000)
+        expect(page.locator("#scene")).to_have_attribute("data-state", "escaped")
+        expect(page.locator("body")).not_to_have_attribute("data-fishing-locked", "")
         page.locator("#helpButton").click(force=True)
         expect(page.locator("#clubDialog")).to_be_visible()
-        value = page.locator("#tensionPercent").inner_text()
-        page.clock.run_for(3000)
-        self.assertEqual(page.locator("#tensionPercent").inner_text(), value)
         page.locator("#dialogClose").click(force=True)
         page.locator('nav a[href="#bag"]').click(force=True)
         expect(page.locator("body")).to_have_attribute("data-page", "bag")
-        page.clock.run_for(3000)
-        page.locator('nav a[href="#game"]').click(force=True)
-        expect(page.locator("#scene")).to_have_attribute("data-state", "reeling")
-        self.assertEqual(self.saved()["tackle"]["bait"], 9)
 
     def test_escape_and_retry_charge_once(self):
         self.seed({"gameData": {"money": 5000}})
@@ -466,13 +491,14 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#dockLure")).to_have_text("เหยื่อเงิน")
         self.page.locator("#actionButton").click()
         expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling")
+        expect(self.page.locator("#clubHeader")).to_have_attribute("inert", "")
+        expect(self.page.locator("#dockRod")).to_have_text("ไฟเบอร์")
+        self.land_fish()
         self.page.locator('nav a[href="#shop"]').click()
         self.page.locator('[data-kind="rod"]').click()
         self.page.locator('[data-item="bamboo"]').click()
         expect(self.page.locator('[data-item="bamboo"]')).to_have_attribute("data-action", "worn")
         self.page.locator('nav a[href="#game"]').click()
-        expect(self.page.locator("#dockRod")).to_have_text("ไฟเบอร์")
-        self.land_fish()
         expect(self.page.locator("#dockRod")).to_have_text("ไม้ไผ่")
         expect(self.page.locator("#dockBait")).to_have_text("19")
 
@@ -869,8 +895,10 @@ class FishingFlows(unittest.TestCase):
         self.page.wait_for_selector('#scene[data-state="reeling"]')
         self.assertGreaterEqual(self.page.evaluate("testAudio.tones"), 2)
         self.assertGreaterEqual(self.page.evaluate("testAudio.noise"), 2)
+        self.land_fish()
         self.page.locator("#audioButton").click()
         previous = self.page.evaluate("({...testAudio})")
+        self.page.locator("#actionButton").click()
         self.land_fish()
         self.assertEqual(self.page.evaluate("testAudio"), previous)
 

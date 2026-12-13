@@ -2,6 +2,7 @@
 import os
 import threading
 import unittest
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -81,16 +82,25 @@ class CanvasAndAutoSale(unittest.TestCase):
                 self.context = self.browser.new_context(viewport={"width": width, "height": height})
                 self.page = self.context.new_page()
                 self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+                # The game advances its physics by animation frames, not wall
+                # time (slow WebKit CI renderers may run below 10fps). Drive
+                # those same browser frames with a controlled clock.
+                start = datetime(2026, 12, 18, 13, 42, tzinfo=timezone.utc)
+                self.page.clock.install(time=start)
+                self.page.clock.pause_at(start + timedelta(seconds=5))
                 self.page.goto(self.url + "index.html")
                 expect(self.page.locator("#actionButton")).to_be_enabled()
+                self.page.clock.run_for(32)
                 original = self.layout()
-                self.page.locator("#actionButton").click()
-                expect(self.page.locator("#scene")).to_have_attribute(
-                    "data-state", "reeling", timeout=15000
-                )
+                self.page.locator("#actionButton").click(force=True)
+                expect(self.page.locator("#scene")).to_have_attribute("data-state", "casting")
+                self.page.clock.run_for(1700)
+                expect(self.page.locator("#scene")).to_have_attribute("data-state", "reeling")
+                expect(self.page.locator("#actionButton")).to_have_attribute("aria-pressed", "false")
                 self.assert_static_layout(original)
-                # Leave the line slack until the fish slips off.
-                expect(self.page.locator("#scene")).to_have_attribute("data-state", "escaped", timeout=12000)
+                # Let the real battle simulation advance without a pull.
+                self.page.clock.run_for(6000)
+                expect(self.page.locator("#scene")).to_have_attribute("data-state", "escaped")
                 expect(self.page.locator("#phaseTitle")).to_contain_text("สายหย่อน")
                 expect(self.page.locator("#retryButton")).to_be_visible()
                 self.assert_static_layout(original)
