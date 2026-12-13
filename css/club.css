@@ -192,7 +192,8 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 20px; }
 .rarity svg { flex: none; width: 12px; height: 12px; color: var(--tone); filter: drop-shadow(1px 1px #0a162a); }
 .rarity.cosmic, .special-skin .rarity { --brass: #ffdb82; }
 .rarity.cosmic { --silk: linear-gradient(90deg,#423477 18%,#116575 18% 82%,#523577 82%); }
-.fit-odds-table .rarity { font-size: inherit; line-height: inherit; padding-block: 0; }
+/* Block flex avoids adding an inline baseline to each odds row in Firefox. */
+.fit-odds-table .rarity { display: flex; font-size: inherit; line-height: inherit; padding-block: 0; }
 .club-select-value .rarity, .auto-sell-control .rarity { font-size: 11px; }
 .common { --plate: #23473f; --tone: #a8e8b0; }
 .rare { --plate: #194564; --tone: #84d4ff; }
