@@ -30,17 +30,17 @@ SDK = {
           auth.changed(auth.currentUser = null);
         }
     """,
-    "firebase-firestore.js": """
+    "firebase-firestore-lite.js": """
         export const getFirestore = () => ({});
         export const doc = (db, collection, uid) => collection + '/' + uid;
         export const serverTimestamp = () => Date.now();
-        export async function getDocFromServer(ref) {
+        export async function getDoc(ref) {
           if (window.offline) throw new Error('offline');
           const data = JSON.parse(localStorage.getItem(ref));
           return { exists: () => !!data, data: () => data };
         }
         export const runTransaction = (db, update) => update({
-          get: getDocFromServer,
+          get: getDoc,
           set: (ref, value) => localStorage.setItem(ref, JSON.stringify(value))
         });
     """,

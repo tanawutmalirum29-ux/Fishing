@@ -34,7 +34,7 @@ async function connect() {
   status("login", "กำลังเชื่อมต่อ Google…");
   try {
     const [app, users, database] = await Promise.all([
-      import(sdk + "firebase-app.js"), import(sdk + "firebase-auth.js"), import(sdk + "firebase-firestore.js")
+      import(sdk + "firebase-app.js"), import(sdk + "firebase-auth.js"), import(sdk + "firebase-firestore-lite.js")
     ]);
     const firebase = app.initializeApp(FIREBASE_CONFIG);
     identity = users;
@@ -130,7 +130,8 @@ async function sync(action) {
     status("syncing", "กำลังตรวจสอบเซฟคลาวด์…");
     let expected = active.revision;
     if (action === "check" || action === "restore") {
-      const remote = remoteSave(await store.getDocFromServer(active.ref));
+      // Lite reads from the server without opening a live listener across reloads.
+      const remote = remoteSave(await store.getDoc(active.ref));
       if (!current(active)) return;
       if (action === "restore") {
         if (!remote.data || choice.revision !== remote.revision) return choose(active, remote);
