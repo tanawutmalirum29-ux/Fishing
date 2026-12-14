@@ -39,14 +39,33 @@ assert.equal(params.get("code_challenge_method"),"S256");
 const state = params.get("state");
 assert.ok(state.length >= 32);
 const badState = await request("callback?code=test&state=wrong",{headers:{cookie}});
-assert.match(badState.headers.get("location"),/login=failed/);
+assert.equal(badState.headers.get("location"),"/?login=failed&reason=state#shop/lure");
 assert.equal(cookieOf(badState,"session"),undefined);
+const missingFlow = await request("callback?code=test&state=" + state);
+assert.equal(missingFlow.headers.get("location"),"/?login=failed&reason=flow");
+assert.equal(cookieOf(missingFlow,"session"),undefined);
+
+const rejectCallback = async (provider, reason) => {
+  const response = await request("callback?state=" + state + "&code=test",{headers:{cookie}},provider);
+  assert.equal(response.headers.get("location"),"/?login=failed&reason=" + reason + "#shop/lure");
+  assert.equal(cookieOf(response,"session"),undefined);
+  assert.equal(response.headers.get("Cache-Control"),"private, no-store");
+};
+for (const [error,reason] of [["invalid_client","client"],["invalid_grant","grant"],
+  ["redirect_uri_mismatch","redirect"],["unexpected","token"]]) {
+  await rejectCallback(async () => Response.json({error,error_description:"private provider detail"},{status:400}),reason);
+}
+await rejectCallback(async () => { throw new Error("private network detail"); },"token");
+await rejectCallback(async url => url.includes("/token")
+  ? Response.json({access_token:"local-test-token"})
+  : new Response(null,{status:503}),"profile");
 const cancelled = await request("callback?state=" + state + "&error=access_denied",{headers:{cookie}});
 assert.equal(cancelled.headers.get("location"),"/?login=cancelled#shop/lure");
 
 async function fakeLogin(sub, verified = true) {
   const callback = await request("callback?state=" + state + "&code=demo-code",{headers:{cookie}},async (url, options) => {
     if (url === "https://oauth2.googleapis.com/token") {
+      assert.equal(options.headers["Content-Type"], "application/x-www-form-urlencoded");
       assert.equal(options.body.get("client_secret"), env.CLIENT_SECRET);
       assert.equal(options.body.get("redirect_uri"),params.get("redirect_uri"));
       assert.equal(options.body.get("code"),"demo-code");
@@ -58,7 +77,10 @@ async function fakeLogin(sub, verified = true) {
     assert.equal(options.headers.Authorization,"Bearer local-test-token");
     return Response.json({sub,name:"ชาวเล",email:"player@example.test",email_verified:verified});
   });
-  if (!verified) return assert.equal(cookieOf(callback,"session"),undefined);
+  if (!verified) {
+    assert.equal(callback.headers.get("location"),"/?login=failed&reason=identity#shop/lure");
+    return assert.equal(cookieOf(callback,"session"),undefined);
+  }
   assert.equal(callback.headers.get("location"),"/?login=ok#shop/lure");
   const header = callback.headers.getSetCookie().find(c => c.startsWith("__Host-cast-session="));
   for (const flag of ["HttpOnly","Secure","SameSite=Lax","Path=/"]) assert.ok(header.includes(flag));
