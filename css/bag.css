@@ -266,3 +266,49 @@
   .potion-info h3 { font-size: clamp(11px,4cqw,14px); }
   .use-potion, .buy-potion { font-size: clamp(11px,4cqw,13px); }
 }
+
+/* A tall tablet has room for four landscape cards beside the expedition.
+   Keep the narrow-phone and short-landscape layouts unchanged. */
+@container bag (width >= 700px) and (height >= 740px) and (aspect-ratio < 1/1) {
+  .bag-grid { grid-template: repeat(4,minmax(0,1fr)) / minmax(0,1fr); }
+  .bag-card {
+    position: relative; isolation: isolate; overflow: hidden;
+    grid-template: minmax(0,1fr) auto / 43% minmax(0,1fr);
+    gap: 3px 0; padding: 0; text-align: start;
+  }
+  .bag-card .potion-art {
+    grid-area: 1 / 1 / -1 / -1; z-index: 0;
+    border-radius: inherit; pointer-events: none;
+    background-image:
+      linear-gradient(90deg,transparent 24%,#10293be8 57%,#10293b 100%),
+      radial-gradient(ellipse at 22% 55%,color-mix(in srgb,var(--glow) 64%,transparent),transparent 67%),
+      radial-gradient(#ffffff18 .85px,transparent 1px);
+    background-size: 100% 100%,100% 100%,9px 9px;
+  }
+  .bag-card .potion-art::before, .bag-card .potion-art::after {
+    left: 21.5%; transform: translateX(-50%);
+    width: 38%; max-width: 190px;
+  }
+  .bag-card .potion-art::after { width: 30%; max-width: 152px; }
+  .bag-card .potion-art > img {
+    justify-self: start; width: 43%; height: 100%; max-height: none;
+    margin: 0; object-fit: contain;
+  }
+  .bag-card .potion-stock {
+    top: 6px; left: 6px; right: auto; z-index: 1;
+    font-size: 13px; padding: 2px 7px;
+  }
+  .bag-card .potion-info {
+    grid-area: 1 / 2; z-index: 1; min-width: 0;
+    align-self: center; margin: 5px 8px 0 2px;
+  }
+  .bag-card .potion-info h3 { font-size: clamp(15px,1.9cqw,22px); }
+  .bag-card .potion-info p, .bag-card .potion-left {
+    font-size: clamp(12px,1.4cqw,16px); margin-top: 2px;
+  }
+  .bag-card :is(.use-potion,.buy-potion) {
+    grid-area: 2 / 2; z-index: 1; min-width: 0;
+    margin: 0 8px 7px 2px;
+    min-height: 32px; padding: 4px; font-size: 14px;
+  }
+}

@@ -365,6 +365,24 @@ class ScreenLayouts(unittest.TestCase):
                 check_panel()
                 if tabs:
                     self.page.locator("#stockJump").click()
+        # Portrait tablets must use the available height for full-width potion art,
+        # rather than four narrow vertical cards in a 2x2 grid.
+        for width, height in [(768, 1024), (820, 1180), (1024, 1366)]:
+            with self.subTest(portrait_potions=(width, height)):
+                self.resize(width, height)
+                self.assert_fits((".bag-card .buy-potion", ".target", ".expedition-reward button"))
+                check_panel()
+                self.assertTrue(self.page.evaluate("""() => {
+                    const cards = [...document.querySelectorAll('.bag-card')];
+                    const rects = cards.map(c => c.getBoundingClientRect());
+                    return cards.length === 4 && cards.every((card,i) => {
+                        const r = rects[i], art = card.querySelector('.potion-art').getBoundingClientRect();
+                        return r.width > r.height && Math.abs(r.left-rects[0].left) < 2 &&
+                            (!i || r.top >= rects[i-1].bottom) &&
+                            Math.abs(art.width-card.clientWidth) < 2 &&
+                            Math.abs(art.height-card.clientHeight) < 2;
+                    });
+                }"""))
         self.resize(320, 568)
         self.page.locator("#expeditionJump").click()
         expect(self.page.locator(".target").last).to_be_in_viewport()
