@@ -17,10 +17,25 @@ const linkKey = "club.cloud." + (useFirebase ? FIREBASE_CONFIG.projectId : "work
 const modeKey = "club.saveMode";
 const url = new URL(location.href);
 const loginResult = url.searchParams.get("login");
+const loginReason = url.searchParams.get("reason");
 if (loginResult) {
   url.searchParams.delete("login");
+  url.searchParams.delete("reason");
   history.replaceState(history.state, "", url);
 }
+const loginErrors = new Map([
+  ["config","ระบบ Google Login ยังตั้งค่าไม่ครบ (CONFIG)"],
+  ["flow","ไม่พบคุกกี้ยืนยันการล็อกอิน หรือหมดเวลา กรุณาลองใหม่ในแท็บเดิม (FLOW)"],
+  ["state","คำขอเข้าสู่ระบบไม่ตรงกัน กรุณาลองใหม่ในแท็บเดียว (STATE)"],
+  ["client","Google ไม่ยอมรับ Client ID หรือ Client Secret กรุณาตรวจการตั้งค่า (CLIENT)"],
+  ["grant","Google ไม่ยอมรับรหัสเข้าสู่ระบบ กรุณาลองใหม่ (GRANT)"],
+  ["redirect","Redirect URI ใน Google Cloud ไม่ตรงกับเว็บเกม (REDIRECT)"],
+  ["token","แลก Token กับ Google ไม่สำเร็จ (TOKEN)"],
+  ["provider","Google ปฏิเสธคำขอ กรุณาตรวจสิทธิ์บัญชี (PROVIDER)"],
+  ["profile","อ่านข้อมูลบัญชี Google ไม่สำเร็จ (PROFILE)"],
+  ["identity","Google ไม่ส่งข้อมูลอีเมลที่ยืนยันแล้ว (IDENTITY)"],
+  ["session","บันทึกเซสชันไม่ได้ กรุณาตรวจการอนุญาตคุกกี้ (SESSION)"]
+]);
 const localOnly = "บันทึกเกมในเครื่องนี้";
 const account = window.gameAuth = {
   profile:null, state:"guest", message:localOnly,
@@ -66,7 +81,10 @@ async function connect() {
     if (!useFirebase) {
       const [user] = await Promise.all([workerSession(), saveReady]);
       const message = loginResult === "cancelled" ? "ยกเลิกการเข้าสู่ระบบแล้ว"
-        : loginResult && !user ? "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งได้" : localOnly;
+        : loginResult && !user ? (loginErrors.get(loginReason) ||
+          (loginResult === "ok" ? loginErrors.get("session")
+            : !workerEnabled || loginResult === "unavailable" ? loginErrors.get("config")
+            : "เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งได้")) : localOnly;
       return setUser(user,message);
     }
     const [app, users, database] = await Promise.all([
@@ -80,7 +98,8 @@ async function connect() {
     await saveReady;
     users.onAuthStateChanged(auth, user => setUser(user));
   } catch {
-    status("guest", loginResult || useFirebase ? "เชื่อมต่อ Google ไม่สำเร็จ · " + localOnly : localOnly);
+    status("guest", loginResult && !useFirebase ? "ตรวจสอบเซสชันกับเซิร์ฟเวอร์ไม่สำเร็จ (WORKER)"
+      : loginResult || useFirebase ? "เชื่อมต่อ Google ไม่สำเร็จ · " + localOnly : localOnly);
   }
 }
 async function signInWithGoogle() {
