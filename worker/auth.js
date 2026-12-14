@@ -71,29 +71,49 @@ export async function authRoute(request, env, google = fetch) {
   }
   if (pathname === "/api/auth/callback" && method === "GET") {
     const flow = enabled && await jar.read("flow");
-    const finish = result => jar.clear(redirect("/?login=" + result + (flow?.back || "")), "flow");
-    if (!flow || flow.state !== searchParams.get("state")) return finish("failed");
+    const finish = (result, reason) => jar.clear(redirect("/?login=" + result +
+      (reason ? "&reason=" + reason : "") + (flow?.back || "")), "flow");
+    // Emit only fixed diagnostic categories, never Google response bodies,
+    // authorization codes, tokens, account information, cookies or secrets.
+    const fail = reason => {
+      console.warn("Google OAuth failed:", reason);
+      return finish("failed", reason);
+    };
+    if (!enabled) return fail("config");
+    if (!flow) return fail("flow");
+    if (flow.state !== searchParams.get("state")) return fail("state");
+    if (searchParams.get("error") === "access_denied") return finish("cancelled");
+    if (searchParams.has("error")) return fail("provider");
     const code = searchParams.get("code");
-    if (!code || searchParams.has("error")) return finish("cancelled");
+    if (!code) return fail("grant");
+    let stage = "token";
     try {
       const token = await google("https://oauth2.googleapis.com/token",{
         method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
+        headers:{ "Content-Type":"application/x-www-form-urlencoded", Accept:"application/json" },
         body:new URLSearchParams({ code, code_verifier:flow.verifier, client_id:env.CLIENT_ID,
           client_secret:env.CLIENT_SECRET, redirect_uri:callback, grant_type:"authorization_code" })
       });
-      if (!token.ok) return finish("failed");
+      if (!token.ok) {
+        const error = (await token.json().catch(() => null))?.error;
+        return fail(error === "invalid_client" || error === "unauthorized_client" ? "client"
+          : error === "invalid_grant" ? "grant"
+          : error === "redirect_uri_mismatch" ? "redirect" : "token");
+      }
       const { access_token } = await token.json();
-      if (!access_token) return finish("failed");
+      if (!access_token) return fail("token");
+      stage = "profile";
       const info = await google("https://openidconnect.googleapis.com/v1/userinfo",{
         redirect:"error", signal:AbortSignal.timeout(10000), headers:{ Authorization:"Bearer " + access_token }
       });
-      if (!info.ok) return finish("failed");
+      if (!info.ok) return fail("profile");
       const { sub, name, email, email_verified } = await info.json();
-      if (!sub || typeof email !== "string" || email_verified !== true) return finish("failed");
+      if (!sub || typeof email !== "string" || email_verified !== true) return fail("identity");
+      stage = "session";
       const uid = base64url(await hash("google/" + sub));
       const user = { uid, email:email.slice(0,254), username:String(name || email.split("@")[0]).slice(0,80) };
-      return jar.write(finish("ok"),"session",{user},sessionTTL);
-    } catch { return finish("failed"); }
+      return await jar.write(finish("ok"),"session",{user},sessionTTL);
+    } catch { return fail(stage); }
   }
   if (pathname === "/api/auth/logout" && method === "POST") {
     return jar.clear(jar.clear(json({ok:true}),"session"),"flow");
