@@ -15,11 +15,13 @@ export function fishArt(fish, eager = false, museum = null) {
   const portrait = fishPortrait(fish);
   if (!portrait) return "";
   const hidden = museum && !hasCaught(museum,fish.name);
-  const src = new URL(`../assets/fish/${portrait}.webp`,import.meta.url).href;
-  const image = `<img class="fish-art${hidden ? " silhouette" : ""}" src="${src}" alt="${hidden ? "ยังไม่เคยจับ" : ""}" decoding="async"${eager ? "" : ' loading="lazy"'}>`;
+  const asset = `assets/fish/${portrait}.webp`;
+  const image = `<img class="fish-art${hidden ? " silhouette" : ""}" src="./${asset}" alt="${hidden ? "ยังไม่เคยจับ" : ""}" decoding="async"${eager ? "" : ' loading="lazy"'}>`;
   const kind = fishStatuses.findIndex(([label]) => label === fish.status);
   if (hidden || kind <= 0) return image;
-  return `<span class="fish-effect" data-finish="${fishStatuses[kind][0]}" style="--portrait:url('${src}')">
+  // A relative URL in a CSS variable resolves against the consuming stylesheet.
+  const mask = new URL("../" + asset,import.meta.url).href;
+  return `<span class="fish-effect" data-finish="${fishStatuses[kind][0]}" style="--portrait:url('${mask}')">
     ${image}<i aria-hidden="true"></i></span>`;
 }
 // The same 12-pixel emblems and ribbon are used everywhere, including filters.
