@@ -567,11 +567,11 @@ class ScreenLayouts(unittest.TestCase):
             el('waterName').textContent = 'ดินแดนเหนือเมฆ';
             el('catchReveal').hidden = false;
             el('catchReveal').style.animation = 'none';
-            el('catchReveal').innerHTML = `
-              <div class="landed-art"></div><div>
-              <span class="catch-label">ขายอัตโนมัติ · ปลาตาย · ราคา 50%</span>
-              <strong>จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์</strong>
-              <span>จักรวาล · 166,650 กก. · สายรุ้ง</span></div>`;
+            const {catchSummary} = await import('./js/art.js');
+            el('catchReveal').innerHTML = catchSummary({
+              fish:{name:'จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์',hp:0,weight:33330,rarity:'cosmic',status:'สายรุ้ง'},
+              first:true,discoveryGold:15000,autoSale:123456.78
+            });
             el('phaseTitle').textContent = 'จับปลาได้แล้ว';
             el('phaseHint').textContent = '+123,456.78 G · +13,742 XP · +100 RP · ภารกิจ +100 RP';
             el('dockBait').textContent = '999';
@@ -621,10 +621,11 @@ class ScreenLayouts(unittest.TestCase):
             });
             const result = document.querySelector('#catchReveal');
             result.style.animation = 'none';
-            result.innerHTML = `<div class="landed-art"></div><div>
-              <span class="catch-label">ขายอัตโนมัติ · ปลาตาย · ราคา 50%</span>
-              <strong>จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์</strong>
-              <span>จักรวาล · 166,650 กก. · สายรุ้ง</span></div>`;
+            const {catchSummary} = await import('./js/art.js');
+            result.innerHTML = catchSummary({
+              fish:{name:'จิตวิญญาณเทพเจ้าสายน้ำนิรันดร์',hp:0,weight:33330,rarity:'cosmic',status:'สายรุ้ง'},
+              first:true,discoveryGold:15000,autoSale:123456.78
+            });
             document.querySelector('#fishHealthValue').textContent = '100 HP';
             document.querySelector('#fishHealthCue').textContent = 'ค่อยดึง';
             document.querySelector('#battleFlash').textContent = 'PERFECT!';

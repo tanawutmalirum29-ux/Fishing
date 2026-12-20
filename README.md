@@ -35,7 +35,9 @@ Fish details and the profile fit one screen, with side-by-side sections on table
 
 At the dock, **คู่มือปลา** shows the chance per new cast, before fighting the fish. The guide sums the same species/status intervals used for the draw, including equipped skins, bait, location buffs, potions and ticketed sea restrictions. Tiny nonzero rates display as <0.0001%. A check means discovered and a star means pinned. **ยังขาด** narrows the search to unseen species. Tap a fish to compare three rods or open the fitting room. Comparing costs nothing. The recommendation prefers an owned compatible rod, then the cheapest viable model.
 
-Tap the species count on the dock or in the museum to open progress by location. Completing a water unlocks its title, including on older saves. Tap an unlocked title to wear it or remove it. A first catch shows NEW and later, strictly heavier catches show **สถิติใหม่**. Auto-sales count toward both. Titles and the single pin follow the save.
+Uncaught species appear as black silhouettes using the original transparent WebP. Open a silhouette to preview its first-catch reward. Landing it reveals the full portrait and credits [25–15,000 G by rarity](docs/economy.md#รางวัลจับปลาครั้งแรก) once per species, including automatic sales. The **NEW** ribbon stays on that discovery until the next successful catch. Heavier repeats can earn **สถิติใหม่**. Existing museum records keep their colour and receive no retroactive payment.
+
+Tap the species count on the dock or in the museum to open progress by location. Completing a water unlocks its title, including on older saves. Tap an unlocked title to wear it or remove it. Titles and the single pin follow the save.
 
 ## Weather and companions
 

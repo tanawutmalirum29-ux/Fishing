@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createBattle } from "../js/battle.js";
 import { rods, lures } from "../js/equipment.js";
-import { catchXP, perfectXPPercent, priceOf } from "../js/economy.js";
+import { catchXP, firstCatchGold, perfectXPPercent, priceOf } from "../js/economy.js";
 import { activeBoosts, discoveries, potions, POTION_MS, readBag, timeLeft } from "../js/items.js";
 import { expeditionFish } from "../js/fish-data.js";
 import { drawFish, fishingOdds, fishingPool, simulationBuff } from "../js/locations.js";
@@ -103,7 +103,8 @@ const sold = await save.finishCast(auto.id,undefined,100,null,99);
 assert.equal(sold.perfectPercent,30);
 assert.equal(sold.xp,catchXP(sold.fish)+Math.ceil(catchXP(sold.fish)*.30));
 assert.equal(sold.autoSale,priceOf({...auto.fish,boosts:[]}) * 1.25);
-assert.equal(save.game.money, gold + sold.autoSale);
+assert.equal(sold.discoveryGold, sold.first ? firstCatchGold[sold.fish.rarity] : 0);
+assert.equal(save.game.money, gold + sold.autoSale + sold.discoveryGold);
 assert.equal(save.game.inventory.length,0);
 assert.deepEqual(save.game.bag.expiresAt,{});
 

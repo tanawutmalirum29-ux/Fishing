@@ -29,7 +29,7 @@ export function choicePreview(select, value) {
   }
   if (select.id === "rarityFilter" || select.id === "guideRarity") {
     const fish = [...speciesByName.values()].find(f => f.rarity === value && fishPortrait(f));
-    if (fish) return `<span class="choice-art ${esc(value)}">${fishArt(fish, true)}</span>`;
+    if (fish) return `<span class="choice-art ${esc(value)}">${fishArt(fish, true, game.museum)}</span>`;
   }
   const symbol = symbols[select.id]?.[value] || "collection";
   const count = select.id === "fitBuff" && value !== "live" ? Number(value) : 1;

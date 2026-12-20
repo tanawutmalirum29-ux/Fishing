@@ -107,6 +107,67 @@ class CanvasAndAutoSale(unittest.TestCase):
                 self.assert_static_layout(original)
                 self.assertEqual(self.page.evaluate("window.scrollY"), 0)
 
+    def test_discovery_reveals_same_art_and_pays_once_even_after_auto_sale_and_reload(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.evaluate("""async () => {
+          const save = await import('./js/save.js');
+          await save.changeSave(s => {
+            s.pinnedFish = 'ปลากระดี่';
+            s.autoSell = {enabled:true,maxRarity:'common'};
+            s.museum['ปลานิล'] = {count:1,heaviest:2};
+          });
+        }""")
+        card = page.locator('#teasers [data-species="ปลากระดี่"]')
+        image = card.locator("img.fish-art")
+        source = image.get_attribute("src")
+        self.assertIn("brightness(0)", image.evaluate("img => getComputedStyle(img).filter"))
+        page.locator("#guideButton").click()
+        page.locator("#guideSearch").fill("ปลากระดี่")
+        preview = page.locator('#bookGrid [data-species="ปลากระดี่"]')
+        expect(preview.locator(".silhouette")).to_have_attribute("src", source)
+        preview.click()
+        expect(page.locator(".detail-art .silhouette")).to_have_attribute("src", source)
+        expect(page.locator(".fish-facts")).to_contain_text("รางวัลจับครั้งแรก")
+        expect(page.locator(".fish-facts")).to_contain_text("+25 G")
+        page.locator("#dialogClose").click()
+        page.locator("#dialogClose").click()
+
+        def land(name, weight):
+            return page.evaluate("""async ([name,weight]) => {
+              const {beginCast,finishCast} = await import('./js/save.js');
+              const cast = await beginCast('river',null,{
+                gear:{rod:'bamboo',lure:'wood',mod:'standard'},
+                fish:{name,weight,weightVersion:2,rarity:'common',location:'river',status:'ธรรมดา',barSpeed:201}
+              });
+              return finishCast(cast.id);
+            }""", [name, weight])
+
+        before = self.saved()["money"]
+        result = land("ปลากระดี่", 0.5)
+        self.assertAlmostEqual(self.saved()["money"], before + result["autoSale"] + 25)
+        self.assertEqual(self.saved()["inventory"], [])
+        expect(card.locator(".new-ribbon")).to_have_text("NEW")
+        expect(image).to_have_attribute("src", source)
+        self.assertNotIn("brightness(0)", image.evaluate("img => getComputedStyle(img).filter"))
+        page.reload()
+        expect(card.locator(".new-ribbon")).to_be_visible()
+        page.locator("#guideButton").click()
+        page.locator("#guideSearch").fill("ปลากระดี่")
+        expect(preview.locator(".new-ribbon")).to_be_visible()
+        expect(preview.locator(".silhouette")).to_have_count(0)
+        page.locator("#guideMissing").click()
+        expect(preview).to_have_count(0)
+        page.locator("#dialogClose").click()
+        repeat = land("ปลากระดี่", 0.9)
+        self.assertTrue(repeat["record"])
+        self.assertEqual(repeat["discoveryGold"], 0)
+        expect(card.locator(".new-ribbon, .silhouette")).to_have_count(0)
+        old = land("ปลานิล", 1)
+        self.assertEqual(old["discoveryGold"], 0)
+        self.assertAlmostEqual(self.saved()["money"], before + result["autoSale"] + 25 +
+                               repeat["autoSale"] + old["autoSale"])
+
     def test_auto_sell_is_opt_in_threshold_inclusive_and_nonretroactive(self):
         # First catch happens with old-save defaults: no auto sell.
         self.page.evaluate("""async () => {
@@ -159,7 +220,8 @@ class CanvasAndAutoSale(unittest.TestCase):
             set(f["name"] for f in next_state["inventory"]),
             {"ปลานิล", "ปลาน้ำวนสีเงิน"}
         )
-        self.assertAlmostEqual(next_state["money"] - state["money"], outcome["expected"], delta=0.02)
+        # Both sold fish and the kept epic are first discoveries.
+        self.assertAlmostEqual(next_state["money"] - state["money"], outcome["expected"] + 25 + 50 + 150, delta=0.02)
         for name in ("ปลานิล", "ปลาทู", "ปลาการ์ตูน", "ปลาน้ำวนสีเงิน"):
             self.assertEqual(next_state["museum"][name]["count"], 1)
         # XP rolls over at each new level, so compare lifetime earned XP.

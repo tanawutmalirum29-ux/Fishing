@@ -1,7 +1,10 @@
 // Reference measurements from main 091374e using the same quadrature.
 // Columns are the previous G price, mean net G per landed cast and mean XP.
 import assert from "node:assert/strict";
-import { rods } from "../js/equipment.js";
+import { rods, lures } from "../js/equipment.js";
+import { firstCatchGold } from "../js/economy.js";
+import { speciesChances } from "../js/journal.js";
+import { fishingPool, locationList, speciesByName } from "../js/locations.js";
 import { rodEconomy } from "./rod-economy.mjs";
 const reference = {
   bamboo:[0,150,78], jade:[3500,204,89], fiber:[10000,289,102], carbon:[50000,480,130],
@@ -37,3 +40,16 @@ for (const path of paths) {
 }
 console.log("Wood lure, no buff, paid bait. Cast estimates use the preceding rod. Hunter branches from Titanium.");
 console.table(rows);
+
+// Discovery bonuses taper off as the album fills. Keep them out of ongoing
+// sale income and compute the chance of at least one catch per species.
+const landings = 24;
+let bonus = 0;
+for (const {id} of locationList) {
+  const pool = fishingPool(id,stats.get("bamboo"),lures[0],null);
+  for (const [name,p] of speciesChances(pool)) {
+    bonus += firstCatchGold[speciesByName.get(name).rarity] * (1 - (1-p) ** landings);
+  }
+}
+console.log("First",landings,"landings at one water, bamboo, empty museum. Expected discovery G",
+  Math.round(bonus/locationList.length));

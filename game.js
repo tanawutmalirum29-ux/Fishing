@@ -1,15 +1,15 @@
 import { guide, guideDetail, showCollection, refreshGuide } from "./js/guide.js";
 import { renderWeather, showWeather } from "./js/events.js";
-import { collectionAt, titleOf } from "./js/journal.js";
+import { collectionAt, hasCaught, isNewCatch, titleOf } from "./js/journal.js";
 import { skies } from "./js/waters.js";
 import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
-import { deadPricePercent, fishHP, rodForCatch } from "./js/fish-rules.js";
+import { fishHP, rodForCatch } from "./js/fish-rules.js";
 import { buffSchedule, compareGuideFish, fishAt, rarities, rarityKeys, sceneUrl, speciesByName, waterById } from "./js/locations.js";
 import { beginCast, openRift, changeSave, claimAdminGift, adminGiftPending, ADMIN_GIFT_POTIONS, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage, skinArt, skinHue } from "./js/equipment.js";
-import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
+import { card, catchSummary, esc, fishArt, icon, newRibbon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
 import { initUI, closePanel, panel, reducedMotion, showFish, toast } from "./js/ui.js";
 import { chooseLocation, showHelp, showQuests, updateTimers } from "./js/dock.js";
@@ -295,11 +295,8 @@ async function settleBattle(outcome) {
   landedXP = result.xp;
   landedPerfectPercent = result.perfectPercent;
   const completed = result.completed;
-  const badge = result.first ? "NEW" : result.record ? "สถิติใหม่" : "";
-  const condition = hooked.hp ? `ปลาเป็น · ${hooked.hp} HP` : `ปลาตาย · ราคา ${deadPricePercent}%`;
   $("catchReveal").dataset.dead = String(!hooked.hp);
-  $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${badge ? `<b class="catch-badge">${badge}</b>` : icon("check-circle")} ${landedAutoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"} · ${condition}</span>
-    <strong>${esc(hooked.name)}</strong><span>${rarityLabel(hooked.rarity)} · ${num(hooked.weight)} กก.${hooked.status !== "ธรรมดา" ? " · " + esc(hooked.status) : ""}</span></div>`;
+  $("catchReveal").innerHTML = catchSummary(result);
   setPhase("caught"); splash(true); sound("catch", rarityKeys.indexOf(hooked.rarity));
   const found = discoveries(game.museum);
   const news = [];
@@ -433,7 +430,9 @@ function renderWater() {
 let teaserKey;
 function renderTeasers() {
   const {found,total} = collectionAt(game.museum,locationId);
-  const key = [locationId,game.pinnedFish,found].join("/");
+  const latest = game.recentCatches[0];
+  const key = [locationId,game.pinnedFish,hasCaught(game.museum,game.pinnedFish),found,
+    latest?.discoveryGold ? latest.name : ""].join("/");
   if (teaserKey === key) return;
   teaserKey = key;
   const fish = fishAt(locationId);
@@ -449,8 +448,8 @@ function renderTeasers() {
     previews.unshift(pin);
   }
   $("teasers").innerHTML = previews.length
-    ? previews.map(f => card({location:locationId,...f},"","",true,f === pin ?
-      `<span class="pinned-label">★ ${esc(waterById(f.location).name)}</span>` : "")).join("")
+    ? previews.map(f => card({location:locationId,...f},game,{eager:true,
+      overlay:f === pin ? `<span class="pinned-label">★ ${esc(waterById(f.location).name)}</span>` : ""})).join("")
     : '<p class="empty-text">ยังไม่มีภาพปลาประจำแหล่งน้ำนี้</p>';
   $("waterCount").textContent = found + "/" + total + " ชนิด ›";
 }
@@ -545,7 +544,7 @@ function renderBook() {
 }
 function showRecent() {
   const rows = game.recentCatches.length ? game.recentCatches.map((f,i) => `<button data-recent="${i}" class="catch-row">
-    <span class="row-art">${fishArt(f)}</span><b>${esc(f.name)}</b>${rarityLabel(f.rarity)}<span class="push">${num(f.weight)} กก.</span></button>`).join("") :
+    <span class="row-art">${fishArt(f)}</span><b>${isNewCatch(game,f) ? newRibbon : ""}${esc(f.name)}</b>${rarityLabel(f.rarity)}<span class="push">${num(f.weight)} กก.</span></button>`).join("") :
     `<div class="empty-recent">${icon("basket2")} <span>ปลาตัวแรกที่จับได้จะปรากฏที่นี่</span></div>`;
   panel("ปลาที่เพิ่งจับได้", `<div id="recentList">${rows}</div>`);
   $("recentList").onclick = e => {

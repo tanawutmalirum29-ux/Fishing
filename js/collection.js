@@ -60,9 +60,11 @@ export async function collection(museum, root = document) {
       return;
     }
     grid.innerHTML = visible.map(f => {
-      if (museum) return card(f, `<div class="card-facts"><span>จับได้ <b>${num(f.count)} ตัว</b></span><span>หนักสุด <b>${num(f.heaviest)} กก.</b></span></div>`);
-      return card(f, `<div class="card-facts"><span>น้ำหนัก <b>${num(f.weight)} กก.</b></span><span>สถานะ <b>${esc(f.status || "ธรรมดา")}</b></span></div>`,
-        `<button data-sell="${esc(f.id)}" class="sell-btn">ขาย ${coin} ${num(priceOf(f))} G${Array.isArray(f.boosts) && f.boosts.includes("money") ? '<img class="sale-boost" src="./assets/tackle/boost-money.webp" title="รวมบูสต์เงินแล้ว" alt="รวมบูสต์เงินแล้ว">' : ""}</button>`);
+      if (museum) return card(f, game, {detail:`<div class="card-facts"><span>จับได้ <b>${num(f.count)} ตัว</b></span><span>หนักสุด <b>${num(f.heaviest)} กก.</b></span></div>`});
+      return card(f, game, {
+        detail:`<div class="card-facts"><span>น้ำหนัก <b>${num(f.weight)} กก.</b></span><span>สถานะ <b>${esc(f.status || "ธรรมดา")}</b></span></div>`,
+        action:`<button data-sell="${esc(f.id)}" class="sell-btn">ขาย ${coin} ${num(priceOf(f))} G${Array.isArray(f.boosts) && f.boosts.includes("money") ? '<img class="sale-boost" src="./assets/tackle/boost-money.webp" title="รวมบูสต์เงินแล้ว" alt="รวมบูสต์เงินแล้ว">' : ""}</button>`
+      });
     }).join("");
   }
   function confirmSale(items) {

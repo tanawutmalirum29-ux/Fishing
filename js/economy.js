@@ -1,6 +1,12 @@
 import { boostBonus } from "./items.js";
 import { deadPricePercent, fishHP, WEIGHT_VERSION } from "./fish-rules.js";
 
+// A one-time museum discovery, independent of the specimen's sale price.
+export const firstCatchGold = Object.freeze({
+  common: 25, rare: 50, epic: 150, legendary: 500,
+  mythical: 1500, secret: 5000, cosmic: 15000
+});
+
 // An unsold fish keeps its market even after a reload or cloud restore.
 const legacyRates = {
   common: [6, 0.85], rare: [8, 0.83], epic: [12, 0.80], legendary: [18, 0.78],

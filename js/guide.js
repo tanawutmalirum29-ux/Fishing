@@ -2,7 +2,7 @@ import { card, esc, icon, num, rarityOptions } from "./art.js";
 import { syncStyledSelect } from "./controls.js";
 import { equipped, gearImage } from "./equipment.js";
 import { activeBoosts } from "./items.js";
-import { collectionAt, compareRods, oddsText, speciesChances, titleOf, waters } from "./journal.js";
+import { collectionAt, compareRods, hasCaught, oddsText, speciesChances, titleOf, waters } from "./journal.js";
 import { activeBuff, compareGuideFish, fishAt, fishingPool, speciesByName, waterById } from "./locations.js";
 import { rankNow } from "./online.js";
 import { riftWater } from "./rift.js";
@@ -40,11 +40,11 @@ export function guide(id, rarity = "all", query = "", anchor = 0, missing = fals
   const species = [...fishAt(id)].sort(compareGuideFish);
   let chances;
   function tile(f) {
-    const caught = game.museum[f.name]?.count > 0;
+    const caught = hasCaught(game.museum,f.name);
     const odds = oddsText(chances.get(f.name));
     const mark = game.pinnedFish === f.name ? "★ " : caught ? "✓ " : "";
     const detail = `<span class="guide-odds" data-blocked="${odds === "0%"}">${mark}${esc(odds)}</span>`;
-    return card({...f,location:id},"","",false,detail);
+    return card({...f,location:id},game,{overlay:detail});
   }
   const {body,list} = horizontalPanel("คู่มือปลา · " + waterById(id).name,tools,"guide-grid",
     rows => rows.length ? rows.map(tile).join("") : '<p class="empty-text">ไม่พบปลาตามตัวกรอง</p>',{initialAnchor:anchor});
@@ -53,7 +53,7 @@ export function guide(id, rarity = "all", query = "", anchor = 0, missing = fals
   const unseen = body.querySelector("#guideMissing");
   const update = (reset = true) => list.update(species.filter(f =>
     (rarity === "all" || f.rarity === rarity) && f.name.includes(query.trim())
-    && (!missing || !game.museum[f.name]?.count)),reset);
+    && (!missing || !hasCaught(game.museum,f.name))),reset);
   tier.value = rarity;
   syncStyledSelect(tier);
   watchOdds(search,id,(buff,boosts) => {

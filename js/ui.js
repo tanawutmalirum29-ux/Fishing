@@ -1,5 +1,6 @@
 import { CLOUD_LIMIT } from "./cloud-codec.js";
-import { titleOf } from "./journal.js";
+import { hasCaught, isNewCatch, titleOf } from "./journal.js";
+import { firstCatchGold } from "./economy.js";
 import "../auth.js";
 import { fishProfile, styles } from "./battle.js";
 import { deadPricePercent, fishHP } from "./fish-rules.js";
@@ -9,7 +10,7 @@ import { horizontalList } from "./horizontal-list.js";
 import { portraits, portraitSrc, canWearPortrait, frames, canWearFrame, publicFrame, cleanPlayerName, nameLimit } from "./profiles.js";
 import { museumDiscoveryCounts, game, xpForLevel, savePlayerProfile } from "./save.js";
 import { rarityKeys, speciesByName, waterById } from "./locations.js";
-import { coin, esc, fishArt, icon, num, rarityLabel } from "./art.js";
+import { coin, esc, fishArt, icon, newRibbon, num, rarityLabel } from "./art.js";
 import { settings, setAudio, sound } from "./audio.js";
 
 const $ = id => document.getElementById(id);
@@ -159,6 +160,7 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
   sound("inspect", Math.max(0, rarityKeys.indexOf(fish.rarity)));
   const water = waterById(fish.location || species.location);
   const entry = game.museum[fish.name];
+  const missing = fish.weight == null && !hasCaught(game.museum,fish.name);
   const profile = fishProfile(species);
   const rows = [
     ["แหล่งน้ำ",water.name],
@@ -167,15 +169,15 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
     ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"],
       ["สภาพปลา", fishHP(fish) ? `ปลาเป็น · ${fishHP(fish)}/100 HP` : `ปลาตาย · ราคาขาย ${deadPricePercent}%`]] : []),
     ["น้ำหนักธรรมดา",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`],
-    ["จับได้แล้ว",num(entry?.count) + " ตัว"],
+    missing ? ["รางวัลจับครั้งแรก","+" + num(firstCatchGold[species.rarity]) + " G"] : ["จับได้แล้ว",num(entry?.count) + " ตัว"],
     ...(entry ? [["สถิติหนักสุด",num(entry.heaviest) + " กก."]] : [])
   ];
   if (entry?.lastCaught && !Number.isNaN(Date.parse(entry.lastCaught))) {
     rows.push(["วันที่ทำสถิติ", new Date(entry.lastCaught).toLocaleDateString("th-TH", {day:"numeric",month:"long",year:"numeric"})]);
   }
-  const art = fishArt(fish, true);
+  const art = fishArt(fish, true, missing ? game.museum : null);
   return panel(fish.name, `<section class="fish-facts">
-    <div class="fish-portrait">${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}</div>` : ""}
+    <div class="fish-portrait">${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}${isNewCatch(game,fish) ? newRibbon : ""}</div>` : ""}
       ${rarityLabel(fish.rarity)}</div>
     <dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
   </section>`, {back, closeReturnsToBack});

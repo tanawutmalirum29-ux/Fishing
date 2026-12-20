@@ -4,11 +4,17 @@ import { riftWater } from "./rift.js";
 import { companionIds, BOSS_HP, bossAwards } from "./waters.js";
 
 export const waters = [...locationList,riftWater];
+export const hasCaught = (museum, name) => museum[name]?.count > 0;
+// Only the most recent landing can wear NEW. Older saves have no such marker.
+export function isNewCatch({recentCatches}, fish) {
+  const latest = recentCatches[0];
+  return !!latest?.discoveryGold && latest.name === fish.name && (!fish.id || fish.id === latest.id);
+}
 export const titleOf = id => id === "boss" ? "เจ้าแห่งคลื่น" :
   waters.some(w => w.id === id) ? "เจ้าถิ่น" + waterById(id).name : "";
 export function collectionAt(museum,id) {
   const list = fishAt(id);
-  const found = list.filter(f => museum[f.name]?.count > 0).length;
+  const found = list.filter(f => hasCaught(museum,f.name)).length;
   return {found,total:list.length,complete:found === list.length};
 }
 export function readJournal(raw = {},museum) {

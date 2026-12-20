@@ -1,7 +1,7 @@
 import { rodEconomy } from "./rod-economy.mjs";
 import assert from "node:assert/strict";
 import { BAIT_INTERVAL, MIN_BAIT_INTERVAL, baitRefillInterval, baitLimit, readTackle, settleBait, catalog, rods, lures, castBaitCost } from "../js/equipment.js";
-import { priceOf } from "../js/economy.js";
+import { firstCatchGold, priceOf } from "../js/economy.js";
 import { publicCatch } from "../js/profiles.js";
 import { fishStatuses, maximumBaseWeight, maxCatchWeightByStatus } from "../js/fish-rules.js";
 import { locationList, fishingPool, drawFish, rarityKeys, fishingOdds, displayOdds, simulationBuff, activeBuff, buffSchedule, buffTierForRound, BUFF_ROUND_MS, BUFF_ACTIVE_MS } from "../js/locations.js";
@@ -67,7 +67,8 @@ const auto = await save.beginCast("river");
 const balance = save.game.money;
 const result = await save.finishCast(auto.id,undefined,0);
 assert.equal(result.autoSale,priceOf(auto.fish)/2);
-assert.equal(save.game.money,balance + result.autoSale);
+assert.equal(result.discoveryGold,result.first ? firstCatchGold[result.fish.rarity] : 0);
+assert.equal(save.game.money,balance + result.autoSale + result.discoveryGold);
 assert.equal(save.game.recentCatches[0].hp,0);
 localStorage.setItem("gameData", JSON.stringify(originalState));
 await save.changeSave(() => {});

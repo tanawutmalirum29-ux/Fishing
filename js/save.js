@@ -1,9 +1,9 @@
 import { companionIds, companionRoll } from "./waters.js";
-import { readJournal, collectionAt } from "./journal.js";
+import { readJournal, collectionAt, hasCaught } from "./journal.js";
 import { cleanPlayerName, portraits, canWearPortrait, canWearFrame, readPlayerProfile } from "./profiles.js";
 import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-season.js";
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
-import { catchXP, perfectXPPercent, priceOf } from "./economy.js";
+import { catchXP, firstCatchGold, perfectXPPercent, priceOf } from "./economy.js";
 import { activeBoosts, boostBonus, POTION_MS, discoveries, expeditionRewards, potions, readBag } from "./items.js";
 import { fishHP, savedMultiplier, rodForCatch } from "./fish-rules.js";
 import { catalog, gearSlots, skinRod, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
@@ -467,15 +467,11 @@ export function finishCast(id, onCatch = () => 0, hp, proof = null, perfects = 0
     if (!attempt || attempt.id !== id || attempt.phase !== "active") return null;
     const fish = attempt.fish;
     fish.hp = Math.min(fishHP(fish), fishHP({hp}));
-    const autoSale = autoSellEligible(state.autoSell, fish.rarity) ? priceOf(fish) : 0;
-    const old = state.museum[fish.name];
-    const first = !old?.count;
-    const record = !first && fish.weight > old.heaviest;
     const companion = companionIds.includes(attempt.companion) ? attempt.companion : null;
     if (companion) state.journal.companions[companion]++;
-    const xp = recordCatch(state, { ...fish, fishingSnapshot: { ...attempt.snapshot, finalGear: attempt.gear } }, perfects);
+    const landing = recordCatch(state, { ...fish, fishingSnapshot: { ...attempt.snapshot, finalGear: attempt.gear } }, perfects);
     const perfectPercent = perfectXPPercent(perfects);
-    const perfectXP = xp - catchXP(fish);
+    const perfectXP = landing.xp - catchXP(fish);
     const completed = onCatch(state, fish);
     let rank = null;
     if (fish.location === riftWater.id) state.rift.attempt = null;
@@ -484,8 +480,8 @@ export function finishCast(id, onCatch = () => 0, hp, proof = null, perfects = 0
       else if (!state.onlineRank) rank = creditCatch(state.season,fish,now);
       delete state.pendingFishing[castSession];
     }
-    const titleUnlocked = first && collectionAt(state.museum,fish.location).complete;
-    return { fish, xp, autoSale, completed, rank, perfectPercent, perfectXP, first, record, companion, titleUnlocked };
+    const titleUnlocked = landing.first && collectionAt(state.museum,fish.location).complete;
+    return { fish, ...landing, completed, rank, perfectPercent, perfectXP, companion, titleUnlocked };
   });
 }
 
@@ -504,23 +500,27 @@ export function configureAutoSell(next) {
   });
 }
 export function recordCatch(state, fish, perfects = 0) {
-  if (!activeFish(fish)) throw new Error("Cannot record an unavailable fish");
+  const species = speciesByName.get(fish?.name);
+  if (!species) throw new Error("Cannot record an unavailable fish");
+  // Check under the same save lock that increments the museum count. Selling,
+  // retrying and changing status can never make the same species new again.
+  const first = !hasCaught(state.museum,fish.name);
+  const entry = first ? { count: 0, heaviest: 0 } : state.museum[fish.name];
+  const record = !first && fish.weight > entry.heaviest;
+  const discoveryGold = first ? firstCatchGold[species.rarity] : 0;
   const { barSpeed, castId, ...specimen } = fish;
   const catchItem = { ...specimen, id: makeId() };
-  if (autoSellEligible(state.autoSell, catchItem.rarity)) {
-    // Same pricing as a manual sale, in the very same save transaction.
-    // Only this newly landed fish is sold; existing inventory is untouched.
-    state.money += priceOf(catchItem);
-  } else {
-    state.inventory.push(catchItem);
-  }
-  state.recentCatches = [catchItem, ...state.recentCatches].slice(0, 3);
+  const autoSell = autoSellEligible(state.autoSell, catchItem.rarity);
+  const autoSale = autoSell ? priceOf(catchItem) : 0;
+  if (autoSell) state.money += autoSale;
+  else state.inventory.push(catchItem);
+  state.money += discoveryGold;
+  state.recentCatches = [{ ...catchItem, discoveryGold }, ...state.recentCatches].slice(0, 3);
   state.totalCasts.value++;
   state.totalWeight.value += fish.weight;
   if (!state.heaviestFish.value || fish.weight > state.heaviestFish.value.weight) {
     state.heaviestFish.value = catchItem;
   }
-  const entry = state.museum[fish.name] || { count: 0, heaviest: 0 };
   entry.count++;
   if (fish.weight > entry.heaviest || !entry.lastCaught) {
     entry.heaviest = Math.max(entry.heaviest, fish.weight);
@@ -529,7 +529,7 @@ export function recordCatch(state, fish, perfects = 0) {
   state.museum[fish.name] = entry;
   const xp = catchXP(fish, perfects);
   awardXP(state, xp);
-  return xp;
+  return { xp, first, record, discoveryGold, autoSale };
 }
 
 export function sellFish(ids) {
