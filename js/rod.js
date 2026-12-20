@@ -2,7 +2,7 @@ const canvas = document.querySelector("#rod");
 const ctx = canvas.getContext("2d");
 let state = "ready", pull = 0, fish = null;
 const portrait = document.getElementById("dockRodArt");
-let equippedRod, skin;
+let equippedRod, skin, lastFilter;
 
 // Tint once per equipped skin. Filtering every slice of a bent rod would
 // allocate a separate intermediate surface for each slice on every frame.
@@ -158,7 +158,8 @@ export function poseRod(next, tension = 0, motion = null) {
 }
 
 export function setRod(rod) {
-  if (equippedRod === rod) return;
+  if (equippedRod === rod && lastFilter === portrait.style.filter) return;
+  lastFilter = portrait.style.filter;
   equippedRod = rod;
   draw();
 }

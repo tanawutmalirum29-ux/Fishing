@@ -1,3 +1,4 @@
+import { showCollection } from "./guide.js";
 import { deadPricePercent, fishHP } from "./fish-rules.js";
 import { card, coin, esc, icon, num, rarityLabel, rarityOptions } from "./art.js";
 import { configureAutoSell, game, museumFish, museumDiscoveryCounts, priceOf, saveReady, sellFish } from "./save.js";
@@ -13,6 +14,7 @@ export async function collection(museum, root = document) {
   // Collection controls live in this cached screen; confirmation buttons live in the shared dialog.
   const $ = id => root.querySelector("#" + id) || document.getElementById(id);
   const grid = $("collectionGrid");
+  if (museum) $("collectionCount").onclick = showCollection;
   let rarity = "all", query = "", sort = "rarity", shown = [];
   const pager = horizontalList(grid, paint);
   $("rarityFilter").innerHTML = rarityOptions();

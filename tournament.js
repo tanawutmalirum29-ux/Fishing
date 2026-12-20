@@ -1,3 +1,5 @@
+import { bossLabel, showBoss } from "./js/events.js";
+import { titleOf } from "./js/journal.js";
 import { currentSeason, rankNow, rankConnected, syncRanks } from "./js/online.js";
 import { esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
 import { portraitSrc, publicCatch, publicGear, rankPortraits } from "./js/profiles.js";
@@ -211,6 +213,7 @@ function playerDialog(player,season) {
     <header>
       <div class="angler-portrait">${portraitBadge(player)}${rankBadge(stage.name)}</div>
       <h3>${esc(name)}</h3>
+      ${titleOf(player.title) ? `<small class="angler-title">${esc(titleOf(player.title))}</small>` : ""}
       <div class="angler-stage"><strong>${stage.name}</strong>${rankStars(stage.name,stage.stars)}<b>${num(rp)} RP</b></div>
     </header>
     <div class="angler-season"><strong>สถิติฤดูกาล</strong><span>${seasonLabel(season.id)}</span></div>
@@ -255,6 +258,7 @@ export function initTournament(root = document) {
       (reward.name === "Poseidon" ? next :
         needed ? "อีก " + num(needed) + " RP ถึง " + next : "ครบระดับดาวปัจจุบัน");
     at("ticketStock").textContent = riftOpen(game.rift) ? `รอบเดิม · เหลือ ${game.rift.left}/10 ครั้ง` : `ตั๋ว ${num(game.rankWallet.tickets)} / 3 ใบ`;
+    at("bossLabel").textContent = bossLabel();
     at("skinCount").textContent = num(game.tackle.skins.length) + " ชิ้น";
     for (const b of root.querySelectorAll("[data-tab]")) b.setAttribute("aria-pressed",String(tab === b.dataset.tab));
     const summary = at("tourSummary");
@@ -265,7 +269,7 @@ export function initTournament(root = document) {
         : game.onlineRank ? "ออฟไลน์ · อันดับล่าสุดที่บันทึกไว้" : "ออฟไลน์ · คะแนนเฉพาะเครื่อง";
       if (board.length) summary.textContent += " · แตะชื่อเพื่อดูสถิติ";
       players = board.map(p => p.self ? { ...p, name:game.anglerProfile.name || p.name,
-        avatar:game.anglerProfile.avatar, frame:game.anglerProfile.frame } : p);
+        avatar:game.anglerProfile.avatar, frame:game.anglerProfile.frame, title:game.journal.title, aura:game.journal.aura } : p);
       cards = players.map(({self,place,name,rp},index) =>
         `<button type="button" class="standing${self ? " self" : ""}" data-player="${index}" aria-haspopup="dialog"
           aria-label="ดูสถิติของ ${esc(name)}${place ? " อันดับ " + num(place) : ""} · ${num(rp)} RP">
@@ -332,6 +336,7 @@ export function initTournament(root = document) {
     const completed = missionCount(currentSeason(),m) >= m.target;
     panel("ภารกิจฤดูกาล",`<h3>${m.name}</h3><p>รางวัล +${m.rp} RP · ${Math.min(m.target,missionCount(currentSeason(),m))} / ${m.target}</p><p>${completed ? "รับ RP ของภารกิจนี้แล้ว" : "เมื่อครบเป้าหมายจะรับ RP ให้อัตโนมัติ"}</p><a class="primary-btn wide-btn" href="#game">ไปตกปลา</a>`);
   };
+  at("bossDoor").onclick = showBoss;
   at("riftDoor").onclick = riftDialog;
   at("skinDesk").onclick = () => skinsDialog();
   document.addEventListener("club-save",() => refresh());

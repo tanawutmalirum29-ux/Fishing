@@ -78,6 +78,57 @@ class FishingFlows(unittest.TestCase):
     def land_fish(self):
         land_fish(self.page)
 
+    def test_water_guide_pin_forecast_and_awards(self):
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 844})
+        self.home()
+        page.locator("#guideButton").click()
+        page.locator("#guideMissing").click()
+        page.locator("#guideSearch").fill("ปลาฉลามน้ำจืด")
+        page.locator('#bookGrid [data-species="ปลาฉลามน้ำจืด"]').click()
+        expect(page.locator(".tip-summary b")).to_have_text("0%")
+        before = self.saved()["money"]
+        page.locator('#rodPreview [data-rod="jade"]').click()
+        expect(page.locator(".tip-summary b")).not_to_have_text("0%")
+        self.assertEqual(self.saved()["money"], before)
+        page.locator("#pinFish").click()
+        expect(page.locator("#pinFish")).to_have_attribute("aria-pressed", "true")
+        page.locator("#dialogClose").click()
+        expect(page.locator("#guideMissing")).to_have_attribute("aria-pressed", "true")
+        page.reload()
+        expect(page.locator("#teasers [data-species]").first).to_have_attribute("data-species", "ปลาฉลามน้ำจืด")
+        page.evaluate("""async () => {
+          const {changeSave} = await import('./js/save.js');
+          const {fishAt} = await import('./js/locations.js');
+          await changeSave(s=>{
+            for (const fish of fishAt("river")) s.museum[fish.name] = {count:1,heaviest:10};
+            s.journal.companions.rain=1;
+            s.journal.best=50;
+          });
+        }""")
+        page.locator("#waterCount").click()
+        page.locator('[data-title="river"]').click()
+        expect(page.locator('[data-title="river"]')).to_contain_text("ใช้อยู่")
+        page.locator('[data-guide="river"]').click()
+        expect(page.locator("#bookGrid [data-species]")).to_have_count(0)
+        page.locator("#dialogClose").click()
+        page.locator("#weatherButton").click()
+        expect(page.locator(".forecast > div")).to_have_count(4)
+        page.locator('[data-buddy="rain"]').click()
+        expect(page.locator('[data-buddy="rain"]')).to_have_attribute("aria-pressed", "true")
+        page.locator("#dialogClose").click()
+        expect(page.locator("#companion")).to_be_visible()
+        page.locator("#profileButton").click()
+        expect(page.locator(".angler-title")).to_have_text("เจ้าถิ่นลำธาร")
+        page.locator("#dialogClose").click()
+        page.locator("#tourButton").click()
+        page.locator("#bossDoor").click()
+        expect(page.locator('[data-award="tint"]')).to_be_disabled()
+        page.locator('[data-award="aura"]').click()
+        expect(page.locator('#profileButton [data-aura="true"]')).to_have_count(1)
+        page.locator('[data-award="boss"]').click()
+        expect(page.locator('[data-award="boss"]')).to_have_attribute("aria-pressed", "true")
+
     def test_timed_potions_from_shop_to_bag_and_sale(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 844})
@@ -332,7 +383,10 @@ class FishingFlows(unittest.TestCase):
         expect(page.locator("body")).to_have_attribute("data-page", "bag")
 
     def test_escape_and_retry_charge_once(self):
-        self.seed({"gameData": {"money": 5000}})
+        # A random one-fish quest can pay out on the retry and mask the cost.
+        self.seed({"gameData": {"money": 5000},
+                   "quests": [{"id": "catchCount/3", "type": "catchCount", "description": "จับปลา 3 ตัว",
+                               "target": 3, "progress": 0, "rewardMoney": 45, "rewardXP": 6}]})
         self.home()
         self.page.locator("#actionButton").click()
         self.page.wait_for_selector('#scene[data-state="reeling"]')
@@ -342,6 +396,7 @@ class FishingFlows(unittest.TestCase):
         self.page.keyboard.up("Space")
         expect(self.page.locator("#retryButton")).to_be_visible()
         escaped_name = self.page.locator("#phaseHint").inner_text().split(" หลุด")[0]
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.quests)[0].progress"), 0)
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 9)
         injury = next(iter(self.saved()["pendingFishing"].values()))["fish"]["hp"]
@@ -350,6 +405,7 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#fishHealth")).to_have_attribute("aria-valuenow", str(injury))
         self.land_fish()
         self.assertLessEqual(self.saved()["inventory"][0]["hp"], injury)
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.quests)[0].progress"), 1)
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 4)
         self.assertEqual(self.saved()["inventory"][0]["name"], escaped_name)

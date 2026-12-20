@@ -1,3 +1,4 @@
+import { byteLength, CLOUD_LIMIT, packCloud, unpackCloud } from "./js/cloud-codec.js";
 import { cloudSnapshot, readCloudSnapshot, restoreCloudSnapshot, saveReady, stored } from "./js/save.js";
 
 // Workers use Google OAuth with server-side credentials by default. Only set
@@ -61,6 +62,7 @@ function current(active) {
 function setUser(user, message = localOnly) {
   clearTimeout(timer);
   session = null;
+  account.bytes = null;
   account.profile = null;
   if (!user) return status("guest",message);
   localStorage.setItem(modeKey,"google");
@@ -141,18 +143,19 @@ async function signOut() {
   catch { status("error", "ออกจากระบบไม่สำเร็จ ลองอีกครั้ง"); }
 }
 
-function remoteSave(value) {
+async function remoteSave(value) {
   if (!value) return { revision: 0, data: null };
   if ((useFirebase && value.schema !== 1) || !Number.isSafeInteger(value.revision) || value.revision < 1)
     throw new Error("Unsupported cloud save");
-  const { progress } = readCloudSnapshot(value.data);
-  return { revision: value.revision, data: value.data, level: progress.currentLevel };
+  const data = await unpackCloud(value.data);
+  const { progress } = readCloudSnapshot(data);
+  return { revision: value.revision, data, level: progress.currentLevel };
 }
 async function workerSave(active, write) {
   const response = await fetch("./api/auth/save",{
     method:write ? "PUT" : "GET", cache:"no-store", signal:AbortSignal.timeout(15000),
     headers:{"X-Cast-Account":active.uid, "Content-Type":"application/json"},
-    body:write ? JSON.stringify(write) : undefined
+    body:write ? JSON.stringify({expected:write.expected,data:write.packed}) : undefined
   });
   if (response.status === 401 && current(active)) setUser(null,"บัญชีเปลี่ยนหรือหมดเวลา กรุณาเข้าสู่ระบบอีกครั้ง");
   if (!response.ok && response.status !== 409) throw new Error("Cloud save unavailable");
@@ -165,12 +168,12 @@ async function workerSave(active, write) {
 async function firebaseSave(active, write) {
   if (!write) return remoteSave((await store.getDoc(active.ref)).data());
   return store.runTransaction(db,async tx => {
-    const remote = remoteSave((await tx.get(active.ref)).data());
+    const remote = await remoteSave((await tx.get(active.ref)).data());
     if (!current(active)) throw new Error("Account changed");
     if (remote.data === write.data || remote.revision !== write.expected) return remote;
-    const next = { schema:1, revision:write.expected+1, data:write.data, savedAt:store.serverTimestamp() };
+    const next = { schema:1, revision:write.expected+1, data:write.packed, savedAt:store.serverTimestamp() };
     tx.set(active.ref,next);
-    return next;
+    return {revision:next.revision,data:write.data};
   });
 }
 const accessSave = useFirebase ? firebaseSave : workerSave;
@@ -190,6 +193,11 @@ function remember(active, revision, data) {
 function scheduleSave() {
   if (!session) return;
   if (session.busy) { session.changed = true; return; }
+  if (account.state === "error" && account.bytes > CLOUD_LIMIT) {
+    clearTimeout(timer);
+    timer = setTimeout(() => sync("check"),2000);
+    return;
+  }
   if (account.state !== "synced") return;
   clearTimeout(timer);
   timer = setTimeout(() => sync("auto"), 2000);
@@ -221,6 +229,9 @@ async function sync(action) {
     if (action === "auto" && data === active.saved) return;
     const { progress } = readCloudSnapshot(data);
     status("syncing", "กำลังตรวจสอบเซฟคลาวด์…");
+    const packed = await packCloud(data);
+    if (!current(active)) return;
+    account.bytes = byteLength(packed);
     let expected = active.revision;
     if (action === "check" || action === "restore") {
       const remote = await accessSave(active);
@@ -246,9 +257,9 @@ async function sync(action) {
     } else if (action === "overwrite") {
       expected = choice.revision;
     }
-    if (new TextEncoder().encode(data).length > 900000)
+    if (account.bytes > CLOUD_LIMIT)
       return status("error", "เซฟใหญ่เกินไป ลองขายปลาในคลังแล้วบันทึกอีกครั้ง");
-    const result = await accessSave(active,{expected,data});
+    const result = await accessSave(active,{expected,data,packed});
     if (!current(active)) return;
     if (result.data !== data) return choose(active, result);
     remember(active, result.revision, data);

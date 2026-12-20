@@ -93,6 +93,39 @@ class CloudSave(unittest.TestCase):
     def cloud(self):
         return self.page.evaluate("JSON.parse(localStorage.getItem('gameSaves/angler'))")
 
+    def test_large_cloud_save_is_compressed_and_restored(self):
+        self.open_account()
+        self.page.evaluate("""async () => {
+          const {changeSave} = await import('./js/save.js');
+          await changeSave(s=>{
+            s.inventory=Array.from({length:5000},(_,i)=>({id:'fish'+i,name:"ปลานิล",
+              weight:12+i/100,status:"ธรรมดา",rarity:"common",hp:90,
+              fishingSnapshot:{rod:'bamboo',lure:'wood',location:'river',startedAt:i}}));
+            s.pinnedFish="ปลานิล";
+            s.journal.companions.mist=2;
+          });
+        }""")
+        self.login()
+        first = self.cloud()
+        self.assertTrue(first["data"].startswith("cc-gzip-1:"))
+        self.assertLess(len(first["data"]), 900000)
+        expect(self.page.locator(".cloud-meter")).to_contain_text("/ 900 KB")
+        self.page.evaluate("""() => {
+          localStorage.removeItem('club.cloud.test');
+          localStorage.removeItem('club.saveMode');
+          localStorage.removeItem('gameData');
+        }""")
+        self.page.reload()
+        self.page.once("dialog",lambda dialog: dialog.accept())
+        with self.page.expect_navigation():
+            self.page.locator("#useCloud").click()
+        self.page.wait_for_function("window.gameAuth?.state === 'synced'")
+        state = self.page.evaluate("JSON.parse(localStorage.gameData)")
+        self.assertEqual(len(state["inventory"]), 5000)
+        self.assertEqual(state["inventory"][-1]["fishingSnapshot"]["startedAt"], 4999)
+        self.assertEqual(state["pinnedFish"], "ปลานิล")
+        self.assertEqual(state["journal"]["companions"]["mist"], 2)
+
     def test_first_visit_guest_is_remembered_and_can_login_later(self):
         self.page.goto(self.url)
         guest = self.page.get_by_role("button", name="เข้าเล่นแบบผู้เล่นชั่วคราว")
