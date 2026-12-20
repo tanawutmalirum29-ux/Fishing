@@ -97,6 +97,36 @@ assert.equal(board.submit("land","c",{proof:failed},t+63000).error,"ticket");
 assert.equal(board.submit("land","c",{proof:play(retry,true)},t+3700000).error,"battle");
 assert.equal(view("c",{}).place,0);
 
+// Share only on request, and expose a view only after mutual acceptance.
+const friends = (id,op,fields={},now=t+93000) => board.submit("friends",id,{op,...fields},now);
+assert.deepEqual(friends("a","list"),{code:null});
+const own = friends("a","publish",{...one,view:{tank:[name],playerId:"private"},rp:9999});
+const peer = friends("b","publish",two);
+assert.match(own.code,/^[A-F0-9]{12}$/);
+assert.equal(own.players[0].rp,5);
+assert.equal(friends("a","invite",{target:own.code}).error,"invalid");
+assert.equal(friends("a","invite",{target:peer.code}).pending[0].incoming,false);
+const inbox = friends("b","list");
+assert.equal(inbox.pending[0].incoming,true);
+assert.equal(inbox.players.length,1);
+assert.ok(!("view" in inbox.pending[0]));
+assert.equal(friends("a","accept",{target:peer.code}).error,"invalid");
+const linked = friends("b","accept",{target:own.code});
+assert.equal(linked.players.length,2);
+assert.deepEqual(linked.players[0].view.tank,[name]);
+assert.equal(linked.players[0].landed,1);
+assert.ok(!JSON.stringify(linked).includes("private"));
+assert.ok(linked.players.every(p=>!("guest" in p)));
+assert.equal(friends("a","list",{},seasonEnd(0)+1).players[0].rp,0);
+assert.equal(friends("b","remove",{target:own.code}).players.length,1);
+assert.equal(friends("a","list").players.length,1);
+friends("b","invite",{target:own.code});
+friends("a","accept",{target:peer.code});
+assert.deepEqual(friends("a","disable"),{code:null});
+assert.equal(friends("b","list").players.length,1);
+assert.equal(friends("b","invite",{target:own.code}).error,"invalid");
+console.log("PASS consent, friend visits, verified season score, removal and opt-out");
+
 // Only the first hundred and the requesting player are returned.
 for (let i=0;i<99;i++) sql.exec("INSERT INTO scores VALUES(?,?,?,?,?,?,?)",
   "fixture"+i,0,100+i,t,"player"+i,"angler",JSON.stringify({

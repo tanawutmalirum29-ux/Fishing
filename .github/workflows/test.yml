@@ -104,6 +104,8 @@ jobs:
         run: node scripts/test-season.mjs
       - name: Check guide odds, collections, weather and cloud compression
         run: node scripts/test-waters.mjs
+      - name: Check island rewards, aquarium and target planning
+        run: node scripts/test-island.mjs
       - name: Compare buff economy with paired seeded samples
         run: node scripts/simulate-buffs.mjs --samples=64
       - name: Build Workers static assets

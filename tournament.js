@@ -1,7 +1,7 @@
 import { bossLabel, showBoss } from "./js/events.js";
 import { titleOf } from "./js/journal.js";
 import { currentSeason, rankNow, rankConnected, syncRanks } from "./js/online.js";
-import { esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
+import { esc, fishArt, statusBanner, icon, num, rarityLabel } from "./js/art.js";
 import { portraitSrc, publicCatch, publicGear, rankPortraits } from "./js/profiles.js";
 import { sound } from "./js/audio.js";
 import { equipped, gearImage, skinArt, skinHue, skinLuck, skinTheme, skinRod, catalog } from "./js/equipment.js";
@@ -193,7 +193,7 @@ function anglerHighlights(player) {
       <h4>ตัวที่หนักที่สุด</h4>
       ${fish ? `${fishArt(fish,true,player.self ? null : game.museum)}<strong>${esc(fish.name)}</strong>
         <b>${num(fish.weight)} กก.</b>${rarityLabel(species.rarity)}
-        ${fish.status !== "ธรรมดา" ? `<small>สถานะ${esc(fish.status)}</small>` : ""}` : empty}
+        ${statusBanner(fish.status)}` : empty}
     </section>
     <section class="angler-rod ${rod?.rarity || ""}">
       <h4>เบ็ดที่ใช้</h4>

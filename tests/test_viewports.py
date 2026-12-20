@@ -21,8 +21,8 @@ VIEWPORTS = [
 ]
 COMMON = ("#clubHeader nav a", "#profileButton", "#audioButton")
 CONTROLS = {
-    "index.html": ("#actionButton", ".outfit-link", "#dockBaitLink", "#helpButton", "#locationButton", "#guideButton", "#questButton", "#recentButton"),
-    "shop.html": ("#tryLoadout", ".shop-tabs button", "#shopGrid", ".shop-action", ".item-display"),
+    "index.html": ("#actionButton", ".outfit-link", "#dockBaitLink", "#helpButton", "#islandButton", "#locationButton", "#guideButton", "#questButton", "#recentButton"),
+    "shop.html": ("#tryLoadout", "#tankShop", ".shop-tabs button", "#shopGrid", ".shop-action", ".item-display"),
     "storage.html": ("#search", "#rarityFilter + .club-select-trigger", "#sellBatch", "#collectionGrid", ".specimen", ".sell-btn"),
     "museum.html": ("#search", "#rarityFilter + .club-select-trigger", "#sort + .club-select-trigger", "#collectionGrid", ".specimen"),
     "tournament.html": (".rank-tabs button", "#riftDoor", "#skinDesk", "#tourGrid", ".standing"),
@@ -151,7 +151,7 @@ class ScreenLayouts(unittest.TestCase):
         }""")
         expect(page.locator(".fish-facts")).to_contain_text("0.2–0.8 กก.")
         expect(page.locator(".tip-summary b")).to_have_text("0%")
-        check("#pinFish", "#rodPreview button", "#fitGuideRod")
+        check("#pinFish", "#targetPlan", "#rodPreview button", "#fitGuideRod")
         page.locator("#dialogClose").click()
         page.locator("#profileButton").click()
         check("#editProfile", "#googleLoginBtn", "#settingMusic", "#settingVolume",

@@ -1,3 +1,4 @@
+import { tankView } from "./island.js";
 import { activeBoosts } from "./items.js";
 import { equipped } from "./equipment.js";
 import { publicCatch, publicGear } from "./profiles.js";
@@ -109,4 +110,25 @@ export function startRanking() {
   window.addEventListener("pageshow", event => { if (event.persisted) syncRanks(true); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncRanks(); });
   document.addEventListener("club-identity", () => syncRanks(true));
+}
+
+// An optional snapshot shared explicitly by the player. Friend requests must
+// never hold up a cast, flush a receipt, or flip the ranking offline flag.
+export async function friendRequest(op,target) {
+  try {
+    const fields = {key:guestKey(),op,target};
+    if (op === "publish") {
+      Object.assign(fields,{name:game.anglerProfile.name,avatar:game.anglerProfile.avatar,view:tankView(game)});
+    }
+    const response = await fetch("./api/rank/friends",{
+      method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
+      body:JSON.stringify(fields),signal:AbortSignal.timeout(6000)
+    });
+    if (response.status === 409) return await response.json();
+    if (response.ok) {
+      const data = await response.json();
+      if (data.code === null || (data.code && Array.isArray(data.players) && Array.isArray(data.pending))) return data;
+    }
+  } catch { /* The local island is usable without a Worker. */ }
+  return {error:"offline"};
 }

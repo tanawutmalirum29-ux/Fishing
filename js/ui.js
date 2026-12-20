@@ -10,7 +10,7 @@ import { horizontalList } from "./horizontal-list.js";
 import { portraits, portraitSrc, canWearPortrait, frames, canWearFrame, publicFrame, cleanPlayerName, nameLimit } from "./profiles.js";
 import { museumDiscoveryCounts, game, xpForLevel, savePlayerProfile } from "./save.js";
 import { rarityKeys, speciesByName, waterById } from "./locations.js";
-import { coin, esc, fishArt, icon, newRibbon, num, rarityLabel } from "./art.js";
+import { coin, esc, fishArt, statusBanner, icon, newRibbon, num, rarityLabel } from "./art.js";
 import { settings, setAudio, sound } from "./audio.js";
 
 const $ = id => document.getElementById(id);
@@ -168,6 +168,7 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
     ...(Array.isArray(fish.boosts) && fish.boosts.includes("money") ? [["บูสต์เงิน","ราคาขายเพิ่ม 25%"]] : []),
     ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"],
       ["สภาพปลา", fishHP(fish) ? `ปลาเป็น · ${fishHP(fish)}/100 HP` : `ปลาตาย · ราคาขาย ${deadPricePercent}%`]] : []),
+    ...(fish.weight == null && fish.bestStatus ? [["สถานะสูงสุด",fish.bestStatus]] : []),
     ["น้ำหนักธรรมดา",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`],
     missing ? ["รางวัลจับครั้งแรก","+" + num(firstCatchGold[species.rarity]) + " G"] : ["จับได้แล้ว",num(entry?.count) + " ตัว"],
     ...(entry ? [["สถิติหนักสุด",num(entry.heaviest) + " กก."]] : [])
@@ -179,7 +180,7 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
   return panel(fish.name, `<section class="fish-facts">
     <div class="fish-portrait">${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}${isNewCatch(game,fish) ? newRibbon : ""}</div>` : ""}
       ${rarityLabel(fish.rarity)}</div>
-    <dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+    <dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${k.startsWith("สถานะ") ? statusBanner(v) : esc(v)}</dd></div>`).join("")}</dl>
   </section>`, {back, closeReturnsToBack});
 }
 const profileLabel = () => game.anglerProfile.name || window.gameAuth?.profile?.username || "นักตกปลารับเชิญ";

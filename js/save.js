@@ -1,3 +1,4 @@
+import { readIsland } from "./island.js";
 import { companionIds, companionRoll } from "./waters.js";
 import { readJournal, collectionAt, hasCaught } from "./journal.js";
 import { cleanPlayerName, portraits, canWearPortrait, canWearFrame, readPlayerProfile } from "./profiles.js";
@@ -5,7 +6,7 @@ import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-se
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
 import { catchXP, firstCatchGold, perfectXPPercent, priceOf } from "./economy.js";
 import { activeBoosts, boostBonus, POTION_MS, discoveries, expeditionRewards, potions, readBag } from "./items.js";
-import { fishHP, savedMultiplier, rodForCatch } from "./fish-rules.js";
+import { fishHP, fishStatuses, savedMultiplier, rodForCatch } from "./fish-rules.js";
 import { catalog, gearSlots, skinRod, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
@@ -62,6 +63,13 @@ function readRift(raw) {
 // Aggregate weight cannot be reconstructed: the old museum only stored count
 // and maximum per species, and some old fish have already been sold.
 const FISH_STATS_VERSION = 1;
+// The museum keeps the highest status seen for each species, independently
+// of its weight record. Old saves may still have specimens even after sales.
+const statusOrder = fishStatuses.map(([name]) => name);
+function rememberStatus(entry,fish) {
+  const status = fish.status || "ธรรมดา";
+  if (entry && statusOrder.indexOf(status) > statusOrder.indexOf(entry.bestStatus)) entry.bestStatus = status;
+}
 function load(raw = stored("gameData", {})) {
   const resetStats = raw.fishStatsVersion !== FISH_STATS_VERSION;
   const state = {
@@ -89,6 +97,12 @@ function load(raw = stored("gameData", {})) {
       maxRarity: rarityKeys.includes(raw.autoSell?.maxRarity) ? raw.autoSell.maxRarity : "common"
     }
   };
+  if (!raw.island) {
+    for (const fish of [...state.inventory,...state.recentCatches,state.heaviestFish.value]) {
+      if (fish) rememberStatus(state.museum[fish.name],fish);
+    }
+  }
+  state.island = readIsland(raw.island,state.museum);
   state.journal = readJournal(raw.journal,state.museum);
   state.pinnedFish = speciesByName.has(raw.pinnedFish) ? raw.pinnedFish : "";
   state.anglerProfile = readPlayerProfile(raw.anglerProfile, state);
@@ -161,7 +175,7 @@ export const saveReady = changeSave(() => {});
 const progressFields = [
   "playerId", "anglerProfile", "money", "currentLevel", "currentXP", "inventory",
   "recentCatches", "museum", "fishStatsVersion", "totalCasts", "totalWeight", "heaviestFish",
-  "completedDockQuests", "journal", "pinnedFish", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
+  "completedDockQuests", "island", "journal", "pinnedFish", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
 ];
 const progressKeys = ["quests","lastQuestReroll","lastLocation","lastCheckDate","lastCheckTime","lastBonusTime"];
 const progressOnly = state => Object.fromEntries(progressFields.map(key => [key, state[key]]));
@@ -522,6 +536,7 @@ export function recordCatch(state, fish, perfects = 0) {
     state.heaviestFish.value = catchItem;
   }
   entry.count++;
+  rememberStatus(entry,fish);
   if (fish.weight > entry.heaviest || !entry.lastCaught) {
     entry.heaviest = Math.max(entry.heaviest, fish.weight);
     entry.lastCaught = new Date().toISOString();
@@ -548,7 +563,7 @@ export function museumDiscoveryCounts() {
 export function museumFish() {
   return Object.entries(game.museum).filter(([name]) => speciesByName.has(name)).map(([name, record]) => {
     const species = speciesByName.get(name);
-    return { ...species, ...record, name, rarity: species.rarity, location: species.location };
+    return { ...species, ...record, status:record.bestStatus, name, rarity: species.rarity, location: species.location };
   });
 }
 

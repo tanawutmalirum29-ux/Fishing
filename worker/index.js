@@ -48,7 +48,7 @@ export default {
     }
     if (!url.pathname.startsWith("/api/rank/")) return env.ASSETS.fetch(request);
     const action = url.pathname.slice("/api/rank/".length);
-    if (!["board","cast","land"].includes(action)) return json({error:"route"},404);
+    if (!["board","cast","land","friends"].includes(action)) return json({error:"route"},404);
     if (request.method !== "POST") return json({error:"method"},405);
     const origin = request.headers.get("Origin");
     if (origin && origin !== url.origin) return json({error:"origin"},403);

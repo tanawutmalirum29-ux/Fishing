@@ -235,6 +235,10 @@ export function sound(cue, rank = 0) {
       [880, 1175, 1760].forEach((hz, i) => tone(hz, hz*1.02, i*.06, .28, .21));
       break;
     case "catch":
+      if (rank >= 2) {
+        const finale = [1319,1568,1976,2093,2637];
+        finale.slice(0,rank-1).forEach((hz,i) => tone(hz,hz,.34+i*.075,.4,.085));
+      }
       [523, 659, 784, 1047].slice(0, rank > 1 ? 4 : 3).forEach((hz, i) => tone(hz, hz * 1.01, i * 0.085, 0.32, 0.23, "triangle"));
       break;
     case "escape": swish(0, 0.22, 1100, 210, 0.48); tone(310, 120, 0.05, 0.26, 0.18); break;

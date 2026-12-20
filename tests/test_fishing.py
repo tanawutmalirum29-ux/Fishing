@@ -80,6 +80,82 @@ class FishingFlows(unittest.TestCase):
     def land_fish(self):
         land_fish(self.page)
 
+    def test_mobile_pin_to_hunt_and_buy_the_cheapest_set(self):
+        self.seed({"gameData": {"pinnedFish": "ปลาฉลามน้ำจืด", "money": 9000}})
+        page = self.page
+        page.set_viewport_size({"width": 375, "height": 667})
+        self.home()
+        page.locator("#quickPin").click()
+        page.locator("#targetPlan").click()
+        expect(page.locator('[data-plan="highest"]')).to_be_visible()
+        page.locator('[data-plan="cheapest"]').click()
+        self.assertEqual(self.saved()["money"], 9000)
+        page.locator("#wearSet").click()
+        expect(page.locator("#hunt")).to_be_visible()
+        self.assertEqual(self.saved()["tackle"]["rod"], "jade")
+        self.assertEqual(self.saved()["money"], 5500)
+        page.locator("#dialogClose").click()
+        page.set_viewport_size({"width": 844, "height": 390})
+        page.locator("#quickPin").click()
+        page.locator("#targetPlan").click()
+        expect(page.locator('[data-plan="owned"]')).to_be_visible()
+
+    def test_island_check_in_legacy_fish_skin_purchase_and_rainbow(self):
+        fish = {"id": "kept", "name": "ปลานิล", "location": "river", "rarity": "common",
+                "weight": 4, "status": "สายรุ้ง"}
+        self.seed({"gameData": {"money": 30000, "inventory": [fish],
+                                "museum": {"ปลานิล": {"count": 1, "heaviest": 4}}}})
+        page = self.page
+        page.set_viewport_size({"width": 360, "height": 640})
+        self.home()
+        page.locator("#islandButton").click()
+        page.locator(".island-tabs [data-tab=rewards]").click()
+        daily = page.locator("[data-edit=daily]")
+        daily.click()
+        expect(daily).to_be_disabled()
+        page.locator("[data-tab=tank]").click()
+        page.locator("#pickFish").click()
+        page.locator("[data-edit=add]").click()
+        page.locator("[data-edit=feed]").click()
+        expect(page.locator("[data-edit=feed]")).to_be_disabled()
+        expect(page.locator(".swimmer [data-finish=สายรุ้ง] i")).to_be_visible()
+        page.locator("#chooseSkin").click()
+        page.locator("#skinMarket [data-skin=treasure]").click()
+        self.assertEqual(self.saved()["money"], 30250)
+        page.locator("#applySkin").click()
+        expect(page.locator("#applySkin")).to_have_text("ใช้อยู่")
+        page.locator("#returnTank").click()
+        page.reload()
+        expect(page.locator("#actionButton")).to_be_enabled()
+        saved = self.saved()
+        self.assertEqual(saved["money"], 5250)
+        self.assertEqual(saved["inventory"][0]["id"], "kept")
+        self.assertEqual(saved["museum"]["ปลานิล"]["bestStatus"], "สายรุ้ง")
+        snapshot = page.evaluate("""async () => JSON.parse((await import('./js/save.js')).cloudSnapshot())""")
+        island = snapshot["progress"]["island"]
+        self.assertEqual(island["theme"], "treasure")
+        self.assertIn("treasure", island["owned"])
+        self.assertEqual(island["tank"], ["ปลานิล"])
+        page.locator("#helpButton").click()
+        banners = page.locator(".status-guide .status-banner")
+        expect(banners).to_have_text(["ธรรมดา", "ทอง", "มรกต", "เพชร", "คริสตัล", "สายรุ้ง"])
+        animation = "el => getComputedStyle(el,'::after').animationName"
+        finishes = page.locator(".status-guide .fish-effect")
+        expect(finishes).to_have_count(5)
+        # CSS masks must resolve to the exact same WebP as the img, including
+        # under a subpath. A relative URL in CSS may resolve against css/.
+        self.assertTrue(finishes.evaluate_all("""els => els.every(el => {
+            const img = el.querySelector('img');
+            return img.naturalWidth > 0 && getComputedStyle(el.querySelector('i')).maskImage.includes(img.src);
+        })"""))
+        rainbow = finishes.last.locator("i")
+        self.assertEqual(rainbow.evaluate(animation), "prism-sweep")
+        self.assertEqual(banners.last.evaluate(animation), "prism-sweep")
+        self.assertEqual(banners.first.evaluate(animation), "none")
+        page.emulate_media(reduced_motion="reduce")
+        self.assertEqual(banners.last.evaluate(animation), "none")
+        self.assertEqual(rainbow.evaluate(animation), "none")
+
     def test_water_guide_pin_forecast_and_awards(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 844})

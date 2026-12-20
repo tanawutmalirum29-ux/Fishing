@@ -1,3 +1,4 @@
+import { showSkins } from "./island-ui.js";
 import { coin, esc, icon, num, rarityLabel } from "./art.js";
 import { activeBoosts, boostBonus, POTION_MINUTES } from "./items.js";
 import { gearSet, gearSets, gearSlots, baitRefillInterval, BAIT_PER_LEVEL, castBaitCost, rodStats, baitLimit, canClaimBait, catalog, equipped, gearImage, loadoutQuote, skinArt, skinHue } from "./equipment.js";
@@ -69,15 +70,17 @@ function potionCard(potion) {
 }
 
 let fittingCleanup;
-export function showFitting(kind, id, location = localStorage.getItem("lastLocation"), cast = null) {
+export function showFitting(kind, id, location = localStorage.getItem("lastLocation"), cast = null, suggestion = null) {
   fittingCleanup?.();
   const current = Object.fromEntries(Object.keys(gearSlots).map(key => [key, cast?.[key]?.id || game.tackle[key]]));
   let water = waterById(location).id, mode = "live", oddsKey = "", pending = false, quotedCost = 0;
   if (kind) current[kind] = id;
+  if (suggestion) current.lure = suggestion.lure;
   let lastSelected = kind || "rod";
   const picker = (key, label) => `<div class="fit-picker"><button type="button" class="fit-art" data-fit-art="${key}" tabindex="-1" aria-label="เลือกรูป${label}" aria-haspopup="dialog"></button><label>${label}
     <select aria-label="ทดลอง${label}" data-fit="${key}">${catalog[key].map(item =>
       `<option value="${item.id}" ${item.id === current[key] ? "selected" : ""}>${esc(item.name)}</option>`).join("")}</select></label></div>`;
+  const back = suggestion ? () => { cleanup(); suggestion.back(); } : null;
   const body = panel("ลองจัดชุดอุปกรณ์", `<div class="fit-layout">
     <section class="fit-gear"><div class="fit-pair">${picker("rod", "คันเบ็ด")}${picker("lure", "เหยื่อล่อ")}${picker("mod", "ของแต่ง")}</div>
       <div id="fitStats" aria-live="polite"></div>
@@ -89,7 +92,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     </div>
     <div id="fitOdds" aria-live="polite"></div></section>
     <div class="fit-action"><button type="button" class="primary-btn" id="wearSet"></button></div>
-    </div>`, {wide:true});
+    </div>`, {wide:true,back});
   const wear = body.querySelector("#wearSet");
   const odds = body.querySelector("#fitOdds");
   function updateOdds() {
@@ -194,7 +197,7 @@ export function showFitting(kind, id, location = localStorage.getItem("lastLocat
     try {
       const result = await purchaseLoadout(selection, maxCost);
       if (result.ok) {
-        if (wear.isConnected && wear.closest("dialog")?.open) closePanel();
+        if (wear.isConnected && wear.closest("dialog")?.open) (back || closePanel)();
         if (result.cost) sound("reward");
         toast(result.cost ? `ซื้อและสวมชุดแล้ว · ${num(result.cost)} G` : "สวมชุดอุปกรณ์แล้ว");
       } else toast("จัดชุดไม่สำเร็จ · ตรวจเงินและอุปกรณ์อีกครั้ง");
@@ -313,6 +316,7 @@ export function initShop(screen) {
       if (button.isConnected) render();
     }
   };
+  $("#tankShop").onclick = () => showSkins();
   $("#tryLoadout").onclick = () => showFitting();
   $("#emergencyBait").onclick = async () => {
     if (await claimEmergencyBait()) toast("ได้รับเหยื่อฉุกเฉิน 1 ชิ้น");

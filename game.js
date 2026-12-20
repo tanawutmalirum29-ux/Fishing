@@ -1,3 +1,4 @@
+import { refreshIsland, showIsland } from "./js/island-ui.js";
 import { guide, guideDetail, showCollection, refreshGuide } from "./js/guide.js";
 import { renderWeather, showWeather } from "./js/events.js";
 import { collectionAt, hasCaught, isNewCatch, titleOf } from "./js/journal.js";
@@ -9,7 +10,7 @@ import { buffSchedule, compareGuideFish, fishAt, rarities, rarityKeys, sceneUrl,
 import { beginCast, openRift, changeSave, claimAdminGift, adminGiftPending, ADMIN_GIFT_POTIONS, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage, skinArt, skinHue } from "./js/equipment.js";
-import { card, catchSummary, esc, fishArt, icon, newRibbon, num, rarityLabel } from "./js/art.js";
+import { card, catchSummary, esc, fishArt, statusBanner, icon, newRibbon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
 import { initUI, closePanel, panel, reducedMotion, showFish, toast } from "./js/ui.js";
 import { chooseLocation, showHelp, showQuests, updateTimers } from "./js/dock.js";
@@ -296,8 +297,23 @@ async function settleBattle(outcome) {
   landedPerfectPercent = result.perfectPercent;
   const completed = result.completed;
   $("catchReveal").dataset.dead = String(!hooked.hp);
-  $("catchReveal").innerHTML = catchSummary(result);
-  setPhase("caught"); splash(true); sound("catch", rarityKeys.indexOf(hooked.rarity));
+  const tier = rarityKeys.indexOf(hooked.rarity);
+  const reveal = $("catchReveal");
+  reveal.className = "catch-reveal " + hooked.rarity;
+  reveal.innerHTML = catchSummary(result);
+  if (tier >= 2 && !reducedMotion() && document.documentElement.dataset.motion !== "medium") {
+    const sparkle = document.createElement("div");
+    sparkle.className = "catch-stars";
+    sparkle.setAttribute("aria-hidden","true");
+    for (let i = 0; i < tier*2; i++) {
+      const star = document.createElement("i");
+      star.style.left = (i+.5)*50/tier+"%";
+      star.style.animationDelay = (i%3)*110+"ms";
+      sparkle.append(star);
+    }
+    reveal.prepend(sparkle);
+  }
+  setPhase("caught"); splash(true); sound("catch", tier);
   const found = discoveries(game.museum);
   const news = [];
   if (result.titleUnlocked) news.push("ปลดล็อกฉายา" + titleOf(hooked.location));
@@ -442,6 +458,9 @@ function renderTeasers() {
     featured?.rarity === rarity ? featured : illustrated.find(f => f.rarity === rarity)).filter(Boolean);
   const previews = [...new Set([...picks, ...illustrated])].slice(0,4).sort(compareGuideFish);
   const pin = speciesByName.get(game.pinnedFish);
+  $("quickPin").hidden = !pin;
+  $("quickPin").querySelector("span").textContent = pin?.name || "";
+  $("quickPin").title = pin ? "ติดตาม " + pin.name : "";
   if (pin) {
     const existing = previews.findIndex(f=>f.name === pin.name);
     previews.splice(existing >= 0 ? existing : 3,1);
@@ -529,6 +548,7 @@ function renderRetry() {
   button.innerHTML = fits ? `${icon("arrow-repeat")} เย่อปลาตัวเดิม · ${RETRY_BAIT} เหยื่อ` : "เปลี่ยนคันเบ็ดเพื่อเย่อตัวเดิม";
 }
 function renderBook() {
+  refreshIsland();
   renderTeasers();
   renderWeather(inRift());
   $("levelDisplay").textContent = `เลเวล ${num(game.currentLevel)}`;
@@ -544,7 +564,7 @@ function renderBook() {
 }
 function showRecent() {
   const rows = game.recentCatches.length ? game.recentCatches.map((f,i) => `<button data-recent="${i}" class="catch-row">
-    <span class="row-art">${fishArt(f)}</span><b>${isNewCatch(game,f) ? newRibbon : ""}${esc(f.name)}</b>${rarityLabel(f.rarity)}<span class="push">${num(f.weight)} กก.</span></button>`).join("") :
+    <span class="row-art">${fishArt(f)}</span><b>${isNewCatch(game,f) ? newRibbon : ""}${esc(f.name)}</b>${rarityLabel(f.rarity)}${statusBanner(f.status)}<span class="push">${num(f.weight)} กก.</span></button>`).join("") :
     `<div class="empty-recent">${icon("basket2")} <span>ปลาตัวแรกที่จับได้จะปรากฏที่นี่</span></div>`;
   panel("ปลาที่เพิ่งจับได้", `<div id="recentList">${rows}</div>`);
   $("recentList").onclick = e => {
@@ -637,6 +657,8 @@ document.addEventListener("click", event => {
 button.onclick = () => act();
 $("retryButton").onclick = () => cast(true);
 $("helpButton").onclick = showHelp;
+$("islandButton").onclick = () => showIsland();
+$("quickPin").onclick = () => guideDetail(game.pinnedFish);
 $("weatherButton").onclick = showWeather;
 $("waterCount").onclick = showCollection;
 $("locationButton").onclick = () => chooseLocation(locationId, changeLocation);
@@ -692,6 +714,7 @@ function refillIfDue() {
   }
 }
 function tick() {
+  refreshIsland();
   renderBuff();
   updateTimers();
   refreshGuide();

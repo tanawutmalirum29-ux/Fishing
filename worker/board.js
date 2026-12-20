@@ -1,3 +1,4 @@
+import { Friends } from "./friends.js";
 import { rodForCatch } from "../js/fish-rules.js";
 import { WorldBoss } from "./boss.js";
 import { bossRound, companionRoll } from "../js/waters.js";
@@ -28,6 +29,7 @@ export class FishingBoard {
   constructor(sql) {
     this.sql = sql;
     this.boss = new WorldBoss(sql);
+    this.friends = new Friends(sql);
     sql.exec(`CREATE TABLE IF NOT EXISTS scores(
       guest TEXT NOT NULL, season INTEGER NOT NULL, rp INTEGER NOT NULL, reached INTEGER NOT NULL,
       name TEXT NOT NULL, avatar TEXT NOT NULL, progress TEXT NOT NULL, PRIMARY KEY(guest,season))`);
@@ -74,6 +76,7 @@ export class FishingBoard {
   }
   submit(action,guest,data,now) {
     const id = seasonId(now);
+    if (action === "friends") return this.friends.submit(guest,data,id);
     const name = cleanPlayerName(data.name) || "นักตกปลา " + guest.slice(0,6).toUpperCase();
     const avatar = portraits.some(p => p.id === data.avatar) ? data.avatar : "angler";
     if (action === "board") {
