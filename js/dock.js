@@ -1,8 +1,9 @@
 import { POTION_MINUTES } from "./items.js";
 import { deadPricePercent, fishStatuses } from "./fish-rules.js";
 import { sound } from "./audio.js";
-import { esc, fishArt, statusBanner, icon, num } from "./art.js";
-import { buffSchedule, fishAt, locationList, rarities, sceneUrl, speciesByName, waterById } from "./locations.js";
+import { esc, fishArt, rarityLabel, statusBanner, icon, num } from "./art.js";
+import { buffSchedule, locationList, rarities, sceneUrl, speciesByName } from "./locations.js";
+import { hasCaught, waters } from "./journal.js";
 import { questFishName } from "./quest/questData.js";
 import { quests, reroll, rerollRemaining } from "./progression.js";
 import { game } from "./save.js";
@@ -71,47 +72,100 @@ function renderLocationBuffs() {
     writeText(badge.querySelector("small"), time);
   }
 }
-function questCard(q) {
+// The four rows of quest-icons.webp show general goals, materials and
+// rarity emblems. Only a named target should show a particular species.
+const questIcons = [
+  "count", "weight", "multi", "ธรรมดา",
+  "ทอง", "มรกต", "เพชร", "คริสตัล",
+  "สายรุ้ง", "common", "rare", "epic",
+  "legendary", "mythical", "secret", "cosmic"
+];
+function questSymbol(key) {
+  const index = Math.max(0,questIcons.indexOf(key));
+  // The bottom two rows sit slightly above the nominal sprite grid.
+  const row = [0, 100/3, 64.8, 98.2][Math.floor(index/4)];
+  return `<span aria-hidden="true" class="quest-symbol" data-symbol="${questIcons[index]}"
+    style="background-position:${index%4*100/3}% ${row}%"></span>`;
+}
+
+function questCard(q,current) {
   const target = Math.max(1,Number(q.target) || 1);
   const done = Math.min(target,Number(q.progress) || 0);
   const title = esc(q.description || q.desc);
   const species = speciesByName.get(questFishName(q));
-  const location = species?.location || q.location;
-  const tier = species?.rarity || q.rarity;
-  const tone = Object.hasOwn(rarities,tier) ? tier : "general";
-  let art = '<img class="quest-float" src="./assets/ui/bobber.png" alt="">';
-  if (species) art = fishArt(species,true,game.museum);
-  else if (q.location) art = `<img class="quest-scene" src="${sceneUrl(location)}" alt="">`;
-  else if (q.rarity) art = fishArt(fishAt("river").find(f => f.rarity === tier) || {},true,game.museum);
-  else if (q.status) art = fishArt({name:"ปลากระดี่",status:q.status},true,game.museum);
-  return `<article class="quest-item ${tone}">
-    <div class="quest-art">${art}${q.status ? statusBanner(q.status) : ""}</div>
+  // Started quests from early saves may carry multiple conditions.
+  const field = key => q[key] ?? q.conditions?.find(c => c.field === key && c.op === "=")?.value;
+  const location = species?.location || field("location");
+  const water = waters.find(w => w.id === location);
+  const here = water && water.id === current;
+  const tier = field("rarity");
+  const rarity = Object.hasOwn(rarities,tier) ? tier : null;
+  const requestedStatus = field("status");
+  const status = fishStatuses.find(([label]) => label === requestedStatus)?.[0];
+  const tone = species?.rarity || rarity || "general";
+  let scope = water ? esc(water.name) : "ทุกแหล่งน้ำ";
+  let art, action = "";
+  if (species) {
+    art = fishArt({...species,status},true,game.museum);
+    if (!hasCaught(game.museum,species.name)) art += '<b class="quest-unknown" aria-hidden="true">?</b>';
+    action = `<button type="button" class="quest-link" data-guide-fish="${esc(species.name)}"
+      aria-label="เปิดคู่มือ ${esc(species.name)}">ดูปลา ${icon("chevron-right")}</button>`;
+  } else if (q.type === "catchLocation" && water) {
+    art = `<img class="quest-scene" src="${sceneUrl(water.id)}" alt="">`;
+    scope = "ปลาชนิดใดก็ได้";
+    if (!here && locationList.includes(water)) {
+      action = `<button type="button" class="quest-link" data-visit-water="${water.id}"
+        aria-label="ไปตกที่${esc(water.name)}">ไปตก ${icon("chevron-right")}</button>`;
+    }
+  } else {
+    const other = q.type === "multi" ? "multi" : (q.type === "catchWeight" || q.sumWeight) ? "weight" : "count";
+    art = questSymbol(status || rarity || other);
+  }
+  let heading = title;
+  if (q.type === "catchStatus" && status) heading = title.replace(status,statusBanner(status));
+  if (q.type === "catchRarity" && rarity) heading = title.replace(rarities[rarity],rarityLabel(rarity));
+  return `<article class="quest-item ${tone}" data-goal="${esc(q.type)}">
+    <div class="quest-art">${art}</div>
     <div class="quest-goal">
-      <span>${icon("geo-alt")} ${location ? waterById(location).name : "ทุกแหล่งน้ำ"}</span>
-      <h3>${title}</h3>
+      <span>${icon(water ? "geo-alt" : "water")} ${scope}
+        ${here ? '<b class="quest-here">อยู่ที่นี่</b>' : ""}</span>
+      <h3 aria-label="${title}">${heading}</h3>
       <div class="quest-rewards">
         <span title="เงิน"><img src="./assets/ui/coin.png" alt="เงิน">${num(q.rewardMoney)}</span>
         <span title="ค่าประสบการณ์ (XP)"><img src="./assets/ui/experience.svg" alt="ค่าประสบการณ์">${num(q.rewardXP)}</span>
+        ${action}
       </div>
     </div>
     <div class="quest-meta"><progress value="${done}" max="${target}" aria-label="${title}"></progress>
-      <small>${num(done)} / ${num(target)}</small></div>
+      <small>${num(done)} / ${num(target)}${q.sumWeight ? " กก." : ""}</small></div>
   </article>`;
 }
 
-export function showQuests() {
+export function showQuests(actions,scrollTop = 0) {
   sound("quest");
   const body = panel("ภารกิจของฉัน",`<div class="quest-toolbar">
     <span>${icon("check-circle")} รับรางวัลอัตโนมัติเมื่อทำสำเร็จ</span>
     <button type="button" class="soft-btn" id="rerollBtn">${icon("arrow-repeat")}<span>สุ่มภารกิจใหม่</span></button>
     </div><div class="quest-grid" role="region" aria-label="รายการภารกิจ" tabindex="0"></div>`,{wide:true});
   const list = body.querySelector(".quest-grid");
-  const refresh = () => {
-    list.innerHTML = quests().map(questCard).join("");
-    list.scrollTop = 0;
+  const refresh = (top = 0) => {
+    list.innerHTML = quests().map(q => questCard(q,actions.current)).join("");
+    list.scrollTop = top;
     updateTimers();
   };
-  refresh();
+  refresh(scrollTop);
+  list.onclick = e => {
+    const button = e.target.closest(".quest-link");
+    if (!button) return;
+    const {guideFish,visitWater} = button.dataset;
+    if (guideFish) {
+      const top = list.scrollTop;
+      actions.guide(guideFish,() => showQuests(actions,top));
+    } else if (visitWater) {
+      closePanel();
+      actions.travel(visitWater);
+    }
+  };
   $("rerollBtn").onclick = async () => {
     if (await reroll() && list.isConnected) { refresh(); sound("page"); }
   };

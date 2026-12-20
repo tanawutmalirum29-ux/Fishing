@@ -665,7 +665,7 @@ $("locationButton").onclick = () => chooseLocation(locationId, changeLocation);
 $("buffButton").onclick = () => chooseLocation(locationId, changeLocation, true);
 $("dockOdds").onclick = () => showFitting(null, null, locationId, !idle() ? castAttempt : null);
 $("guideButton").onclick = () => guide(locationId);
-$("questButton").onclick = showQuests;
+$("questButton").onclick = () => showQuests({current:locationId,guide:guideDetail,travel:visitWater});
 $("recentButton").onclick = showRecent;
 $("teasers").onclick = e => {
   const btn = e.target.closest("[data-species]");

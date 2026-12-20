@@ -133,6 +133,13 @@ quests. The coin and blue star show the gold and XP paid automatically when
 a goal is met. Only completed slots refill. A full reroll has a five-minute
 cooldown and replaces all eight goals.
 
+The splash bobber counts any fish. Location cards show the actual water
+and **ไปตก** takes you there. A crest marks a rarity and a material icon
+marks a status. Any species meeting that condition counts. Only named
+quests use fish portraits. A silhouette with a question mark means the
+species has yet to be discovered. **ดูปลา** opens its guide entry and
+closing the entry returns to the same part of the quest list.
+
 Each new set includes a short goal of 3–6 catches, two location goals,
 one rarity, one special status and three named species. Six tasks can be
 pursued at the current regular water and two encourage visiting another one.
