@@ -63,6 +63,7 @@ function setUser(user, message = localOnly) {
   clearTimeout(timer);
   session = null;
   account.bytes = null;
+  account.friendUid = !useFirebase && user?.uid || null;
   account.profile = null;
   if (!user) return status("guest",message);
   localStorage.setItem(modeKey,"google");

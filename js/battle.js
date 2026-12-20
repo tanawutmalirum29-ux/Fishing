@@ -20,8 +20,8 @@ export function fishProfile(fish) {
   return { tier, style, strength };
 }
 
-export function createBattle(fish, gear, random = Math.random) {
-  const { tier, style, strength } = fishProfile(fish);
+export function createBattle(fish, gear, random = Math.random, profile = fishProfile(fish)) {
+  const { tier, style, strength } = profile;
   const { power, flex, strength: durability, reel, protection } = rodStats(gear.rod, gear.mod);
   const pair = gearSet(gear.rod, gear.lure);
   const greenBonus = (gear.lure.id === "control" ? gear.lure.bonus : 0) + (pair?.green || 0) + (gear.mod?.green || 0);

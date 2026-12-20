@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import "./test-worker-auth.mjs";
+import "./test-expeditions.mjs";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fishPortrait } from "../js/portraits.js";

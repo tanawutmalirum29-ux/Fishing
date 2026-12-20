@@ -1,7 +1,7 @@
 import { showCollection } from "./guide.js";
 import { deadPricePercent, fishHP } from "./fish-rules.js";
 import { card, coin, esc, icon, num, rarityLabel, statusBanner, rarityOptions } from "./art.js";
-import { configureAutoSell, game, museumFish, museumDiscoveryCounts, priceOf, saveReady, sellFish } from "./save.js";
+import { lockFish, configureAutoSell, game, museumFish, museumDiscoveryCounts, priceOf, saveReady, sellFish } from "./save.js";
 import { rarities, rarityKeys, speciesByName } from "./locations.js";
 import { closePanel, initUI, panel, showFish, toast } from "./ui.js";
 import { horizontalList } from "./horizontal-list.js";
@@ -33,7 +33,7 @@ export async function collection(museum, root = document) {
       });
     } else {
       shown.sort((a,b) => priceOf(b)-priceOf(a));
-      $("sellBatch").disabled = shown.length === 0;
+      $("sellBatch").disabled = !shown.some(f=>!f.locked);
       $("sellBatch").textContent = rarity === "all" && !query.trim() ? "ขายทั้งหมด" : "ขายตามตัวกรอง";
       const autoButton = $("autoSellButton");
       if (autoButton) {
@@ -64,26 +64,36 @@ export async function collection(museum, root = document) {
       return card(f, game, {
         overlay:statusBanner(f.status),
         detail:`<div class="card-facts"><span>น้ำหนัก <b>${num(f.weight)} กก.</b></span><span>สถานะ ${statusBanner(f.status)}</span></div>`,
-        action:`<button data-sell="${esc(f.id)}" class="sell-btn">ขาย ${coin} ${num(priceOf(f))} G${Array.isArray(f.boosts) && f.boosts.includes("money") ? '<img class="sale-boost" src="./assets/tackle/boost-money.webp" title="รวมบูสต์เงินแล้ว" alt="รวมบูสต์เงินแล้ว">' : ""}</button>`
+        action:`<div class="sale-row"><button class="fish-lock" data-lock="${esc(f.id)}" aria-pressed="${!!f.locked}" aria-label="${f.locked ? "ปลดล็อก" : "ล็อก"} ${esc(f.name)}">${f.locked ? "🔒" : "🔓"}</button>
+          <button data-sell="${esc(f.id)}" class="sell-btn" ${f.locked ? "disabled" : ""}>ขาย ${coin} ${num(priceOf(f))} G${Array.isArray(f.boosts) && f.boosts.includes("money") ? '<img class="sale-boost" src="./assets/tackle/boost-money.webp" title="รวมบูสต์เงินแล้ว" alt="รวมบูสต์เงินแล้ว">' : ""}</button></div>`
       });
     }).join("");
   }
   function confirmSale(items) {
     // Capture the IDs in this offer. New catches in another tab are never included.
+    const kept = items.filter(f=>f.locked).length;
+    items = items.filter(f=>!f.locked);
+    if (!items.length) return;
     const ids = items.map(f => f.id);
     const total = items.reduce((sum, f) => sum + priceOf(f), 0);
     const dead = items.filter(f => !fishHP(f)).length;
     const name = items.length === 1 ? items[0].name : `ปลา ${num(items.length)} ตัว`;
     panel("ยืนยันการขาย", `<p>ขาย${esc(name)}ในราคา <strong>${num(total)} G</strong> สถิติการจับจะยังอยู่ในพิพิธภัณฑ์</p>
+      ${kept ? `<p>เว้นปลาที่ล็อกไว้ ${num(kept)} ตัว</p>` : ""}
       ${dead ? `<p>ปลาตาย ${num(dead)} ตัว คิดราคา ${deadPricePercent}% ของปลาเป็นแล้ว</p>` : ""}
       <div class="dialog-actions"><button id="cancelSale" class="soft-btn">ยกเลิก</button><button id="confirmSale" class="primary-btn">${coin} ยืนยันการขาย</button></div>`);
     $("cancelSale").onclick = closePanel;
     $("confirmSale").onclick = async e => {
       e.currentTarget.disabled = true;
-      const { count, earnings } = await sellFish(ids);
+      const btn = e.currentTarget;
+      let sale;
+      try { sale = await sellFish(ids); }
+      catch { btn.disabled = false; toast("ขายไม่สำเร็จ ลองใหม่อีกครั้ง"); return; }
+      if (!btn.isConnected) return;
+      const {count,earnings} = sale;
       closePanel();
       if (count) sound("coin");
-      toast(count ? `ขายปลา ${num(count)} ตัว ได้ ${num(earnings)} G` : "ปลาชุดนี้ขายไปแล้ว");
+      toast(count ? `ขายปลา ${num(count)} ตัว ได้ ${num(earnings)} G` : "ปลาชุดนี้ถูกล็อกหรือขายไปแล้ว");
     };
   }
   function configureAutomaticSale() {
@@ -99,6 +109,9 @@ export async function collection(museum, root = document) {
         ${rarityKeys.map(key => `<button type="button" class="auto-sell-tier" data-auto-sell-tier="${key}"
           aria-pressed="${selected.maxRarity === key}">${rarityLabel(key)}</button>`).join("")}
       </div>
+      <h3 class="subhead">เว้นและล็อกไว้เมื่อเปิดขายอัตโนมัติ</h3>
+      ${Object.entries({special:"สถานะพิเศษทุกสี",first:"จับได้ครั้งแรก",record:"ทำลายสถิติน้ำหนัก"}).map(([key,label])=>
+        `<label class="setting">${label}<input type="checkbox" data-protect="${key}" ${selected[key] ? "checked" : ""}></label>`).join("")}
       <p class="auto-sell-note">ปลาที่อยู่ในคลังเดิมจะไม่ถูกขายย้อนหลัง · สถิติการจับและพิพิธภัณฑ์ยังบันทึกตามปกติ</p>
       <div class="dialog-actions"><button id="autoSellCancel" class="soft-btn">ยกเลิก</button>
         <button id="autoSellSave" class="primary-btn">บันทึกการตั้งค่า</button></div>`);
@@ -118,6 +131,7 @@ export async function collection(museum, root = document) {
     body.querySelector("#autoSellSave").onclick = async e => {
       e.currentTarget.disabled = true;
       try {
+        for (const box of body.querySelectorAll("[data-protect]")) selected[box.dataset.protect] = box.checked;
         await configureAutoSell(selected);
         closePanel();
         sound("page");
@@ -139,6 +153,13 @@ export async function collection(museum, root = document) {
     $("autoSellButton").onclick = configureAutomaticSale;
   }
   grid.onclick = e => {
+    const lock = e.target.closest("[data-lock]");
+    if (lock) {
+      lock.disabled = true;
+      lockFish(lock.dataset.lock,lock.getAttribute("aria-pressed") !== "true")
+        .catch(()=>{ lock.disabled=false; toast("ล็อกปลาไม่สำเร็จ"); });
+      return;
+    }
     const sell = e.target.closest("[data-sell]");
     if (sell) {
       const fish = shown.find(f => f.id === sell.dataset.sell);

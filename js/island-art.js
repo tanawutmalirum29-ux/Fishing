@@ -1,9 +1,10 @@
+import { decorations } from "./island.js";
 import { esc, fishArt } from "./art.js";
 import { speciesByName } from "./locations.js";
 
 // The house, pier and garden each have an independent silhouette at each
 // level. The same scene is used for the owner and the friends-only snapshot.
-export function islandScene({levels:{house,pier,garden}}) {
+export function islandScene({levels:{house,pier,garden},decor}) {
   const cabin = (x,y,scale,color) => `<g transform="translate(${x} ${y}) scale(${scale})">
     <path fill="#6c4240" d="M-42 -5H42V5H-42Z"/>
     <path fill="#ffcf83" d="M-36 -6V-45L0 -75L36 -45V-6Z"/>
@@ -54,7 +55,17 @@ export function islandScene({levels:{house,pier,garden}}) {
       ${Array.from({length:pier ? 7 : 4},(_,i)=>`<rect x="-${23+i*2}" y="${i*6}" width="${46+i*4}" height="5" fill="${pier ? "#efb56a" : "#b57847"}"/>`).join("")}
       ${pier ? [-36,36].map(x=>`<path fill="#814237" d="M${x-4} 13h8v36h-8Z"/><circle cx="${x}" cy="13" r="6" fill="${pier===2?"#ffeb64":"#ffd087"}"/>`).join("") : ""}
       ${pier===2 ? '<path fill="#8b3d32" d="M48 20H115L102 34H62Z"/><path fill="#fff5cc" d="M77 18V-25L54 18ZM81 18V-16L105 18Z"/>' : ""}
-    </g></svg>`;
+    </g>
+    ${decorations(decor).sort((a,b)=>a.y-b.y).map(({type,x,y}) => {
+      if (type === "hut") return cabin(x,y,.5,"#008c99");
+      if (type === "palm") return palm(x,y,.53);
+      const item = {
+        lamp:'<path stroke="#60404a" stroke-width="5" d="M0 0V-30"/><rect x="-7" y="-40" width="14" height="16" rx="5" fill="#ffed91" stroke="#b95537" stroke-width="3"/><circle cy="-32" r="19" fill="#ffdd704a"/>',
+        bridge:'<path d="M-24 0Q0 -24 24 0M-24 -9Q0 -33 24 -9M-20 7V-13M20 7V-13" fill="none" stroke="#8c4535" stroke-width="5"/><path d="M-24 -2Q0 -26 24 -2" fill="none" stroke="#ffb465" stroke-width="3"/>',
+        flowers:'<ellipse rx="16" ry="7" fill="#118651"/><circle cx="-9" cy="-6" r="6" fill="#ffc65b"/><circle cy="-8" r="7" fill="#ff7e91"/><circle cx="9" cy="-5" r="5" fill="#fff2b9"/>'
+      };
+      return `<g transform="translate(${x} ${y})">${item[type]}</g>`;
+    }).join("")}</svg>`;
 }
 
 export function aquarium({tank,theme,statuses},fed = false) {

@@ -1,3 +1,4 @@
+import { signalPhase } from "./js/room-ui.js";
 import { refreshIsland, showIsland } from "./js/island-ui.js";
 import { guide, guideDetail, showCollection, refreshGuide } from "./js/guide.js";
 import { renderWeather, showWeather } from "./js/events.js";
@@ -97,6 +98,11 @@ function setPhase(next) {
   missingBait = 0;
   missingBaitRod = null;
   scene.dataset.state = next;
+  signalPhase(next);
+  if (next==="waiting") {
+    const size = Math.min(1.8,.8+Math.log10(1+hooked.weight)*.22);
+    scene.style.setProperty("--catch-size",size.toFixed(2));
+  }
   updateFishingLock();
   $("fishBattleHud").hidden = next !== "reeling";
   renderOutfit();
@@ -151,11 +157,12 @@ function setPhase(next) {
 function splash(big = false) {
   if (reducedMotion()) return;
   const layer = $("splashLayer");
-  const count = document.documentElement.dataset.motion === "medium" ? 5 : big ? 16 : 9;
+  const size = Number(scene.style.getPropertyValue("--catch-size")) || 1;
+  const count = document.documentElement.dataset.motion === "medium" ? 5 : Math.round(size*(big ? 16 : 9));
   for (let i = 0; i < count; i++) {
     const p = document.createElement("i");
     const angle = Math.PI * (0.10 + 0.80 * i / Math.max(1, count-1));
-    const length = (big ? 45 : 23) + Math.random() * 22;
+    const length = ((big ? 45 : 23) + Math.random() * 22)*size;
     p.style.setProperty("--dx", `${Math.cos(angle)*length}px`);
     p.style.setProperty("--dy", `${-Math.sin(angle)*length}px`);
     layer.append(p);
@@ -196,6 +203,7 @@ function bite() {
   renderBattle();
   splash();
   sound("bite");
+  if (!reducedMotion()) navigator.vibrate?.([45,35,65]);
   // The router returns to the dock synchronously when the bite locks input.
   lastTick = performance.now();
   frame = requestAnimationFrame(animate);
@@ -316,6 +324,8 @@ async function settleBattle(outcome) {
   setPhase("caught"); splash(true); sound("catch", tier);
   const found = discoveries(game.museum);
   const news = [];
+  if (result.chest) news.push("พบกล่องสมบัติ · เปิดที่เกาะฉัน");
+  if (result.album) news.push("สะสมครบ 6 สถานะ · +25,000 G · +3 กล่อง");
   if (result.titleUnlocked) news.push("ปลดล็อกฉายา" + titleOf(hooked.location));
   if (result.companion) news.push("พบคู่หู " + skies[result.companion].fish);
   if (landedRank?.damage) news.push("บอส −" + landedRank.damage + " HP");
@@ -515,7 +525,7 @@ function renderOutfit() {
     const label = castPrice(rod);
     if (price.textContent !== label) price.textContent = label;
   }
-  $("dockRod").textContent = rod.name;
+  $("dockRod").textContent = rod.name + (rod.level ? " +"+rod.level : "");
   $("dockLure").textContent = lure.name;
   $("dockMod").hidden = mod.id === "standard";
   $("dockMod").title = mod.name + " · " + mod.effect;
@@ -523,7 +533,8 @@ function renderOutfit() {
   setArt($("dockModArt"), gearImage("mod", mod.id));
   const rodArt = $("dockRodArt");
   setArt(rodArt, rod.skin ? skinArt(rod.skin) : gearImage("rod", rod.id));
-  rodArt.style.filter = game.journal.tint ? "sepia(1) saturate(4) hue-rotate(142deg) brightness(1.25)" : rod.skin ? `hue-rotate(${skinHue(rod.skin.season)}deg)` : "";
+  $("rod").style.filter = rod.level ? `drop-shadow(0 0 ${1+rod.level*.3}px ${rod.level>=7 ? "#ffbd5b" : "#62efe5"})` : "";
+  rodArt.style.filter = game.voyage.glow ? "sepia(1) saturate(6) hue-rotate(310deg)" : game.journal.tint ? "sepia(1) saturate(4) hue-rotate(142deg) brightness(1.25)" : rod.skin ? `hue-rotate(${skinHue(rod.skin.season)}deg)` : "";
   setArt($("dockLureArt"), gearImage("lure", lure.id));
   $("dockRod").parentElement.title = `คันเบ็ด${rod.name} · ${rarities[rod.rarity]}${rod.skin ? " · สกิน" + rarities[rod.skin.tier] : ""} · ดูโอกาสตกปลา`;
   $("dockLure").parentElement.title = "เหยื่อล่อ · " + lure.name;

@@ -50,7 +50,8 @@ export function islandView(raw) {
     const status = raw?.statuses?.[name];
     return fishStatuses.some(([label]) => label === status) ? [[name,status]] : [];
   }));
-  return {levels,tank,theme,statuses};
+  const decor = decorations(raw?.decor);
+  return {levels,tank,theme,statuses,...(decor.length ? {decor} : {})};
 }
 export function tankView({island,museum}) {
   const statuses = Object.fromEntries(island.tank.map(name => [name,museum[name]?.bestStatus]));
@@ -58,7 +59,7 @@ export function tankView({island,museum}) {
 }
 export function readIsland(raw,museum) {
   const {levels,tank,theme} = islandView(raw);
-  const view = {levels,tank,theme};
+  const view = {levels,tank,theme,decor:decorations(raw?.decor)};
   view.tank = view.tank.filter(name => hasCaught(museum,name));
   const lastDay = count(raw?.lastDay);
   const streak = lastDay ? count(raw?.streak) : 0;
@@ -136,4 +137,12 @@ export function editIsland(state,now,action,id,value) {
       return true;
     default: return false;
   }
+}
+
+export const decorationNames = {palm:"ต้นปาล์ม",hut:"บ้าน",bridge:"สะพาน",lamp:"โคมไฟ",flowers:"ดอกไม้"};
+export function decorations(raw) {
+  return list(raw).filter(d => d && Object.hasOwn(decorationNames,d.type)
+    && typeof d.type === "string" && Number.isInteger(d.x) && d.x>=24 && d.x<=576
+    && Number.isInteger(d.y) && d.y>=95 && d.y<=217)
+    .slice(0,24).map(({type,x,y})=>({type,x,y}));
 }

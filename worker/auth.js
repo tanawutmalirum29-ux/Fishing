@@ -134,3 +134,12 @@ export async function authRoute(request, env, google = fetch) {
   const result = await saves.writeSave(expected,data);
   return json(result,result.conflict ? 409 : 200);
 }
+
+// Match the browser's active identity and the signed Worker session before
+// accessing a private friend list. The public invite code is never a login.
+export async function friendAccount(request,env) {
+  if (!env.CLIENT_ID || !env.CLIENT_SECRET || !env.SAVES) return null;
+  const session = await cookies(request,env,new URL(request.url).origin).read("session");
+  const uid = session?.user?.uid;
+  return uid && request.headers.get("X-Cast-Account") === uid ? "account/"+uid : null;
+}

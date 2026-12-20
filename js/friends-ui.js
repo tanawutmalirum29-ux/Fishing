@@ -7,15 +7,17 @@ import { seasonLabel } from "./rank-season.js";
 const face = person => `<img class="friend-face" src="${esc(portraitSrc(person.avatar))}" alt="">`;
 const action = (op,label,code="") =>
   `<button type="button" class="soft-btn" data-social="${op}" data-code="${esc(code)}">${label}</button>`;
-const notices = {offline:"ต้องเชื่อมต่อเซิร์ฟเวอร์จัดอันดับเพื่อเล่นกับเพื่อน เกาะและตู้ปลาของคุณยังเล่นได้ตามปกติ",
+const notices = {session:"บัญชีเปลี่ยนแล้ว กรุณาโหลดเกมใหม่",offline:"ต้องเชื่อมต่อเซิร์ฟเวอร์จัดอันดับเพื่อเล่นกับเพื่อน เกาะและตู้ปลาของคุณยังเล่นได้ตามปกติ",
   linked:"มีคำขอหรือเป็นเพื่อนกันอยู่แล้ว",full:"รายชื่อหรือคำขอเต็มแล้ว (สูงสุด 20 คน)",
   invalid:"ตรวจสอบรหัสเพื่อนหรือกดรีเฟรชเพื่อดูคำขอล่าสุด"};
 const stats = p => `${num(p.rp)} RP · จับได้ ${num(p.landed)} ตัว · สำเร็จ ${p.missions} ภารกิจ`;
 function friendList(data) {
+  const owner = window.gameAuth?.friendUid ? "รายชื่อผูกกับบัญชี Google · ใช้คะแนนของเครื่องที่แชร์เกาะล่าสุด" : "รายชื่อผู้เยี่ยมชมผูกกับเบราว์เซอร์นี้";
   if (!data.code) return `<h3>เปิดเกาะให้เพื่อนมาเยี่ยม</h3>
     <p>สร้างรหัสแล้วส่งให้เพื่อน เมื่อรับคำขอแล้วจึงจะเห็นเกาะ ตู้ปลา และสถิติฤดูกาลของกันและกัน ชื่อในเกมและรูปจะแสดงในคำขอ</p>
-    <p>เพื่อนและรหัสผูกกับอันดับบนเบราว์เซอร์นี้ ทุกบัญชีในเบราว์เซอร์เดียวกันใช้รายชื่อร่วมกัน
+    <p>${owner}
       กดอัปเดตเกาะเมื่ออยากแชร์การเปลี่ยนแปลง ปิดการแชร์เพื่อลบข้อมูลเกาะที่แชร์และรายชื่อเพื่อน</p>
+    ${data.migratable ? action("migrate","ย้ายรหัสและเพื่อนของเครื่องนี้เข้าบัญชี") : ""}
     ${action("publish","เปิดแชร์และสร้างรหัสเพื่อน")}`;
   return `<div class="island-line"><div><small>รหัสของฉัน</small><strong class="friend-code">${esc(data.code)}</strong></div>
       ${action("copy","คัดลอก")}${action("list","รีเฟรช")}</div>
@@ -30,7 +32,7 @@ function friendList(data) {
     ${data.players.map((p,i) => `<button class="friend-player island-line" data-social="visit" data-code="${esc(p.code)}">
       <b>${i+1}</b>${face(p)}<div>${esc(p.name)}${p.code===data.code ? " (ฉัน)" : ""}<small>${stats(p)}</small></div>
       ${icon("chevron-right")}</button>`).join("")}
-    <p>ใช้รหัสร่วมกันทุกบัญชีบนเบราว์เซอร์นี้ กดอัปเดตเพื่อแชร์ชื่อ รูป เกาะ และตู้ปลาปัจจุบันกับเพื่อน</p>
+    <p>${owner} กดอัปเดตเพื่อแชร์ชื่อ รูป เกาะ และตู้ปลาปัจจุบันกับเพื่อน</p>
     <div class="island-line">${action("publish","อัปเดตเกาะที่แชร์")}${action("disable","ปิดการแชร์")}</div>`;
 }
 
@@ -64,7 +66,9 @@ export function showFriends(root) {
     const button = e.target.closest("[data-social]");
     if (!button || pending) return;
     const {social,code} = button.dataset;
-    if (social === "copy") {
+    if (social === "migrate") {
+      if (confirm("ย้ายรายชื่อเพื่อนและเกาะที่แชร์จากผู้เยี่ยมชมไปบัญชีนี้? ผู้เยี่ยมชมจะไม่มีรายชื่อเดิมแล้ว")) request("migrate");
+    } else if (social === "copy") {
       try { await navigator.clipboard.writeText(data.code); button.textContent = "คัดลอกแล้ว"; }
       catch { button.textContent = "จดรหัสด้านซ้าย"; }
     } else if (social === "visit") {

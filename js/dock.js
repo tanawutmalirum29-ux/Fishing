@@ -1,3 +1,4 @@
+import { playChallenge } from "./challenge-ui.js";
 import { POTION_MINUTES } from "./items.js";
 import { deadPricePercent, fishStatuses } from "./fish-rules.js";
 import { sound } from "./audio.js";
@@ -12,7 +13,7 @@ import { closePanel, horizontalPanel, panel } from "./ui.js";
 const $ = id => document.getElementById(id);
 export function showHelp() {
   const sample = game.recentCatches[0] || game.inventory[0] || {name:"ปลานิล"};
-  panel("วิธีตกปลา", `<ol class="how-to">
+  panel("วิธีตกปลา", `<button class="primary-btn wide-btn" id="practice">ฝึกเย่อปลาฟรี · ไม่ใช้เหยื่อ</button><ol class="how-to">
     <li><b>เลือกจุดตกปลา</b><p>แตะ “เปลี่ยนจุด” เพื่อเลือกแหล่งน้ำ แต่ละแห่งมีปลาให้ค้นพบต่างกัน</p></li>
     <li><b>เหวี่ยงเบ็ดแล้วรอทุ่นจม</b><p>กดปุ่มเหวี่ยงเบ็ดหรือ Space ใช้เหยื่อกินตามคันเบ็ด (ทั่วไป 1 ชิ้น สายฟาร์ม 2–5 ชิ้น) ปลาหลุดแล้วลองตัวเดิมได้ด้วยเหยื่อ 5 ชิ้น</p></li>
     <li><b>คุมแรงตึงให้จับได้ 100%</b><p>ขณะเหวี่ยงเบ็ดและรอปลา เปิดเมนูหรือเปลี่ยนหน้าได้ เมื่อปลากินเบ็ด เกมจะกลับมาที่ท่าตกปลาและล็อกเมนูจนจบรอบ กดค้างตรงไหนก็ได้บนจอเกมหรือ Space เพื่อดึง ปล่อยเพื่อผ่อนสาย ดูคำสั่งจังหวะที่ด้านบนเกจ ปลาจะว่ายหนีได้บ้าง ดึงแถวปลายขวาของแถบเขียวจะเร็วที่สุด อย่าค้างในสีแดง ขวาสุดสายขาด ซ้ายสุดสายหย่อนจนปลาหลุด</p></li>
@@ -33,6 +34,7 @@ export function showHelp() {
     <li><b>น้ำยาบูสต์และกระเป๋า</b><p>ซื้อจากร้านค้าแล้วเปิดกระเป๋ากดใช้ ขวดละ ${POTION_MINUTES} นาทีตามเวลาจริง ใช้ชนิดเดิมเพื่อต่อเวลา หรือใช้ต่างชนิดพร้อมกันได้ เก็บปลาจากภารกิจหกสายน้ำเพื่อรับน้ำยาและเงินเพิ่ม</p></li>
     <li><b>จัดอุปกรณ์และเติมเหยื่อ</b><p>คันเบ็ดกำหนดช่วงน้ำหนัก สายฟาร์มการันตีขั้นต่ำแต่ลดโอกาสปลาระดับสูง เหยื่อล่อให้โบนัส ทั้งสองชิ้นใช้ซ้ำได้ เหยื่อกินฟื้น 1 ชิ้นทุก 5 นาทีในเลเวล 1 ลดลงตามเลเวล (เร็วสุด 1 นาที 30 วินาทีตั้งแต่เลเวล 30) เมื่อมีต่ำกว่าเพดานตามเลเวล เหยื่อที่ซื้อเก็บเกินเพดานได้</p></li>
   </ol><button class="primary-btn wide-btn" id="gotIt">พร้อมแล้ว</button>`);
+  $("practice").onclick = () => playChallenge("practice",0,showHelp);
   $("gotIt").onclick = closePanel;
 }
 export function chooseLocation(current, choose, focusBuff = false) {
