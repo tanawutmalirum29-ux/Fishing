@@ -235,9 +235,11 @@ class SeasonalFishing(unittest.TestCase):
         expect(page.locator(".angler-rod img")).to_have_attribute("src", "./assets/season/rod-epic.webp")
         expect(page.locator(".angler-rod img")).to_have_attribute("alt", "สกินจันทร์น้ำเงิน")
         expect(page.locator(".angler-rod .rarity")).to_have_text(["เบ็ด · มหากาพย์", "สกิน · มหากาพย์"])
-        for width, height in [(280,653), (568,320), (1180,680)]:
+        for width, height in [(280,653), (320,480), (568,320), (1024,588), (1180,680)]:
             page.set_viewport_size({"width":width, "height":height})
-            self.assertTrue(page.locator("#dialogBody").evaluate("e => e.scrollWidth <= e.clientWidth+1"))
+            page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            self.assertTrue(page.locator("#dialogBody").evaluate(
+                "e => e.scrollWidth <= e.clientWidth+1 && e.scrollHeight <= e.clientHeight+1"), (width,height))
         expect(page.locator("#editProfile, #profileEditor")).to_have_count(0)
         page.keyboard.press("Escape")
         rows.first.focus()

@@ -3,7 +3,7 @@ import { fishData, expeditionFish, legacyRarityCounts } from "./fish-data.js";
 import { rods, lures, rodRarityWeight, gearSet } from "./equipment.js";
 import { boostBonus } from "./items.js";
 import { retiredFish } from "./retired-fish.js";
-import { fishStatuses } from "./fish-rules.js";
+import { fishStatuses, WEIGHT_VERSION } from "./fish-rules.js";
 
 export const locationList = [
   { id: "river", name: "ลำธาร", habitat: "น้ำจืด", icon: "tree" },
@@ -210,7 +210,8 @@ export function drawFish(pool, random = Math.random) {
   for (let i = 1; i < pool.draws; i++) quantile = Math.max(quantile, random());
   const base = weightAtMass(startMass + quantile * mass);
   return { name: fish.name, rarity: fish.rarity, location: pool.location, status,
-    weight: Number((base * multiplier).toFixed(2)),
+    weightVersion: WEIGHT_VERSION,
+    weight: Number((multiplier === 1 ? base : base * multiplier).toFixed(2)),
     // Legacy field required for saved rift receipts and retry validation.
     barSpeed: 200 + Math.min(fish.maxWeight * 0.5, 500) };
 }

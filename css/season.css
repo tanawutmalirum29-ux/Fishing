@@ -263,7 +263,7 @@ dialog:has(.angler-view) .dialog-head button:hover { background:var(--deep); }
   .angler-highlights .rarity { font-size:10px; padding-inline:.7em; }
   .angler-highlights h4 { font-size:12px; }
 }
-@media(max-height:530px) {
+@media(max-height:690px) {
   dialog:has(.angler-view) { width:min(620px,calc(100% - 20px)); --edge:12px; }
   dialog:has(.angler-view) .dialog-head { padding:5px 9px 0; }
   .angler-portrait { width:70px; }
@@ -275,12 +275,20 @@ dialog:has(.angler-view) .dialog-head button:hover { background:var(--deep); }
   .angler-highlights strong,.angler-highlights h4 { font-size:13px; }
   .angler-highlights .rarity { font-size:11px; padding-block:0; }
 }
-@media(max-height:530px) and (min-width:520px) {
+@media(max-height:690px) and (min-width:520px) {
   .angler-stage b { border:0; padding:0; margin:0; }
   .angler-view { display:grid; grid-template-columns:35% 1fr; gap:0 14px; }
   .angler-view header { grid-row:1/6; align-content:center; }
   .angler-season { margin-top:0; border:0; }
   dialog:has(.angler-view) .dialog-frame { background:linear-gradient(90deg,#061b2a44,#0b2133 36%),url("../assets/scenes/tournament.webp") 35% 0 / cover; }
+}
+@media(max-height:510px) {
+  dialog:has(.angler-view) { max-height:calc(var(--app-viewport-height,100dvh) - 12px); --edge:7px; }
+  .angler-view header { gap:3px; }
+  .angler-portrait { width:60px; }
+  .angler-view h3 { font-size:17px; }
+  .angler-highlights img { height:35px; }
+  .angler-season,.angler-totals { font-size:13px; }
 }
 @media(prefers-reduced-motion:no-preference) {
   html:not([data-motion="low"]) dialog[open]:has(.angler-view,#rankDetails) { animation:angler-in .2s ease-out; }

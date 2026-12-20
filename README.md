@@ -31,6 +31,8 @@ First-time visitors choose Google sign-in or temporary guest play. Guests keep a
 
 ## Guide and collection
 
+Fish details and the profile fit one screen, with side-by-side sections on tablets and stacked sections on portrait phones. The guide shows odds for three rods together.
+
 At the dock, **คู่มือปลา** shows the chance per new cast, before fighting the fish. The guide sums the same species/status intervals used for the draw, including equipped skins, bait, location buffs, potions and ticketed sea restrictions. Tiny nonzero rates display as <0.0001%. A check means discovered and a star means pinned. **ยังขาด** narrows the search to unseen species. Tap a fish to compare three rods or open the fitting room. Comparing costs nothing. The recommendation prefers an owned compatible rod, then the cheapest viable model.
 
 Tap the species count on the dock or in the museum to open progress by location. Completing a water unlocks its title, including on older saves. Tap an unlocked title to wear it or remove it. A first catch shows NEW and later, strictly heavier catches show **สถิติใหม่**. Auto-sales count toward both. Titles and the single pin follow the save.
@@ -86,7 +88,9 @@ Run `node scripts/simulate-attachments.mjs` to compare all 12 options with the s
 
 New and existing accounts receive the bamboo rod, wooden float and 10 bait once. The automatic refill limit starts at 10 and increases by two per level. Below it, one bait returns every five minutes at level 1, decreasing by approximately 7–8 seconds per level to a minimum of 90 seconds at level 30. Offline refills use the interval saved with the timer. Legacy five-minute timers settle elapsed time at the old rate before converting the remaining fraction to the current level's interval; level-ups also preserve that fraction. The shop displays actual bait stock / automatic refill limit (for example, 44/32), including when players buy and keep bait above the refill limit. With zero bait and less than 1,000 G for the smallest pack, the shop can give one emergency bait every five minutes.
 
-Rod limits apply to the natural species and status weight ranges. Status weight multipliers are normal ×5, gold ×7, emerald ×10, diamond ×14, crystal ×19 and rainbow ×25; their relative roll weights are unchanged. The maximum active base weight is 6,666 kg, so the new maximum catch is 166,650 kg. The four late-game standard rods (Dragon, Abyss, Celestial, Cosmic) derive their caps from the maximum active species at normal, emerald, crystal and rainbow respectively. Specialist rods guarantee 100, 500, 1,500 and 3,000 kg respectively and retain their lower caps. They target farming rather than rare collections: relative mythical, secret and cosmic draw weights are multiplied by 0.7, 0.025 and 0.005 before normalization. Dragon/Abyss/Celestial/Cosmic luck is +100/+250/+500/+1000% to the relative tier-weight formula, not a direct catch probability. Prices and historical catches are unchanged. Existing catches and records retain their original weight; only new casts use the updated rules. Luck adjusts the relative draw weights by rarity. Specialist lures affect weight, status, rarity, bite time, the green tension range, counters or expedition targets. All catch records, sales, quests and tournament progress use the landed weight.
+Normal fish weigh exactly their catalogue range, rounded to 0.01 kg. The special multipliers are gold ×1.4, emerald ×2, diamond ×2.8, crystal ×3.8 and rainbow ×5. Rod ranges scale with them to preserve eligibility and draw odds. The maximum catch is 33,330 kg. Specialist minimums are 20, 100, 300 and 600 kg. Their relative mythical, secret and cosmic draw weights remain 0.7, 0.025 and 0.005. The four late-game general rods still have +100/+250/+500/+1000% luck on relative tier weights.
+
+New draws carry `weightVersion: 2` through retries, sales and restores. Earlier catches keep their original weights, prices and records. The new XP curve tapers above 400 kg. Purchased gear stays owned. See the [Thai balance report](docs/economy.md) for prices, net earnings, assumptions and upgrade paths. Run `node scripts/analyze-economy.mjs` to reproduce the comparison.
 
 Use `rarityLabel(tier, optionalLabel)` from `js/art.js` for every visible
 rarity badge, including new views for fish, rods, skins and profile frames.
@@ -157,7 +161,7 @@ Run `node scripts/test-bag.mjs` to check purchases, stacking, simultaneous use f
 
 The first 15 minutes of every UTC half-hour slot are boosted; the next 15 minutes are a break. The integer Unix slot selects the location by modulo the current catalog length and a deterministic 32-bit hash selects level 1/2/3 with nominal weights 90%/9.9%/0.1%. The round never restarts at midnight. All clients on the same catalog version and correct clocks agree. Adding locations changes the modulo rotation at deployment; coordinate catalog releases if continuity across versions matters. Client time and future buffs are predictable/manipulable, not server-authoritative.
 
-The shared fishing pool multiplies the existing per-species rarity weight (including legacy count rescaling) by (1 + (rod luck + lure luck + potion luck)/100 * tier/6), the applicable rod rarity-focus and specialist lure factors, status weight and the eligible natural weight mass. The normalized pool is used by the draw and fitting room. Giant takes the greater of two conditional weight draws. Each successive buff uses nondecreasing likelihood ratios by rarity, so higher tiers cannot lower any upper-tail rarity probability for an eligible loadout. Base rarity weights, equipment prices and specialist lure bonuses are unchanged; rod luck and bait costs follow the balance rules above; status multipliers and rod caps follow the weight rules above. Secret/Cosmic boost weights have been moderated to address near-certain high-rarity combinations; level 3 still excludes common fish.
+The shared fishing pool multiplies the existing per-species rarity weight (including legacy count rescaling) by (1 + (rod luck + lure luck + potion luck)/100 * tier/6), the applicable rod rarity-focus and specialist lure factors, status weight and the eligible natural weight mass. The normalized pool is used by the draw and fitting room. Giant takes the greater of two conditional weight draws. Each successive buff uses nondecreasing likelihood ratios by rarity, so higher tiers cannot lower any upper-tail rarity probability for an eligible loadout. Base rarity weights and specialist lure bonuses are unchanged. Rod luck, bait costs and weight limits follow the rules above. Secret/Cosmic boost weights have been moderated to address near-certain high-rarity combinations; level 3 still excludes common fish.
 
 A paid cast persists its original result, equipment, luck and buff slot in a document-scoped receipt. Escape permits one paid retry at a time, retaining the specimen; landing consumes the active receipt before another call can settle it. Reopening the page abandons the old attempt (as before); guest progress is local. Web Locks or an IndexedDB write transaction serialize same-origin save mutations when available. On a browser lacking both, cross-tab concurrency is not guaranteed. Quest and tournament keys remain separate localStorage records; this is not a crash-atomic server transaction. The fitting room shows odds for the next cast, not a reroll of an active specimen.
 
@@ -171,14 +175,14 @@ Run `node scripts/simulate-potions.mjs` to compare five-minute sessions with ten
 
 | Gear | No potions | Money only | All four |
 | --- | ---: | ---: | ---: |
-| Bamboo + Wood | 4,335 | 5,372 | 1,710 |
-| Jade + Dragonfly | 6,276 | 7,819 | 4,706 |
-| Titanium + Control | 22,503 | 28,102 | 30,161 |
-| Sovereign + Giant | 249,975 | 313,890 | 314,195 |
+| Bamboo + Wood | 4,220 | 5,227 | 1,496 |
+| Jade + Dragonfly | 5,964 | 7,430 | 4,187 |
+| Titanium + Control | 20,440 | 25,524 | 26,886 |
+| Sovereign + Giant | 222,927 | 280,081 | 279,800 |
 
 A Money bottle recovers its price at 4,000 G of base sales from affected casts. Its average net gain in this model is 24–26% across the ten pairs. An early player focusing on gold earns more by buying Money alone. Stacking all four costs 6,500 G and trades some early gold for XP and collection progress. Short sessions and frequent escapes can leave a bottle below break-even.
 
-The second table in the simulation isolates each other potion. Bamboo and Wood earn about 1,272 extra catch XP from a single XP bottle. A Weight bottle raises average catch weight by about 11% on Bamboo and 3% on Sovereign with Giant. For Titanium and Control, Luck moves the share of Epic or better catches from 19.42% to 21.97%. The Weight and Luck prices aim for a small gold gain with this midgame pair, while earlier players can try both via the expedition rewards.
+The second table in the simulation isolates each other potion. Bamboo and Wood earn about 1,273 extra catch XP from a single XP bottle. A Weight bottle raises average catch weight by about 11% on Bamboo and 3% on Sovereign with Giant. For Titanium and Control, Luck moves the share of Epic or better catches from 19.42% to 21.97%. With this pair Weight roughly breaks even and Luck gains about 1,084 G. Earlier players can try both via the expedition rewards.
 
 ## Player profile
 

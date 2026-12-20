@@ -1,3 +1,4 @@
+import { rodForCatch } from "../js/fish-rules.js";
 import { WorldBoss } from "./boss.js";
 import { bossRound, companionRoll } from "../js/waters.js";
 import { titleOf } from "../js/journal.js";
@@ -94,7 +95,9 @@ export class FishingBoard {
     const elapsed = record && now-record.started;
     const replay = proof => {
       if (!prior || record.receipt || elapsed > 3600000 || elapsed < 500) return null;
-      return replayBattle(prior,equipped(prior.gear),proof,elapsed);
+      const gear = equipped(prior.gear);
+      gear.rod = rodForCatch(gear.rod,prior.fish);
+      return replayBattle(prior,gear,proof,elapsed);
     };
     if (action === "cast") {
       if (record && elapsed < 500) return {error:"busy"};
@@ -110,7 +113,9 @@ export class FishingBoard {
       let fish;
       if (data.retry) {
         const result = replay(data.retry);
-        if (!result || result.outcome === "caught" || prior.fish.location !== data.water ||
+        if (!result) return {error:"retry"};
+        rod = rodForCatch(rod,prior.fish);
+        if (result.outcome === "caught" || prior.fish.location !== data.water ||
             prior.fish.weight < rod.min || prior.fish.weight > rod.max) return {error:"retry"};
         fish = {...prior.fish,hp:result.hp};
       } else {

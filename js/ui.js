@@ -166,7 +166,7 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
     ...(Array.isArray(fish.boosts) && fish.boosts.includes("money") ? [["บูสต์เงิน","ราคาขายเพิ่ม 25%"]] : []),
     ...(fish.weight != null ? [["น้ำหนัก", num(fish.weight) + " กก."], ["สถานะ",fish.status || "ธรรมดา"],
       ["สภาพปลา", fishHP(fish) ? `ปลาเป็น · ${fishHP(fish)}/100 HP` : `ปลาตาย · ราคาขาย ${deadPricePercent}%`]] : []),
-    ...(species.minWeight != null ? [["น้ำหนักพื้นฐาน",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`]] : []),
+    ["น้ำหนักธรรมดา",`${num(species.minWeight)}–${num(species.maxWeight)} กก.`],
     ["จับได้แล้ว",num(entry?.count) + " ตัว"],
     ...(entry ? [["สถิติหนักสุด",num(entry.heaviest) + " กก."]] : [])
   ];
@@ -174,8 +174,11 @@ export function showFish(fish, back = null, {closeReturnsToBack = false} = {}) {
     rows.push(["วันที่ทำสถิติ", new Date(entry.lastCaught).toLocaleDateString("th-TH", {day:"numeric",month:"long",year:"numeric"})]);
   }
   const art = fishArt(fish, true);
-  return panel(fish.name, `${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}</div>` : ""}
-    ${rarityLabel(fish.rarity)}<dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, {back, closeReturnsToBack});
+  return panel(fish.name, `<section class="fish-facts">
+    <div class="fish-portrait">${art ? `<div class="detail-art art-pad ${esc(fish.rarity)}">${art}</div>` : ""}
+      ${rarityLabel(fish.rarity)}</div>
+    <dl class="detail-list">${rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+  </section>`, {back, closeReturnsToBack});
 }
 const profileLabel = () => game.anglerProfile.name || window.gameAuth?.profile?.username || "นักตกปลารับเชิญ";
 
@@ -406,24 +409,35 @@ function renderAccount() {
 
 function profile() {
   const { enabled, ambience, music, volume } = settings();
-  const body = panel("โปรไฟล์และการตั้งค่า", `<button type="button" class="profile-heading" id="editProfile">
+  const body = panel("โปรไฟล์และการตั้งค่า", `<section class="player-summary">
+    <button type="button" class="profile-heading" id="editProfile">
     ${portraitBadge(game.anglerProfile,"profilePortrait")}
     <span><strong id="profileName">${esc(profileLabel())}</strong><small class="angler-title">${esc(titleOf(game.journal.title))}</small><small class="mono">${esc(game.playerId)}</small></span>
     <b>แก้ไข ${icon("chevron-right")}</b></button>
-    <section id="cloudSave" aria-label="เซฟบนคลาวด์"></section>
     ${game.adminGift?.received ? `<div class="gift-receipt">
       <img src="./assets/ui/bag.webp" alt=""><span><b>รับของขวัญพิเศษแล้ว ${icon("check-circle")}</b>
       <small>ปลดล็อกอุปกรณ์ สกิน รูปและกรอบโปรไฟล์แล้ว</small></span></div>` : ""}
     <div class="level-line"><b>เลเวล ${num(game.currentLevel)}</b><small>${num(game.currentXP)} / ${num(xpForLevel(game.currentLevel))} XP</small></div>
     <progress value="${game.currentXP}" max="${xpForLevel(game.currentLevel)}" aria-label="ประสบการณ์"></progress>
-    <dl class="detail-list"><div><dt>เงินในเกม</dt><dd>${num(game.money)} G</dd></div><div><dt>ชนิดที่ค้นพบ</dt><dd>${num(museumDiscoveryCounts().active)} / ${num(speciesByName.size)}</dd></div>
-    <div><dt>จำนวนปลาที่จับได้</dt><dd>${num(game.totalCasts.value)} ตัว</dd></div><div><dt>น้ำหนักรวม</dt><dd>${num(game.totalWeight.value)} กก.</dd></div><div><dt>ตัวที่หนักที่สุด</dt><dd>${game.heaviestFish.value ? esc(game.heaviestFish.value.name) + " · " + num(game.heaviestFish.value.weight) + " กก." : "—"}</dd></div></dl>
+    <dl class="detail-list">
+      <div><dt>เงิน<span>ในเกม</span></dt><dd>${num(game.money)} G</dd></div>
+      <div><dt>ชนิด<span>ที่ค้นพบ</span></dt><dd>${num(museumDiscoveryCounts().active)} / ${num(speciesByName.size)}</dd></div>
+      <div><dt><span>จำนวนปลาที่</span>จับได้</dt><dd>${num(game.totalCasts.value)} ตัว</dd></div>
+      <div><dt><span>น้ำหนัก</span>รวม</dt><dd>${num(game.totalWeight.value)} กก.</dd></div>
+      <div><dt><span>ตัวที่</span>หนักสุด</dt><dd>${game.heaviestFish.value ? esc(game.heaviestFish.value.name) + " · " + num(game.heaviestFish.value.weight) + " กก." : "—"}</dd></div>
+    </dl>
+    </section>
+    <section class="player-options">
+    <section id="cloudSave" aria-label="เซฟบนคลาวด์"></section>
     <h3 class="subhead">เสียงและเอฟเฟกต์</h3>
+    <div class="sound-switches">
     <label class="setting">เสียงเกม<input type="checkbox" id="settingSound" ${enabled ? "checked" : ""}></label>
     <label class="setting">เพลงประกอบ<input type="checkbox" id="settingMusic" ${music ? "checked" : ""}></label>
     <label class="setting">เสียงน้ำรอบตัว<input type="checkbox" id="settingWater" ${ambience ? "checked" : ""}></label>
+    </div>
     <label class="setting">ความดัง<input type="range" id="settingVolume" min="0" max="100" value="${Math.round(volume*100)}"></label>
-    <label class="setting">เอฟเฟกต์ภาพ<select id="settingMotion"><option value="system">ตามอุปกรณ์</option><option value="high">เต็มรูปแบบ</option><option value="medium">ปานกลาง</option><option value="low">ลดการเคลื่อนไหว</option></select></label>`);
+    <label class="setting">เอฟเฟกต์ภาพ<select id="settingMotion"><option value="system">ตามอุปกรณ์</option><option value="high">เต็มรูปแบบ</option><option value="medium">ปานกลาง</option><option value="low">ลดการเคลื่อนไหว</option></select></label>
+    </section>`);
   updateIdentity();
   renderAccount();
   $("editProfile").onclick = editProfile;

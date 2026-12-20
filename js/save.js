@@ -5,7 +5,7 @@ import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-se
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
 import { catchXP, perfectXPPercent, priceOf } from "./economy.js";
 import { activeBoosts, boostBonus, POTION_MS, discoveries, expeditionRewards, potions, readBag } from "./items.js";
-import { fishHP, fishStatuses } from "./fish-rules.js";
+import { fishHP, savedMultiplier, rodForCatch } from "./fish-rules.js";
 import { catalog, gearSlots, skinRod, equipped, loadoutQuote, readTackle, settleBait, canClaimBait, castBaitCost, RETRY_BAIT } from "./equipment.js";
 import { rarityKeys, speciesByName, activeBuff, fishingPool, drawFish, BUFF_ROUND_MS } from "./locations.js";
 
@@ -34,7 +34,7 @@ function readRift(raw) {
   if (attempt) {
     const fish = attempt.fish, rod = attempt.rod, lure = attempt.lure;
     const species = speciesByName.get(fish?.name);
-    const multiplier = fishStatuses.find(([status]) => status === fish?.status)?.[1];
+    const multiplier = savedMultiplier(fish);
     const id = value => typeof value === "string" && value.length > 0;
     const valid = id(attempt.id) && ["active","escaped"].includes(attempt.phase)
       && Number.isFinite(attempt.updatedAt) && species?.location === riftWater.id
@@ -389,7 +389,8 @@ function resumedAttempt(attempt) {
 export function beginCast(location, escapedFish = null, ticket = null) {
   return changeSave((state, now) => {
     const { tackle } = state;
-    const { rod, lure, mod } = equipped(tackle);
+    const { rod:currentRod, lure, mod } = equipped(tackle);
+    const rod = escapedFish ? rodForCatch(currentRod,escapedFish) : currentRod;
     const inRift = location === riftWater.id;
     if (inRift && !riftOpen(state.rift, now)) return { error:"closed" };
     if (inRift && state.rift.attempt?.phase === "active") return resumedAttempt(state.rift.attempt);
@@ -406,7 +407,7 @@ export function beginCast(location, escapedFish = null, ticket = null) {
           || previous.fish.location !== location
           || fishHP(previous.fish) !== fishHP(escapedFish)
           || JSON.stringify(previous.fish.boosts) !== JSON.stringify(escapedFish.boosts)
-          || ["name","rarity","status","weight","location","barSpeed"].some(key => previous.fish[key] !== escapedFish[key])) {
+          || ["name","rarity","status","weight","weightVersion","location","barSpeed"].some(key => previous.fish[key] !== escapedFish[key])) {
         return { error: "stale" };
       }
       fish = escapedFish; // already validated against the persisted specimen

@@ -14,22 +14,22 @@ function rod(id, name, min, max, luck, price, color, tipY = 0.1, baitCost = 1) {
   return { id, name, rarity:rodRarity[id], min, max, luck, price, color, tipY, baitCost };
 }
 export const rods = [
-  rod("bamboo", "ไม้ไผ่", 0, 500, 0, 0, "#d5aa60", 0.06),
-  rod("fiber", "ไฟเบอร์", 0, 2000, 5, 10000, "#ede1b4", 0.06),
-  rod("carbon", "คาร์บอน", 0, 5000, 10, 50000, "#489389", 0.06),
-  rod("titanium", "ไทเทเนียม", 0, 15000, 20, 250000, "#a5c6d5", 0.06),
+  rod("bamboo", "ไม้ไผ่", 0, 100, 0, 0, "#d5aa60", 0.06),
+  rod("fiber", "ไฟเบอร์", 0, 400, 5, 10000, "#ede1b4", 0.06),
+  rod("carbon", "คาร์บอน", 0, 1000, 10, 45000, "#489389", 0.06),
+  rod("titanium", "ไทเทเนียม", 0, 3000, 20, 200000, "#a5c6d5", 0.06),
   // Endgame rods follow the maximum active species weight at successive statuses.
-  rod("dragon", "ดราก้อน", 0, maxWeight["ธรรมดา"], 100, 1000000, "#e78154", 0.13),
-  rod("abyss", "อบิส", 0, maxWeight["มรกต"], 250, 5000000, "#559fc8", 0.17),
-  rod("celestial", "เซเลสเชียล", 0, maxWeight["คริสตัล"], 500, 25000000, "#ffdb85", 0.13),
-  rod("cosmic", "คอสมิก", 0, maxWeight["สายรุ้ง"], 1000, 100000000, "#bc94f3"),
-  rod("hunter", "Hunter", 100, 5000, 10, 1000000, "#a0ae68", 0.1, 2),
+  rod("dragon", "ดราก้อน", 0, maxWeight["ธรรมดา"], 100, 800000, "#e78154", 0.13),
+  rod("abyss", "อบิส", 0, maxWeight["มรกต"], 250, 3600000, "#559fc8", 0.17),
+  rod("celestial", "เซเลสเชียล", 0, maxWeight["คริสตัล"], 500, 15000000, "#ffdb85", 0.13),
+  rod("cosmic", "คอสมิก", 0, maxWeight["สายรุ้ง"], 1000, 60000000, "#bc94f3"),
+  rod("hunter", "Hunter", 20, 1000, 10, 800000, "#a0ae68", 0.1, 2),
   // Specialist rods trade maximum, rare-fish odds and bait efficiency for a guaranteed minimum.
-  rod("titan", "Titan", 500, 15000, 20, 5000000, "#d29163", 0.13, 3),
-  rod("leviathan", "Leviathan", 1500, maxWeight["ธรรมดา"], 30, 25000000, "#59c0b9", 0.16, 4),
-  rod("sovereign", "Sovereign", 3000, maxWeight["มรกต"], 40, 100000000, "#caa2d9", 0.1, 5),
-  rod("jade", "วารีหยก", 0, 1100, 2, 3500, "#40d3b9", 0.11),
-  rod("phoenix", "ฟีนิกซ์", 0, 9500, 15, 125000, "#ff8354", 0.12)
+  rod("titan", "Titan", 100, 3000, 20, 3600000, "#d29163", 0.13, 3),
+  rod("leviathan", "Leviathan", 300, maxWeight["ธรรมดา"], 30, 15000000, "#59c0b9", 0.16, 4),
+  rod("sovereign", "Sovereign", 600, maxWeight["มรกต"], 40, 60000000, "#caa2d9", 0.1, 5),
+  rod("jade", "วารีหยก", 0, 220, 2, 3500, "#40d3b9", 0.11),
+  rod("phoenix", "ฟีนิกซ์", 0, 1900, 15, 110000, "#ff8354", 0.12)
 ];
 // Percentage bonuses bundled with each rod, including its fitted reel.
 // Specialised rods favour lifting power over shock absorption.

@@ -1,5 +1,5 @@
 import { rods, skinRod } from "./equipment.js";
-import { fishStatuses } from "./fish-rules.js";
+import { savedMultiplier } from "./fish-rules.js";
 import { speciesByName } from "./locations.js";
 import { rankNames } from "./rank-season.js";
 
@@ -71,10 +71,11 @@ export function readPlayerProfile(raw, state) {
 // Keep inventory IDs, receipts, cast snapshots and other save fields private.
 export function publicCatch(fish) {
   const species = speciesByName.get(fish?.name);
-  const status = fishStatuses.find(([name]) => name === (fish?.status || "ธรรมดา"));
-  if (!species || !status || !Number.isFinite(fish.weight) || fish.weight <= 0 ||
-      fish.weight > species.maxWeight * status[1] + .005) return null;
-  return { name:species.name, weight:Number(fish.weight.toFixed(2)), status:status[0] };
+  if (!species || !Number.isFinite(fish.weight) || fish.weight <= 0) return null;
+  const status = fish.status || "ธรรมดา";
+  const factor = savedMultiplier({status,weightVersion:fish.weightVersion});
+  if (!factor || fish.weight > species.maxWeight * factor + .005) return null;
+  return { name:species.name, weight:Number(fish.weight.toFixed(2)), status };
 }
 
 export function publicGear(id,skin) {
