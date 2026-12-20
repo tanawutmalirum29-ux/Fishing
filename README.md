@@ -49,7 +49,25 @@ Open **เกาะฉัน** on the dock. Upgrade the house, pier and garden f
 
 Claim daily gold in **รางวัล** before midnight Bangkok time. Consecutive days 7 and 30 unlock permanent moon and aurora themes. The calendar repeats after 30 days. Missing a day resets the streak and keeps unlocked themes. Collection and catch milestones use existing progress and pay once each. These rewards, island levels and aquarium choices travel with the save.
 
-**เพื่อน** uses the ranking Worker and the same browser-specific guest identity as the leaderboard. Accounts on one browser share that friend list. Sharing is opt-in. Create a code, exchange it with a friend, then accept the invitation. Pending requests show names and avatars. Accepted friends can visit the last shared island and aquarium and compare server-verified season results. Tap **อัปเดตเกาะที่แชร์** to publish changes. Disabling sharing removes the code, shared snapshot, invitations and friendships, keeping local progress and scores. The Worker creates the `islands` and `friendships` tables in the existing ranking Durable Object. Offline play supports all local island features.
+**เพื่อน** uses the ranking Worker. A Worker Google session has a separate account friend list across devices. Guests keep their original browser list. Before publishing a new account code, the owner can explicitly move the guest list, code and shared island to the account. The move removes the guest's association. Ranking stays device-specific. Friends see verified RP from the device that last published the island. Sharing is opt-in. Create a code, exchange it with a friend, then accept the invitation. Pending requests show names and avatars. Accepted friends can visit the last shared island and aquarium and compare server-verified season results. Tap **อัปเดตเกาะที่แชร์** to publish changes. Disabling sharing removes the code, shared snapshot, invitations and friendships, keeping local progress and scores. The Worker creates the `islands` and `friendships` tables in the existing ranking Durable Object. Offline play supports all local island features.
+
+## ท่าเรือผจญภัย
+
+เลือก **เกาะฉัน → ผจญภัย · ตีเบ็ด** หรือฝึกฟรีจาก **วิธีเล่น** บนท่าตกปลา
+
+- **โรงตีเบ็ด** เปิดกล่องสมบัติที่ได้จากการจับปลาสำเร็จ (โอกาส 15%) แต่ละกล่องมีแร่ 1–3 ชิ้น เงิน 100–500 G และโอกาส 5% ได้สกินปะการัง รับแน่นอนเมื่อเปิดครบ 20 กล่อง ตีบวกคันที่สวมอยู่ได้ถึง +10 ขั้นที่ n ใช้แร่ n ชิ้นและเงิน 250 × n² G เพิ่มพลังดึง 2% ต่อขั้น
+- **ออกเรือและเทศกาล** ซื้อเรือพายแล้วอัปเกรดเป็นเรือใบและเรือสำเภา เพื่อเปิดน่านน้ำลับสามแห่ง สงกรานต์ 10–17 เม.ย. ฮาโลวีน 25–31 ต.ค. และคริสต์มาส 20–26 ธ.ค. ทุกปีตามเวลาไทยเล่นได้โดยไม่ต้องมีเรือ ปลาพิเศษเก็บในสมุดแยก 6 ชนิด รับ 2 กล่องต่อการค้นพบครั้งแรก ออกเรือยังได้โบนัสวันละ 1 กล่องต่อระดับเรือ
+- **ท้าบอส** ใช้ยอดจับจากพิพิธภัณฑ์ปลดล็อกบอสของทั้ง 14 แหล่งน้ำ รวมถึงห้วงสมุทรต้องห้าม ชนะครั้งแรกได้ 2 กล่องและเงินตามด่าน ท้าซ้ำได้ฟรี การฝึกและการต่อสู้นอกท่าไม่ใช้เหยื่อ ตั๋ว หรือโอกาส และไม่มีคะแนนอันดับ
+- **สมุดหกสี** ครบ 6 สถานะต่อชนิดรับ 25,000 G และ 3 กล่องครั้งเดียว ย้อนเก็บสีที่ยังมีหลักฐานในเซฟเดิม สีของปลาที่ขายไปก่อนอัปเดตและไม่มีบันทึกเหลืออยู่จะกู้ย้อนหลังไม่ได้
+- **จัดเกาะ** เลือกบ้าน ต้นไม้ สะพาน ดอกไม้ หรือโคมไฟ แล้วแตะบนภาพ หรือใช้ลูกศรและ Enter วางได้ 24 ชิ้น กดบันทึก จากนั้นอัปเดตเกาะที่แชร์หากต้องการให้เพื่อนเห็น **แต่งตัว** เปลี่ยนชุดและทรงผมก่อนเข้าห้อง
+
+### ห้องตกปลากับเพื่อน
+
+เลือก **เกาะฉัน → ห้องตกปลา** สร้างห้องแล้วส่งรหัส 8 ตัวให้เพื่อน เจ้าห้องเริ่มรอบได้เมื่อมี 2–8 คน ผู้ที่มีรหัสเข้าร่วมได้ก่อนเริ่มรอบเท่านั้น เห็นชื่อ ชุด ทุ่น สถานะตกปลา อีโมจิ และผลการจับในห้อง กดป้ายเวลาบนฉากเพื่อกลับไปดูตารางคะแนน หากหลุดให้เข้าด้วยรหัสเดิมจากเบราว์เซอร์เดิม
+
+แข่งขัน 5 นาที เฉพาะการเหวี่ยงใหม่ในแหล่งน้ำปกติที่เริ่มและยืนยันผลสำเร็จในรอบ ได้ 10–40 แต้มตามความหายากและลด HP บอสตามแต้ม ในหน้าห้อง ทุก 15 วินาทีมีช่วงให้ดึงบอสพร้อมกัน 5 วินาที หากดึงอย่างน้อย 2 คนจะลด HP เพิ่มคนละ 10 โดยไม่เพิ่มคะแนนรายบุคคล กดรับรางวัลในห้องภายใน 1 ชั่วโมงหลังจบ ผู้มีคะแนนได้ 5 G ต่อแต้มและ 1 กล่อง อันดับหนึ่งรวมถึงผู้เสมอและทีมที่ชนะบอสได้เพิ่มอย่างละ 1 กล่อง
+
+The Worker serves `POST /api/rank/room` and the same-origin WebSocket upgrade at `/api/rank/live` through the existing FishingRanks binding. No new secret, class migration or scheduled job is required. The first frame consumes a 30-second token. The round roster, timer, pulls and verified catches live in the ranking object. An expired round is inaccessible and removed on a later creation. The ranking server validates the selected forge level against 0–10 and replays the battle with that level. Equipment ownership, progression and reward receipts remain local like the existing shop. Static hosting supports the local adventures only.
 
 ## Weather and companions
 
@@ -353,11 +371,17 @@ changes the selected portrait, equipped frame or potion count.
 
 ## Save data
 
+**เกาะฉัน → ผจญภัย · ตีเบ็ด → สำรองเซฟ** creates one confirmed restore point per player ID in this browser's IndexedDB. Restoring replaces local progress and reloads, subject to the same in-flight checks as cloud restore. Clearing site data also clears local backups.
+
+When Web Locks and IndexedDB are available, a serialized save of at least 1,800,000 characters or a localStorage quota error moves the inventory into alternating IndexedDB slots. The new slot commits before the matching reference in `gameData` changes. Cloud snapshots and restore points include the full inventory. If the active slot cannot be read at startup, the game checks for a matching restore point and asks before using it. Without a confirmed recovery it stops writes and offers a retry. Small saves continue to use the inline format. Update all open tabs before using an oversized save.
+
 Guest progress is local to this browser and origin. [Google sign-in](docs/google-login.md) stores revision-checked saves in a private Durable Object per player. Conflicting versions require a choice before replacing a save. Signing out leaves local progress in place. Online ranking credentials and pending submissions remain device-specific. Cloudflare Pages redirects previous Thai HTML paths to English page addresses using `_redirects`.
 
 Large cloud snapshots (64 KiB or more) use gzip and base64 with the prefix `cc-gzip-1:` when the browser supports both compression and decompression and the resulting payload is smaller. The limit applies to the stored UTF-8 payload. The profile displays the payload size and warns at 80% of 900,000 bytes. Local browser storage still has a separate quota. Uncompressed saves remain readable. Loading a compressed save requires a browser with DecompressionStream. A failed read leaves local progress intact.
 
 ## Tests
+
+Run `node scripts/test-expeditions.mjs` for guardian payouts, upgrades, calendar boundaries, account migration, multiplayer and sale protections. With a local Wrangler instance on port 8787, run `python3 tests/live_room.py` for two real browser sessions. Set `FULL_MATCH=1` to wait for the five-minute reward and duplicate-claim check.
 
 Run `node scripts/test-waters.mjs` for guide probabilities, weather, titles, retries and cloud compression. Run `node scripts/test-island.mjs` for hunt plans, check-ins, cosmetic ownership and reward receipts. `node scripts/test-online.mjs` covers friend permissions and season scores as well as replay-verified shared raids, late submissions and rollover.
 
@@ -487,7 +511,7 @@ outline; hardware keyboard navigation keeps an accessible green focus ring.
 Storage includes **ขายอัตโนมัติ** (automatic sale). It is disabled by default
 for all existing and new saves. Turn it on and choose the **maximum rarity**
 to sell: any *new* catch from Common through the selected level (inclusive)
-is sold immediately at the same price as manual sale. Higher rarities remain
+is sold immediately at the same price as manual sale unless protected by an enabled exception. Special finishes, first discoveries and new weight records have independent protection switches. Protected catches are locked. Use the padlock on an individual storage card to toggle its lock. A locked specimen is excluded from all sales, including an offer already open in a second tab. Higher rarities remain
 in storage. The setting is saved in `gameData` and included in optional cloud backups.
 Changing it never liquidates existing inventory. Auto-sold catches still count
 for the fishing history, XP, recent catches, species museum and quests.

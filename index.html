@@ -63,6 +63,7 @@
   <link rel="stylesheet" href="./css/waters.css">
   <link rel="stylesheet" href="./css/details.css">
   <link rel="stylesheet" href="./css/island.css">
+  <link rel="stylesheet" href="./css/expedition.css">
 </head>
 <body data-page="game">
   <header id="clubHeader" class="site-bar"></header>
@@ -77,6 +78,11 @@
           <img id="sceneImage" class="landscape" src="./assets/scenes/river.webp" alt="" fetchpriority="high">
           <div id="skyLayer" aria-hidden="true"></div>
           <img id="companion" alt="" hidden>
+          <div class="shimmer" aria-hidden="true"></div>
+          <svg class="bolt" viewBox="0 0 100 150" aria-hidden="true"><path d="M54 0L24 55L51 47L18 98L40 92L22 137L55 80L37 85L69 34L42 42Z" fill="#eefaff"/></svg>
+          <svg class="approach" viewBox="0 0 110 46" aria-hidden="true"><path fill="#042336" d="M107 24Q86 4 56 12L43 4L46 14L21 21L1 8L6 23L1 38L23 26L53 34L50 43L68 35Q94 35 107 24Z"/></svg>
+          <div id="crewWater" aria-hidden="true"></div>
+          <button id="roomHud" type="button" aria-label="ห้องตกปลากับเพื่อน" hidden></button>
           <canvas id="rod" class="rod" aria-hidden="true"></canvas>
           <div class="scene-toolbar">
             <div class="place-tag"><i class="icon i-geo-alt" aria-hidden="true"></i><strong id="waterName">ลำธาร</strong><span class="place-type" id="waterType">น้ำจืด</span></div>

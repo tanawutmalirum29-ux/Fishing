@@ -65,10 +65,11 @@ export const mods = [
   { id:"prism", name:"ไกด์ดวงดาว", price:450000, effect:"ขยายแถบเขียว 6%", green:.06, upgradeOf:"guide" },
   { id:"solar", name:"รอกมังกรเพลิง", price:850000, effect:"พลังดึง +12%", power:12, upgradeOf:"winch" }
 ];
+export const forgeLevel = n => Number.isInteger(n) && n >= 1 && n <= 10 ? n : 0;
 export function rodStats(rod, mod) {
   const [power, baseFlex, strength, reel] = battleStats[rod.id];
   const flex = baseFlex + (mod?.flex || 0);
-  return { power:power + (mod?.power || 0), flex, strength:strength + (mod?.strength || 0),
+  return { power:power + 2*forgeLevel(rod.level) + (mod?.power || 0), flex, strength:strength + (mod?.strength || 0),
     reel:reel + (mod?.reel || 0),
     protection:1 - (1 - flex/100) * (1 - (mod?.protection || 0)/100) };
 }
@@ -147,6 +148,8 @@ export const skinTheme = season => ["คลื่นหยก","จันทร�
 export const skinHue = season => ((season % 4 + 4) % 4) * 35;
 export function equipped(tackle) {
   let rod = rods.find(item => item.id === tackle.rod);
+  const level = forgeLevel(tackle.forge?.[rod?.id]);
+  if (rod && level) rod = {...rod,level};
   const skin = tackle.skins?.find(s => s.key === tackle.skinByRod?.[rod?.id] && s.rodId === rod?.id && Object.hasOwn(skinLuck,s.tier));
   if (rod && skin) rod = { ...rod, luck:rod.luck + skinLuck[skin.tier], skin, tipY:0.05 };
   return { rod, lure:lures.find(item => item.id === tackle.lure),
@@ -178,6 +181,7 @@ export function readTackle(raw = {}) {
   const skinOwners = new Map(skins.map(s => [s.key,s.rodId]));
   return {
     ownedRods, ownedLures, ownedMods,
+    forge:Object.fromEntries(ownedRods.map(id=>[id,forgeLevel(raw?.forge?.[id])])),
     skins,
     skinByRod: Object.fromEntries(Object.entries(raw?.skinByRod || {})
       .filter(([id,key]) => ownedRods.includes(id) && skinOwners.get(key) === id)),

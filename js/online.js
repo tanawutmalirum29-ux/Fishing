@@ -90,8 +90,8 @@ export function requestTicket(water,retry) {
     if (game.rankPending) await flush();
     if (game.rankPending) return null;
     const {rod,lure,mod} = equipped(game.tackle);
-    const result = await request("cast",{water,rod:rod.id,lure:lure.id,mod:mod.id,
-      skin:rod.skin?.tier,boosts:activeBoosts(game.bag),retry});
+    const result = await request("cast",{water,room,rod:rod.id,lure:lure.id,mod:mod.id,
+      level:rod.level,skin:rod.skin?.tier,boosts:activeBoosts(game.bag),retry});
     return result?.ticket || null;
   });
 }
@@ -120,15 +120,33 @@ export async function friendRequest(op,target) {
     if (op === "publish") {
       Object.assign(fields,{name:game.anglerProfile.name,avatar:game.anglerProfile.avatar,view:tankView(game)});
     }
+    const account = window.gameAuth?.friendUid;
     const response = await fetch("./api/rank/friends",{
-      method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
+      method:"POST",headers:{"Content-Type":"application/json",...(account ? {"X-Cast-Account":account} : {})},cache:"no-store",
       body:JSON.stringify(fields),signal:AbortSignal.timeout(6000)
     });
+    if (account !== window.gameAuth?.friendUid || response.status === 401) return {error:"session"};
     if (response.status === 409) return await response.json();
     if (response.ok) {
       const data = await response.json();
       if (data.code === null || (data.code && Array.isArray(data.players) && Array.isArray(data.pending))) return data;
     }
   } catch { /* The local island is usable without a Worker. */ }
+  return {error:"offline"};
+}
+
+// Only this tab's live match participates in its new casts.
+let room;
+export function setActiveRoom(code) { room = code; }
+export async function roomRequest(op,code) {
+  try {
+    const {hair,outfit} = game.voyage;
+    const response = await fetch("./api/rank/room",{
+      method:"POST", headers:{"Content-Type":"application/json"},cache:"no-store",
+      body:JSON.stringify({op,code,key:guestKey(),name:game.anglerProfile.name,hair,outfit}),
+      signal:AbortSignal.timeout(6000)
+    });
+    if (response.ok || response.status===409) return await response.json();
+  } catch { /* A local game is still playable. */ }
   return {error:"offline"};
 }

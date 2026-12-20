@@ -27,7 +27,7 @@ function bendPortrait(image, w, h) {
   const tip = .99*w, span = .96*w;
   const bow = x => {
     const t = Math.min(1, Math.max(0, (tip-x)/span));
-    return -w*.32*pull*t*(1-t);
+    return -w*(.23+.19*pull)*pull*t*(1-t);
   };
   const step = Math.ceil(w/18);
   for (let x = 0; x < w; x += step) {

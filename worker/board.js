@@ -1,10 +1,11 @@
+import { Rooms } from "./rooms.js";
 import { Friends } from "./friends.js";
 import { rodForCatch } from "../js/fish-rules.js";
 import { WorldBoss } from "./boss.js";
 import { bossRound, companionRoll } from "../js/waters.js";
 import { titleOf } from "../js/journal.js";
 import { replayBattle } from "../js/battle.js";
-import { equipped, skinLuck, skinRod } from "../js/equipment.js";
+import { equipped, forgeLevel, skinLuck, skinRod } from "../js/equipment.js";
 import { potions } from "../js/items.js";
 import { activeBuff, drawFish, fishingPool, locationList } from "../js/locations.js";
 import { cleanPlayerName, portraits, publicFrame, publicCatch, publicGear } from "../js/profiles.js";
@@ -29,6 +30,7 @@ export class FishingBoard {
   constructor(sql) {
     this.sql = sql;
     this.boss = new WorldBoss(sql);
+    this.rooms = new Rooms(sql);
     this.friends = new Friends(sql);
     sql.exec(`CREATE TABLE IF NOT EXISTS scores(
       guest TEXT NOT NULL, season INTEGER NOT NULL, rp INTEGER NOT NULL, reached INTEGER NOT NULL,
@@ -76,6 +78,8 @@ export class FishingBoard {
   }
   submit(action,guest,data,now) {
     const id = seasonId(now);
+    if (action === "room") return data.op === "reward" ? this.rooms.reward(guest,data.code,now)
+      : this.rooms.join(guest,data,now);
     if (action === "friends") return this.friends.submit(guest,data,id);
     const name = cleanPlayerName(data.name) || "นักตกปลา " + guest.slice(0,6).toUpperCase();
     const avatar = portraits.some(p => p.id === data.avatar) ? data.avatar : "angler";
@@ -106,6 +110,7 @@ export class FishingBoard {
       if (record && elapsed < 500) return {error:"busy"};
       if (!locationList.some(w => w.id === data.water)) return {error:"water"};
       const gear = {rod:data.rod,lure:data.lure,mod:data.mod};
+      if (forgeLevel(data.level)) gear.forge = {[data.rod]:data.level};
       let {rod,lure,mod} = equipped(gear);
       if (!rod || !lure || !mod) return {error:"gear"};
       // The inventory is still local. Accept known item IDs only, never
@@ -129,6 +134,8 @@ export class FishingBoard {
       const ticket = {round:data.retry ? prior.round : bossRound(now),
         companion:data.retry ? prior.companion : companionRoll(now),
         id:crypto.randomUUID(),seed:crypto.getRandomValues(new Uint32Array(1))[0],gear,fish,boosts};
+      const room = data.retry ? prior.room : this.rooms.atCast(guest,data.room,now);
+      if (room) ticket.room = room;
       this.sql.exec("DELETE FROM attempts WHERE started < ?",now-3600000);
       this.sql.exec("INSERT OR REPLACE INTO attempts VALUES(?,?,?,NULL)",guest,now,JSON.stringify(ticket));
       return {ticket};
@@ -145,6 +152,8 @@ export class FishingBoard {
     this.sql.exec("INSERT OR REPLACE INTO scores VALUES(?,?,?,?,?,?,?)",
       guest,id,season.rp,now,name,avatar,JSON.stringify(season));
     credit.damage = this.boss.strike(guest,now,prior);
+    const room = this.rooms.land(guest,prior,now);
+    if (room) credit.room = room;
     const result = this.standings(guest,id,now);
     const after = rankStage(season.rp,result.place);
     credit.promoted = promotionLabel(before,after);

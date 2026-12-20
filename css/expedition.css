@@ -1,0 +1,79 @@
+.sale-row,.harbor-actions,.decor-tools,.voyage-stats {display:flex;align-items:center;gap:6px}
+.sale-row {margin:0 5px 5px;gap:3px}
+.sale-row .fish-lock {border-radius:8px;align-self:stretch;min-width:26px;background:var(--paper);padding:2px}
+.sale-row .fish-lock[aria-pressed=true] {background:#ffde90}
+.collection-grid .sale-row .sell-btn {margin:0;flex:1;padding-inline:2px}
+.harbor-actions>* {flex:1 1 auto}
+.voyage-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.voyage-tile {color:var(--green);border:1px solid var(--line);border-radius:13px;padding:12px;text-align:left;background:var(--paper);font-weight:700;font-size:16px}
+.voyage-tile:hover,.decor-tools [aria-pressed=true] {background:var(--mint);border-color:var(--green)}
+.expedition .voyage-stats {justify-content:space-between;font-size:14px;color:var(--green);font-weight:700}
+.voyage-banner,.duel-water {display:flex;align-items:center;justify-content:center;gap:16px;border-radius:16px;color:#fff6d9;background:radial-gradient(ellipse at 25% 0,#399aab,transparent 65%),linear-gradient(155deg,#0c6779,#122d52);padding:16px}
+.voyage-banner>img,.voyage-banner>svg {width:28%;height:88px;object-fit:contain;filter:drop-shadow(0 5px 6px #062e4677)}
+.expedition .voyage-banner small {color:#daf9ff}
+.voyage-tile small,.voyage-banner small {display:block;font-weight:400;font-size:13px;margin-top:3px;color:var(--muted)}
+.expedition .island-line>div {min-width:0;flex:1}
+.expedition .island-line>.voyage-fish,.guardian {width:min(15vw,76px);flex:none}
+.guardian img {width:100%;height:55px;object-fit:contain}
+.decor-tools {flex-wrap:wrap}
+#landscapeEdit {position:relative;cursor:crosshair;line-height:0}
+#landscapeEdit .island-view {width:100%;max-height:none;height:auto}
+#landscapeEdit i {position:absolute;transform:translate(-50%,-50%);width:13px;height:13px;border-radius:100%;border:2px solid #fff;box-shadow:0 0 0 2px #104961}
+#landscapeEdit:not(:focus-visible) i {display:none}
+#finishList article {padding:10px 0;border-bottom:1px solid var(--line)}
+#finishList article>div {display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:6px}
+#finishList small {border:1px dashed var(--line);padding:3px 6px;border-radius:6px}
+.duel {display:grid;gap:12px;text-align:center;color:var(--green)}
+.duel-water {position:relative;overflow:hidden;height:clamp(90px,26dvh,210px)}
+.duel-water>img,.duel-water>svg {width:55%;height:100%;object-fit:contain;filter:drop-shadow(0 9px 8px #021d3b66)}
+.duel-water b {position:absolute;left:9px;top:7px;text-shadow:0 1px 4px #053149}
+.duel-track {height:20px;position:relative;border-radius:6px;background:linear-gradient(to right,#d65b51 12%,#e3bb6c 12% var(--from),#1b9465 var(--from) var(--to),#e3bb6c var(--to) 90%,#d65b51 90%)}
+.duel-track i {position:absolute;top:-4px;bottom:-4px;transform:translateX(-50%);width:8px;border-radius:6px;background:white;border:2px solid #16344e}
+.duel progress {width:100%;height:10px}
+#duelPull {touch-action:none;user-select:none;min-height:52px}
+@media(max-height:460px){
+ .duel {gap:7px}
+ .duel-water {height:60px;padding:4px}
+ .duel small {font-size:12px}
+ #duelPull {min-height:40px}
+}
+.harbor-actions {flex-wrap:wrap}
+#joinRoom {display:flex;gap:8px}
+#joinRoom input {flex:1;min-width:0;text-transform:uppercase}
+#roomPanel .crew-face {width:38px}
+#roomPanel .island-line {overflow-wrap:anywhere}
+.room-emotes {display:flex;justify-content:space-around;background:var(--raised);border-radius:12px}
+.room-emotes button {font-size:21px;padding:6px}
+#roomHud {position:absolute;z-index:4;top:clamp(42px,13cqh,72px);left:8px;border-radius:16px;background:#061c35e6;color:#ffe5a7;font-size:12px;padding:5px 10px}
+#crewWater {position:absolute;inset:34% 3% auto;height:28%;pointer-events:none}
+.peer {position:absolute;top:0;transform:translateX(-50%);width:12%;height:100%;text-align:center;display:grid;justify-items:center;align-content:start}
+.peer svg {width:clamp(19px,7cqmin,40px)}
+.peer b {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;background:#071f36c9;color:white;border-radius:5px;padding-inline:2px}
+.peer[data-self=true] b {color:var(--gold)}
+.peer img {height:clamp(9px,4cqmin,23px);margin-top:4px}
+.peer:is([data-phase=offline],[data-phase=ready],[data-phase=escaped],[data-phase=caught],[data-self=true]) img {display:none}
+body[data-fishing-locked] :is(#crewWater,#roomHud) {visibility:hidden}
+.shimmer,.bolt,.approach {position:absolute;pointer-events:none;opacity:0}
+.approach {width:calc(10% * var(--catch-size,1));top:70%;left:52%}
+.shimmer {inset:57% 0 0;background:repeating-linear-gradient(176deg,transparent 0 7px,#aceaff 8px 9px,transparent 10px 14px);mask-image:radial-gradient(ellipse 19% 90% at 65% 0%,black,transparent)}
+[data-night=true] .shimmer {opacity:.33}
+.bolt {height:57%;left:25%;top:0;filter:drop-shadow(0 0 6px #91d9ff)}
+[data-state=waiting] .approach {opacity:.4}
+.scene .ripples {width:calc(36px * var(--catch-size,1));height:calc(10px * var(--catch-size,1))}
+#catchReveal.cosmic {border-color:#fdeda8;background:radial-gradient(circle at 20% 45%,#714ca8,#11294c 70%);box-shadow:0 0 22px #d58cffbb}
+@keyframes glide-in {from{transform:translate(-180%,15%) rotate(-12deg);opacity:0}to{transform:translate(-65%,-14%);opacity:.45}}
+@keyframes distant-bolt {0%,64%,69%,100%{opacity:0}66%{opacity:.76}}
+@keyframes moon-path {to{transform:translateY(8px) skewX(8deg);opacity:.19}}
+@keyframes celestial {from{transform:translateY(24px) scale(.62);opacity:.2}65%{transform:translateY(-3px) scale(1.03)}to{transform:none;opacity:1}}
+@keyframes tug {to{transform:translateY(8px) rotate(23deg)}}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=low]) .scene[data-state=waiting] .approach {animation:glide-in .53s ease-out both}
+  html:not([data-motion=low]) .peer[data-phase=reeling] img {animation:tug .45s ease-in-out infinite alternate}
+  html:not([data-motion=low]) #catchReveal.cosmic {animation:celestial .9s ease-out both}
+  html:not([data-motion=low],[data-motion=medium]) [data-weather=storm]:not([data-state=reeling]) .bolt {animation:distant-bolt 8s infinite}
+  html:not([data-motion=low],[data-motion=medium]) [data-night=true] .shimmer {animation:moon-path 3s ease-in-out infinite alternate}
+}
+.collection-grid .sale-row .sell-btn:disabled {color:var(--muted);background:var(--raised)}
+#albumSearch,#joinRoom input {border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:8px 10px;min-width:0}
+#albumSearch::placeholder,#joinRoom input::placeholder {color:var(--muted)}
+.recovery {margin:15vh auto;padding:20px;width:min(420px,90vw);display:grid;gap:16px}

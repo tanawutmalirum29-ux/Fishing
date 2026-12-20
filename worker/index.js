@@ -1,7 +1,8 @@
+import { Live } from "./live.js";
 import { DurableObject } from "cloudflare:workers";
 import { seasonId } from "../js/rank-season.js";
 import { FishingBoard } from "./board.js";
-import { authRoute } from "./auth.js";
+import { authRoute, friendAccount } from "./auth.js";
 
 // Each Google subject has its own SQLite-backed object, independent of ranked play.
 export class FishingSaves extends DurableObject {
@@ -30,9 +31,22 @@ export class FishingRanks extends DurableObject {
   constructor(ctx,env) {
     super(ctx,env);
     this.board = new FishingBoard(ctx.storage.sql);
+    this.live = new Live(ctx,this.board.rooms);
+  }
+  fetch(request) { return this.live.upgrade(request); }
+  webSocketMessage(ws,message) { this.live.message(ws,message); }
+  webSocketClose(ws) {
+    const peer = ws.deserializeAttachment();
+    if (peer?.id) this.live.broadcast(peer.code);
+  }
+  webSocketError(ws) {
+    ws.close(1011,"connection");
+    this.webSocketClose(ws);
   }
   submit(action,guest,body) {
-    return this.ctx.storage.transactionSync(() => this.board.submit(action,guest,body,Date.now()));
+    const result = this.ctx.storage.transactionSync(() => this.board.submit(action,guest,body,Date.now()));
+    if (result.credit?.room) this.live.broadcast(result.credit.room);
+    return result;
   }
 }
 
@@ -48,7 +62,13 @@ export default {
     }
     if (!url.pathname.startsWith("/api/rank/")) return env.ASSETS.fetch(request);
     const action = url.pathname.slice("/api/rank/".length);
-    if (!["board","cast","land","friends"].includes(action)) return json({error:"route"},404);
+    if (action === "live") {
+      if (request.method !== "GET" || request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+        return json({error:"upgrade"},426);
+      if (request.headers.get("Origin") !== url.origin) return json({error:"origin"},403);
+      return env.RANKS.get(env.RANKS.idFromName("cast-club")).fetch(request);
+    }
+    if (!["board","cast","land","friends","room"].includes(action)) return json({error:"route"},404);
     if (request.method !== "POST") return json({error:"method"},405);
     const origin = request.headers.get("Origin");
     if (origin && origin !== url.origin) return json({error:"origin"},403);
@@ -64,8 +84,16 @@ export default {
     const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body.key));
     const guest = Array.from(new Uint8Array(hash),b => b.toString(16).padStart(2,"0")).join("");
     delete body.key;
+    // Only the Worker may supply a verified device/account association.
+    delete body.scoreOwner;
+    let owner = guest;
+    if (action === "friends" && request.headers.has("X-Cast-Account")) {
+      owner = await friendAccount(request,env);
+      if (!owner) return json({error:"session"},401);
+      body.scoreOwner = guest;
+    }
     const ranks = env.RANKS.get(env.RANKS.idFromName("cast-club"));
-    const result = await ranks.submit(action,guest,body);
+    const result = await ranks.submit(action,owner,body);
     return json(result,result.error ? (result.error === "busy" ? 429 : 409) : 200);
   }
 };

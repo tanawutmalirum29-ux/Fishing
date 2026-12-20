@@ -1,3 +1,5 @@
+import { hydrate, unpackLocal, writeLocal, readBackup } from "./vault.js";
+import { findChest, payAlbum, readVoyage, rememberFinish } from "./expeditions.js";
 import { readIsland } from "./island.js";
 import { companionIds, companionRoll } from "./waters.js";
 import { readJournal, collectionAt, hasCaught } from "./journal.js";
@@ -65,18 +67,18 @@ function readRift(raw) {
 const FISH_STATS_VERSION = 1;
 // The museum keeps the highest status seen for each species, independently
 // of its weight record. Old saves may still have specimens even after sales.
-const statusOrder = fishStatuses.map(([name]) => name);
 function rememberStatus(entry,fish) {
   const status = fish.status || "ธรรมดา";
-  if (entry && statusOrder.indexOf(status) > statusOrder.indexOf(entry.bestStatus)) entry.bestStatus = status;
+  rememberFinish(entry,status);
 }
-function load(raw = stored("gameData", {})) {
+function load(raw) {
   const resetStats = raw.fishStatsVersion !== FISH_STATS_VERSION;
   const state = {
     ...raw,
     completedDockQuests: Math.max(0, Math.floor(finite(raw.completedDockQuests))),
     playerId: raw.playerId || "P" + Math.floor(Math.random() * 1e8).toString().padStart(8, "0"),
     money: finite(raw.money, 1500),
+    voyage:readVoyage(raw.voyage),
     bag: readBag(raw.bag),
     tackle: readTackle(raw.tackle),
     season: readSeason(raw.season),
@@ -93,13 +95,19 @@ function load(raw = stored("gameData", {})) {
     pendingFishing: Object.fromEntries(Object.entries(recordOf(raw.pendingFishing)).filter(([, attempt]) => activeFish(attempt?.fish))),
     // This opt-in preference is saved with the account; old saves start OFF.
     autoSell: {
+      ...saleProtections(raw.autoSell),
       enabled: raw.autoSell?.enabled === true,
       maxRarity: rarityKeys.includes(raw.autoSell?.maxRarity) ? raw.autoSell.maxRarity : "common"
     }
   };
-  if (!raw.island) {
+  if (raw.finishVersion !== 1) {
+    for (const entry of Object.values(state.museum)) rememberFinish(entry,entry?.bestStatus);
+    state.finishVersion = 1;
     for (const fish of [...state.inventory,...state.recentCatches,state.heaviestFish.value]) {
       if (fish) rememberStatus(state.museum[fish.name],fish);
+    }
+    for (const entry of Object.values(state.museum)) {
+      if (entry?.finishes?.length === fishStatuses.length) payAlbum(state,entry);
     }
   }
   state.island = readIsland(raw.island,state.museum);
@@ -109,14 +117,30 @@ function load(raw = stored("gameData", {})) {
   return state;
 }
 
-export let game = load();
-function persist() {
-  localStorage.setItem("gameData", JSON.stringify(game));
+function localData() {
+  // A parse error must not turn into a fresh save that overwrites the original.
+  return JSON.parse(localStorage.getItem("gameData") || "null") || {};
+}
+function currentLocal() {
+  const raw = localData();
+  return raw.inventorySlot ? hydrate(raw) : raw;
+}
+
+async function persist() {
+  await writeLocal(game);
   window.gameAuth?.syncGameState?.(game);
 }
 export function refreshGame() {
-  game = load();
-  document.dispatchEvent(new Event("club-save"));
+  const raw = localData();
+  if (!raw.inventorySlot) {
+    game = load(raw);
+    document.dispatchEvent(new Event("club-save"));
+    return;
+  }
+  return withSaveLock(async () => {
+    game = load(await currentLocal());
+    document.dispatchEvent(new Event("club-save"));
+  });
 }
 
 // IndexedDB readwrite transactions serialize same-origin writes on WebViews
@@ -145,12 +169,81 @@ function withSaveLock(change) {
     tx.onerror = () => reject(tx.error);
   }));
 }
+// A portable save contains progress only. The ranking capability, leaderboard,
+// pending proofs and per-document fishing receipts belong to this browser.
+const progressFields = [
+  "playerId", "anglerProfile", "money", "currentLevel", "currentXP", "inventory",
+  "recentCatches", "museum", "fishStatsVersion", "totalCasts", "totalWeight", "heaviestFish",
+  "completedDockQuests", "finishVersion", "voyage", "island", "journal", "pinnedFish", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
+];
+const progressKeys = ["quests","lastQuestReroll","lastLocation","lastCheckDate","lastCheckTime","lastBonusTime"];
+const progressOnly = state => Object.fromEntries(progressFields.map(key => [key, state[key]]));
+async function installProgress(next,extras) {
+  const before = Object.fromEntries(progressKeys.map(key => [key, localStorage.getItem(key)]));
+  const writeExtras = values => {
+    for (const key of progressKeys) {
+      if (values[key] === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, values[key]);
+    }
+  };
+  try {
+    writeExtras(extras);
+    await writeLocal(next);
+  } catch (error) {
+    writeExtras(before);
+    throw error;
+  }
+}
+
+function unsettled(state) {
+  return state.rankPending || Object.values(state.pendingFishing || {}).some(cast =>
+    cast?.phase === "active" && Date.now() - cast.updatedAt < 300000);
+}
+
+// Never initialize an unreadable inventory as an empty one. Resolve the
+// reference under the writer lock, and release it before asking for recovery.
+async function startup() {
+  const raw = localData();
+  if (!raw.inventorySlot) return load(raw);
+  try { return load(await withSaveLock(currentLocal)); }
+  catch (error) {
+    const point = await readBackup(raw.playerId).catch(()=>null);
+    const saved = localData();
+    if (saved.inventorySlot?.id !== raw.inventorySlot.id) return load(await withSaveLock(currentLocal));
+    if (point && !unsettled(saved)) {
+      const {progress,extras} = readCloudSnapshot(point.data);
+      const stamp = new Date(point.time).toLocaleString("th-TH");
+      if (progress.playerId === raw.playerId &&
+          confirm("เปิดคลังปลาไม่ได้ ต้องการแทนที่ความคืบหน้าด้วยจุดกู้คืน "+stamp+" หรือไม่?")) {
+        return withSaveLock(async () => {
+          const current = localData();
+          if (current.inventorySlot?.id !== raw.inventorySlot.id) return load(await currentLocal());
+          const next = load(progress);
+          await installProgress(next,extras);
+          return next;
+        });
+      }
+    }
+    throw error;
+  }
+}
+export let game = await startup().catch(error=>{
+  // Do not issue new casts or automatic saves over a failed read.
+  const message = document.createElement("section");
+  message.className = "panel recovery";
+  message.innerHTML = '<h2>เปิดเซฟไม่ได้</h2><p>หยุดบันทึกเพื่อรักษาข้อมูลเดิม ลองปิดเกมแท็บอื่นแล้วตรวจสอบพื้นที่และสิทธิ์จัดเก็บข้อมูลก่อนลองอีกครั้ง</p><button class="primary-btn">ลองอีกครั้ง</button>';
+  message.querySelector("button").onclick = () => location.reload();
+  document.body.replaceChildren(message);
+  throw error;
+});
+
 // Serialize wallet/inventory changes across tabs and always read the latest balance.
 let pendingWrites = 0;
 export const saveWritesPending = () => pendingWrites > 0;
 export function changeSave(edit) {
-  function change() {
-    game = load();
+  async function change() {
+    const raw = localData();
+    game = load(raw.inventorySlot ? await hydrate(raw) : raw);
     // Delete the obsolete archive rather than silently retaining inaccessible quests.
     localStorage.removeItem?.("retiredFishQuests");
     const now = Date.now();
@@ -159,7 +252,8 @@ export function changeSave(edit) {
     const result = edit(game, now);
     // Spending, purchases and level-ups can start or stop the refill clock.
     settleBait(game.tackle, game.currentLevel, now);
-    persist();
+    try { await persist(); }
+    catch (error) { game = load(await currentLocal()); throw error; }
     document.dispatchEvent(new Event("club-save"));
     return result;
   }
@@ -170,17 +264,8 @@ export function changeSave(edit) {
 }
 export const saveReady = changeSave(() => {});
 
-// A portable save contains progress only. The ranking capability, leaderboard,
-// pending proofs and per-document fishing receipts belong to this browser.
-const progressFields = [
-  "playerId", "anglerProfile", "money", "currentLevel", "currentXP", "inventory",
-  "recentCatches", "museum", "fishStatsVersion", "totalCasts", "totalWeight", "heaviestFish",
-  "completedDockQuests", "island", "journal", "pinnedFish", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
-];
-const progressKeys = ["quests","lastQuestReroll","lastLocation","lastCheckDate","lastCheckTime","lastBonusTime"];
-const progressOnly = state => Object.fromEntries(progressFields.map(key => [key, state[key]]));
 export function cloudSnapshot() {
-  const state = stored("gameData", null);
+  const state = unpackLocal(stored("gameData",null));
   if (!state?.playerId) throw new Error("Local save unavailable");
   return JSON.stringify({
     progress: progressOnly(state),
@@ -200,28 +285,13 @@ export function readCloudSnapshot(data) {
 }
 export function restoreCloudSnapshot(data, previous, isCurrent) {
   const { progress, extras } = readCloudSnapshot(data);
-  return withSaveLock(() => {
-    const current = load();
+  return withSaveLock(async () => {
+    const current = load(await currentLocal());
     // Recheck after waiting for the lock, including casts in other tabs.
-    if (!isCurrent() || saveWritesPending() || current.rankPending || cloudSnapshot() !== previous ||
-        !["ready","caught","escaped"].includes(document.getElementById("scene")?.dataset.state) ||
-        Object.values(current.pendingFishing).some(cast =>
-          cast.phase === "active" && Date.now() - cast.updatedAt < 300000)) return false;
+    if (!isCurrent() || saveWritesPending() || unsettled(current) || cloudSnapshot() !== previous ||
+        !["ready","caught","escaped"].includes(document.getElementById("scene")?.dataset.state)) return false;
     const next = load(progress);
-    const before = Object.fromEntries(progressKeys.map(key => [key, localStorage.getItem(key)]));
-    const writeExtras = values => {
-      for (const key of progressKeys) {
-        if (values[key] === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, values[key]);
-      }
-    };
-    try {
-      writeExtras(extras);
-      localStorage.setItem("gameData", JSON.stringify(next));
-    } catch (error) {
-      writeExtras(before);
-      throw error;
-    }
+    await installProgress(next,extras);
     game = next;
     return true;
   });
@@ -410,7 +480,7 @@ export function beginCast(location, escapedFish = null, ticket = null) {
     if (inRift && state.rift.attempt?.phase === "active") return resumedAttempt(state.rift.attempt);
     // Recheck gear under the save lock after waiting for the online draw.
     if (ticket && (inRift || ticket.gear.rod !== rod.id || ticket.gear.lure !== lure.id ||
-        ticket.gear.mod !== mod.id || ticket.fish.location !== location)) ticket = null;
+        ticket.gear.mod !== mod.id || (ticket.gear.forge?.[rod.id] || 0) !== (rod.level || 0) || ticket.fish.location !== location)) ticket = null;
     const cost = inRift ? 0 : escapedFish ? RETRY_BAIT : castBaitCost(rod);
     if (tackle.bait < cost) return { error: "bait", cost };
     const previous = inRift ? state.rift.attempt : state.pendingFishing[castSession];
@@ -495,7 +565,8 @@ export function finishCast(id, onCatch = () => 0, hp, proof = null, perfects = 0
       delete state.pendingFishing[castSession];
     }
     const titleUnlocked = landing.first && collectionAt(state.museum,fish.location).complete;
-    return { fish, ...landing, completed, rank, perfectPercent, perfectXP, companion, titleUnlocked };
+    const chest = findChest(state);
+    return { fish, ...landing, chest, completed, rank, perfectPercent, perfectXP, companion, titleUnlocked };
   });
 }
 
@@ -505,11 +576,14 @@ export function autoSellEligible(setting, rarity) {
   const candidate = rarityKeys.indexOf(rarity);
   return setting?.enabled === true && tier >= 0 && candidate >= 0 && candidate <= tier;
 }
+function saleProtections(setting) {
+  return Object.fromEntries(["special","first","record"].filter(key=>setting?.[key] === true).map(key=>[key,true]));
+}
 export function configureAutoSell(next) {
   if (typeof next?.enabled !== "boolean" || !rarityKeys.includes(next.maxRarity))
     return Promise.reject(new TypeError("Invalid auto-sell setting"));
   return changeSave(state => {
-    state.autoSell = { enabled: next.enabled, maxRarity: next.maxRarity };
+    state.autoSell = { ...saleProtections(next), enabled: next.enabled, maxRarity: next.maxRarity };
     return { ...state.autoSell };
   });
 }
@@ -524,7 +598,11 @@ export function recordCatch(state, fish, perfects = 0) {
   const discoveryGold = first ? firstCatchGold[species.rarity] : 0;
   const { barSpeed, castId, ...specimen } = fish;
   const catchItem = { ...specimen, id: makeId() };
-  const autoSell = autoSellEligible(state.autoSell, catchItem.rarity);
+  const opts = state.autoSell;
+  const protect = (opts?.first && first) || (opts?.record && record) ||
+    (opts?.special && fishStatuses.slice(1).some(([name]) => name === fish.status));
+  const autoSell = !protect && autoSellEligible(opts,catchItem.rarity);
+  if (protect && opts.enabled) catchItem.locked = true;
   const autoSale = autoSell ? priceOf(catchItem) : 0;
   if (autoSell) state.money += autoSale;
   else state.inventory.push(catchItem);
@@ -537,6 +615,7 @@ export function recordCatch(state, fish, perfects = 0) {
   }
   entry.count++;
   rememberStatus(entry,fish);
+  const album = payAlbum(state,entry);
   if (fish.weight > entry.heaviest || !entry.lastCaught) {
     entry.heaviest = Math.max(entry.heaviest, fish.weight);
     entry.lastCaught = new Date().toISOString();
@@ -544,15 +623,23 @@ export function recordCatch(state, fish, perfects = 0) {
   state.museum[fish.name] = entry;
   const xp = catchXP(fish, perfects);
   awardXP(state, xp);
-  return { xp, first, record, discoveryGold, autoSale };
+  return { xp, first, record, discoveryGold, autoSale, album };
 }
 
+export function lockFish(id,locked) {
+  return changeSave(state => {
+    const fish = state.inventory.find(f=>f.id === id);
+    if (!fish || typeof locked !== "boolean") return false;
+    fish.locked = locked;
+    return true;
+  });
+}
 export function sellFish(ids) {
   const selected = new Set(ids);
   return changeSave(state => {
-    const sold = state.inventory.filter(fish => selected.has(fish.id));
+    const sold = state.inventory.filter(fish => !fish.locked && selected.has(fish.id));
     const earnings = sold.reduce((sum, fish) => sum + priceOf(fish), 0);
-    state.inventory = state.inventory.filter(fish => !selected.has(fish.id));
+    state.inventory = state.inventory.filter(fish => fish.locked || !selected.has(fish.id));
     state.money += earnings;
     return { count: sold.length, earnings };
   });

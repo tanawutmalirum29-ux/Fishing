@@ -1,6 +1,6 @@
 // All users, provider responses and credentials are synthetic. Never call Google in CI.
 import assert from "node:assert/strict";
-import { authRoute } from "../worker/auth.js";
+import { authRoute, friendAccount } from "../worker/auth.js";
 
 const origin = "https://cast.example";
 const records = new Map();
@@ -112,3 +112,8 @@ assert.equal((await write({...alice,cookie:bob.cookie},1)).status,401);
 const logout = await request("logout",{method:"POST",headers:{...alice,Origin:origin}});
 assert.equal(cookieOf(logout,"session"),"__Host-cast-session=");
 console.log("PASS Google redirect, PKCE, cancellation, verified identity, session and cloud ownership");
+const account = headers=>friendAccount(new Request(origin+"/api/rank/friends",{headers}),env);
+assert.equal(await account(alice),"account/"+alice["X-Cast-Account"]);
+assert.equal(await account({...alice,cookie:bob.cookie}),null);
+assert.equal(await account({cookie:alice.cookie}),null);
+console.log("PASS friend identity requires the matching Worker session and selected account");

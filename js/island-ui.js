@@ -1,3 +1,5 @@
+import { showRoom } from "./room-ui.js";
+import { expedition } from "./expedition-ui.js";
 import { coin, esc, fishArt, icon, num } from "./art.js";
 import { sound } from "./audio.js";
 import { aquarium, islandScene } from "./island-art.js";
@@ -16,6 +18,11 @@ function home() {
   const s = game.island;
   const daily = checkInInfo(s,Date.now());
   return `${islandScene(s)}
+    <div class="harbor-actions">
+      <button class="primary-btn" id="expeditionHub">ผจญภัย · ตีเบ็ด${game.voyage.chests ? " ("+game.voyage.chests+")" : ""}</button>
+      <button class="soft-btn" id="editIsland">จัดเกาะ</button>
+      <button class="soft-btn" id="crewRoom">ห้องตกปลา</button>
+    </div>
     <button class="island-callout" data-tab="rewards">${icon("award")} ${daily.available ?
       "เช็กอินวันที่ "+daily.day+" · รับ "+price(daily.gold) : "เช็กอินแล้ว · ดูภารกิจสะสม"} ${icon("chevron-right")}</button>
     <div class="island-line"><h3>พัฒนาเกาะ</h3><b>${price(game.money)}</b></div>
@@ -169,6 +176,9 @@ export function showIsland(tab="home",note="",top=0) {
     const button = e.target.closest("button");
     if (!button || button.disabled) return;
     if (button.dataset.tab) showIsland(button.dataset.tab);
+    if (button.id === "crewRoom") showRoom(()=>showIsland());
+    if (button.id === "expeditionHub") expedition(()=>showIsland());
+    if (button.id === "editIsland") expedition(()=>showIsland(),"decor");
     if (button.id === "chooseSkin") showSkins(()=>showIsland("tank"));
     if (button.id === "pickFish") pickFish();
     if (button.dataset.edit) saveAction(button,root,tab);

@@ -14,6 +14,7 @@ export class Friends {
     sql.exec(`CREATE TABLE IF NOT EXISTS friendships(
       sender TEXT NOT NULL, recipient TEXT NOT NULL, accepted INTEGER NOT NULL,
       PRIMARY KEY(sender,recipient))`);
+    sql.exec("CREATE TABLE IF NOT EXISTS friend_scores (account TEXT PRIMARY KEY, device TEXT NOT NULL)");
     sql.exec("CREATE INDEX IF NOT EXISTS inbox ON friendships(recipient)");
   }
   rows(query,...params) { return this.sql.exec(query,...params).toArray(); }
@@ -23,7 +24,11 @@ export class Friends {
   submit(guest,data,season) {
     const {op,target} = data;
     let code = this.rows("SELECT code FROM islands WHERE guest=?",guest)[0]?.code;
-    if (op === "publish") {
+    if (op === "migrate" && data.scoreOwner && !code) {
+      code = this.rows("SELECT code FROM islands WHERE guest=?",data.scoreOwner)[0]?.code;
+      if (!code) return {error:"invalid"};
+      this.sql.exec("UPDATE islands SET guest=? WHERE guest=?",guest,data.scoreOwner);
+    } else if (op === "publish") {
       code ||= crypto.randomUUID().slice(0,13).replace("-","").toUpperCase();
       const name = cleanPlayerName(data.name) || "นักตกปลา " + code.slice(-4);
       const avatar = portraits.find(p => p.id === data.avatar)?.id || "angler";
@@ -33,6 +38,7 @@ export class Friends {
     } else if (op === "disable" && code) {
       this.sql.exec("DELETE FROM friendships WHERE sender=? OR recipient=?",code,code);
       this.sql.exec("DELETE FROM islands WHERE guest=?",guest);
+      this.sql.exec("DELETE FROM friend_scores WHERE account=?",guest);
       return {code:null};
     } else if (op !== "list") {
       if (!code || typeof target !== "string" || !/^[0-9A-F]{12}$/.test(target) || target === code)
@@ -54,7 +60,11 @@ export class Friends {
         this.sql.exec("DELETE FROM friendships WHERE sender=? AND recipient=?",link.sender,link.recipient);
       } else return {error:"invalid"};
     }
-    if (!code) return {code:null};
+    if (!code) return data.scoreOwner
+      ? {code:null,migratable:!!this.rows("SELECT code FROM islands WHERE guest=?",data.scoreOwner).length}
+      : {code:null};
+    if (data.scoreOwner && (op === "publish" || op === "migrate"))
+      this.sql.exec("INSERT OR REPLACE INTO friend_scores VALUES(?,?)",guest,data.scoreOwner);
     const pending = [], players = [];
     // Only accepted friends see the shared aquarium. Use the current season's
     // verified catches, never a client's claimed RP, totals or local save.
@@ -64,7 +74,8 @@ export class Friends {
         UNION ALL SELECT sender,sender,accepted FROM friendships WHERE recipient=?
       ) SELECT i.code,i.name,i.avatar,i.view,s.rp,s.progress,f.sender,f.accepted
       FROM peers f JOIN islands i ON i.code=f.code
-      LEFT JOIN scores s ON s.guest=i.guest AND s.season=?
+      LEFT JOIN friend_scores a ON a.account=i.guest
+      LEFT JOIN scores s ON s.guest=COALESCE(a.device,i.guest) AND s.season=?
       ORDER BY COALESCE(s.rp,0) DESC,s.reached,i.code`,code,code,code,season);
     for (const row of rows) {
       const person = {code:row.code,name:row.name,avatar:row.avatar};
