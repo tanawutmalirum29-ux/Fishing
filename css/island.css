@@ -1,0 +1,302 @@
+/* Dock shortcuts */
+#islandButton { position:relative; color:var(--green); background:var(--mint); border-color:#37716b; white-space:nowrap; }
+#islandButton[data-ready=true]::after {
+  content:""; position:absolute; right:-2px; top:-2px; width:8px; height:8px; border-radius:50%;
+  background:var(--gold); border:2px solid var(--card);
+}
+@media (max-width:630px) {
+  .title-actions { gap:4px; }
+  .dock-screen #helpButton { width:34px; min-width:34px; padding:0; font-size:0; gap:0; }
+  .dock-screen #helpButton .icon { font-size:16px; }
+}
+@media (max-width:329px) {
+  .dock-screen #islandButton { width:32px; min-width:32px; padding:0; font-size:0; gap:0; }
+  .dock-screen #islandButton .icon { font-size:16px; }
+}
+.dock-tools #quickPin { display:none; color:var(--gold); }
+#quickPin span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+@media (max-width:760px) and (max-height:679px), (min-width:761px) and (max-height:540px) {
+  .dock-tools #quickPin { display:flex; }
+  .dock-tools:has(#quickPin:not([hidden])) { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (min-width:510px) and (max-width:850px) and (max-height:510px) {
+  .dock-tools:has(#quickPin:not([hidden])) { grid-template-columns:minmax(0,1fr); min-width:0; width:100%; gap:3px; }
+}
+@media (max-width:375px) {
+  .dock-tools:has(#quickPin:not([hidden])) { gap:3px; }
+  .dock-tools:has(#quickPin:not([hidden])) button { padding:2px; font-size:12px; }
+  .dock-tools:has(#quickPin:not([hidden])) .icon { display:none; }
+}
+#targetPlan { color:var(--green); font-size:13px; min-height:29px; padding:3px 6px; gap:4px; }
+#hunt, #huntChoices { display:grid; gap:9px; }
+#huntChoices button {
+  display:grid; grid-template-columns:repeat(2,min(11vw,58px)) minmax(0,1fr); align-items:center;
+  text-align:left; background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:10px; gap:6px;
+}
+#huntChoices img { width:100%; height:54px; object-fit:contain; }
+#huntChoices button:hover { border-color:var(--green); }
+#huntChoices b, #huntChoices span { display:block; }
+#huntChoices b, #huntWater { color:var(--green); }
+#hunt small, #hunt p:not(#huntWater) { color:var(--muted); font-size:14px; }
+
+/* Island hub */
+dialog:has(#islandHub,#aquariumPicker) {
+  width:min(650px,100% - 16px);
+  max-height:min(860px,var(--app-viewport-height,100dvh) - 16px);
+}
+dialog:has(#islandHub,#aquariumPicker) .dialog-head { padding:9px 16px; }
+#dialogBody:has(#islandHub) { padding:0; }
+#islandHub { font-size:clamp(14px,3.6vw,16px); }
+.island-tabs {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px;
+  position:sticky; top:0; z-index:2; padding:8px 12px; background:var(--card);
+}
+.island-tabs button { color:var(--muted); min-height:39px; padding:4px 0; border-radius:9px; background:var(--paper); }
+.island-tabs button[aria-pressed=true], .tank-themes button[aria-pressed=true] {
+  background:var(--mint); color:var(--green); box-shadow:inset 0 0 0 1px #48ac97; opacity:1;
+}
+.island-content, #aquariumPicker { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); }
+.island-content { padding:4px 12px 16px; }
+.island-content p, .island-content small { color:var(--muted); line-height:1.45; overflow-wrap:anywhere; }
+.island-content small { display:block; font-size:13px; }
+.island-content .coin { display:inline-block; width:16px; height:16px; vertical-align:middle; }
+.island-content h3 { font-size:1.08em; }
+.island-view { width:100%; border-radius:12px; display:block; }
+.island-line, .island-callout, #addFriend { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+.island-line { flex-wrap:wrap; }
+.island-line > div { flex:1; min-width:min(115px,100%); overflow-wrap:anywhere; }
+.island-content article, .friend-player { background:var(--paper); border-radius:10px; padding:10px 12px; text-align:left; }
+.island-line progress { display:block; height:7px; margin-top:6px; width:100%; }
+.island-line > b, .island-line .soft-btn:not(:disabled) { color:var(--gold); }
+.island-line button, .island-content .primary-btn, .island-content .soft-btn { font-size:14px; padding:7px 10px; min-height:39px; gap:4px; }
+.island-callout { background:#463920; color:var(--gold); border:1px solid #886a35; border-radius:10px; padding:10px; justify-content:center; }
+#islandHub .island-note { background:var(--mint); color:var(--green); padding:7px 12px; margin-bottom:5px; border-radius:6px; }
+.calendar { display:grid; grid-template-columns:repeat(6,1fr); gap:5px; }
+.calendar div { padding:7px 1px; text-align:center; background:var(--paper); border-radius:8px; color:var(--muted); }
+.calendar div[data-paid=true] { background:var(--mint); color:var(--green); }
+.calendar div[data-today=true] { box-shadow:inset 0 0 0 2px var(--gold); color:var(--gold); }
+.tank-themes, .tank-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr)); gap:6px; }
+.tank-grid button, .tank-themes button { flex-direction:column; overflow-wrap:anywhere; padding:8px 5px; }
+.tank-grid button { font-size:14px; }
+.tank-grid .fish-art { width:100%; height:62px; }
+.tank-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.tank-chips:empty { display:none; }
+.tank-chips button { color:var(--green); padding:6px 9px; border-radius:8px; background:var(--mint); }
+#addFriend input, #aquariumPicker input {
+  width:100%; min-width:0; border:1px solid var(--line); background:var(--paper); border-radius:9px; padding:9px; font-size:16px;
+}
+#addFriend button { flex:none; }
+.friend-code { font:600 16px/1.6 var(--mono); color:var(--green); user-select:text; -webkit-user-select:text; }
+.friend-face { width:36px; height:36px; object-fit:contain; }
+.friend-player:hover { background:var(--raised); }
+@media (max-width:389px) {
+  .island-content { padding:4px 8px 10px; }
+  .island-content article, .friend-player { padding:8px; }
+  .island-line button { font-size:13px; padding:5px; }
+  .island-tabs { padding:6px 8px; gap:3px; }
+  .calendar { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
+
+/* Aquarium and landing effects */
+.aquarium {
+  position:relative; overflow:hidden; isolation:isolate; min-height:145px; aspect-ratio:2.55; width:100%;
+  border-radius:14px; background-color:#073252;
+  box-shadow:inset 0 3px 0 #afffff77,inset 0 -12px 36px #001328;
+}
+/* Overdraw each cell slightly so a neighbouring row never bleeds into a frame. */
+.aquarium, .skin-thumb {
+  background-image:url("../assets/island/aquariums.webp");
+  background-repeat:no-repeat; background-size:202% 305%;
+  background-position:var(--col) var(--row);
+}
+[data-theme=reef] { --col:.5%; --row:.5%; }
+[data-theme=kelp] { --col:99.5%; --row:.5%; }
+[data-theme=ruins] { --col:.5%; --row:49.7%; }
+[data-theme=moon] { --col:99.5%; --row:49.7%; }
+[data-theme=aurora] { --col:.5%; --row:99.2%; }
+[data-theme=treasure] { --col:99.5%; --row:99.2%; }
+.skin-thumb { display:block; width:100%; aspect-ratio:2.25; border-radius:6px; }
+.aquarium .swimmer { position:absolute; top:var(--lane); left:var(--start); width:23%; height:35%; }
+.swimmer .fish-art { width:100%; height:100%; }
+.aquarium > i { position:absolute; bottom:-10px; width:8px; height:8px; border:1px solid #e0fffa; border-radius:50%; box-shadow:inset 1px 1px 0 white; }
+.empty-tank,.fed { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); color:white; padding:6px 13px; background:#071c30bb; border-radius:9px; }
+.fed { inset:6px 6px auto auto; transform:none; color:#ff96ac; }
+.catch-reveal:not(.common) { position:relative; border-color:var(--tone); box-shadow:0 0 16px color-mix(in srgb,var(--tone) 40%,transparent); }
+.catch-reveal:is(.legendary,.mythical,.secret,.cosmic) {
+  background:radial-gradient(ellipse at 10% 70%,var(--plate),#081e32f7 80%);
+}
+.catch-reveal:is(.secret,.cosmic) strong { color:var(--tone); }
+.catch-stars { position:absolute; inset:0; pointer-events:none; color:var(--tone); }
+.catch-stars i { position:absolute; top:12%; width:10px; aspect-ratio:1; opacity:0; background:currentColor; clip-path:polygon(50% 0,61% 37%,100% 50%,61% 63%,50% 100%,39% 63%,0 50%,39% 37%); }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=low]) .swimmer { animation:cruise var(--pace) ease-in-out var(--delay) infinite; }
+  html:not([data-motion=low]) .foam { animation:wave-drift 4s ease-in-out infinite alternate; }
+  html:not([data-motion=low]) .aquarium > i { animation-name:bubble-rise; animation-duration:5s; animation-iteration-count:infinite; }
+  html:not([data-motion=low]) .catch-stars i { animation-name:catch-twinkle; animation-duration:1.3s; }
+  html:not([data-motion=low]) .catch-reveal:is(.legendary,.mythical,.secret,.cosmic) .landed-art > :is(.fish-art,.fish-effect) {
+    animation:prize-entry .75s ease-out;
+  }
+}
+@keyframes cruise {
+  0%,100% { left:1%; transform:scaleX(-1); }
+  24% { transform:translateY(-12%) scaleX(-1); }
+  48% { left:76%; transform:scaleX(-1); }
+  50% { left:76%; transform:scaleX(1); }
+  74% { transform:translateY(12%) scaleX(1); }
+  98% { left:1%; transform:scaleX(1); }
+}
+@keyframes wave-drift { to { transform:translateX(10px); } }
+@keyframes bubble-rise { from { opacity:0; } 30% { opacity:.65; } to { bottom:100%; transform:translateX(10px); opacity:0; } }
+@keyframes catch-twinkle { 30% { opacity:1; } to { opacity:0; transform:translateY(-48px) rotate(95deg) scale(1.6); } }
+@keyframes prize-entry { from { transform:translateY(12%) scale(.55); } 65% { transform:scale(1.12); } }
+
+/* Match the illustrated mastheads in the bag and the season hall. */
+dialog:has(#islandHub[data-current=home]) { --scene-y:.5%; }
+dialog:has(#islandHub[data-current=tank],#skinMarket,#aquariumPicker) { --scene-y:33.4%; }
+dialog:has(#islandHub[data-current=rewards]) { --scene-y:66.6%; }
+dialog:has(#islandHub[data-current=friends]) { --scene-y:99.5%; }
+dialog:has(#islandHub,#skinMarket,#aquariumPicker) .dialog-head {
+  background:linear-gradient(90deg,#071c30e6,transparent 75%),url("../assets/island/headers.webp") center var(--scene-y) / 101% 405%;
+  min-height:clamp(72px,23vw,125px); text-shadow:0 2px 4px #071727;
+}
+dialog:has(#islandHub,#skinMarket,#aquariumPicker) .dialog-head button { background:#06182ad6; }
+dialog:has(#skinMarket) { width:min(660px,100% - 16px); max-height:calc(var(--app-viewport-height,100dvh) - 16px); }
+#dialogBody:has(#skinMarket) { padding:8px 0 0; }
+#skinMarket .tank-themes { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#skinMarket .tank-themes button { display:flex; padding:5px; }
+#skinMarket .tank-themes small { font-size:12px; }
+@media (max-width:399px) {
+  #skinMarket .tank-themes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-height:510px) {
+  dialog:has(#islandHub,#skinMarket,#aquariumPicker) .dialog-head { min-height:50px; padding:5px 12px; }
+  #skinMarket .aquarium { min-height:0; height:clamp(80px,30dvh,140px); }
+}
+.shop-scene { position:relative; }
+#tankShop {
+  position:absolute; right:10px; top:10px; border:1px solid #6fcdc6;
+  color:white; background:#082939ed; padding:6px 10px; border-radius:9px; font-size:14px;
+}
+#tankShop .icon { color:var(--green); }
+#tankShop:hover { background:var(--deep); }
+@media (max-width:640px), (max-height:510px) {
+  #tankShop { right:5px; top:5px; font-size:12px; padding:4px; }
+  .shop-scene h1 { padding-right:75px; font-size:clamp(17px,5vw,28px); line-height:1.2; }
+}
+@media (max-height:510px) and (max-width:640px), (max-width:340px) {
+  #tankShop span, #tankShop .icon { display:none; }
+  .shop-scene h1 { font-size:clamp(12px,3.65vw,19px); padding-right:42px; }
+}
+
+/* Fish status and species rarity are separate rolls. The six illustrated
+   ribbons have real Thai labels so they also work in a screen reader. */
+.status-banner, .card-facts .status-banner {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; vertical-align:middle;
+  color:#fff; font-size:12px; font-weight:600; line-height:1; white-space:nowrap;
+  text-shadow:0 1px 2px #000,0 0 4px #000,0 0 6px #000;
+  width:96px; height:24px; border-radius:5px;
+  background:radial-gradient(ellipse at center,#031123e6,transparent 70%),
+    #081927 url("../assets/island/status.webp") center var(--stripe) / 100% 600% no-repeat;
+}
+.status-guide { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,198px),1fr)); gap:8px; margin-top:8px; }
+.status-guide > div {
+  display:grid; grid-template-columns:minmax(0,1fr) 106px 38px; align-items:center; gap:5px;
+  border-radius:10px; padding:4px; background:var(--paper); font-size:14px;
+}
+.status-sample { display:grid; grid-template:100% / 100%; height:64px; place-items:center; }
+.status-sample :is(.fish-art,.fish-effect) { width:100%; height:100%; }
+.status-guide > div .status-banner { width:106px; height:27px; }
+.status-guide .status-banner, .detail-list .status-banner { width:120px; height:30px; font-size:14px; }
+@media (max-width:339px) {
+  .status-guide > div { grid-template-columns:minmax(0,1fr) 80px 31px; font-size:12px; }
+  .status-guide > div .status-banner { width:80px; height:20px; font-size:11px; }
+}
+.art-pad > .status-banner { position:absolute; top:3px; right:3px; }
+body[data-page=storage] [data-density=full] .art-pad > .status-banner { display:none; }
+.card-facts .status-banner, .art-pad > .status-banner { width:min(62cqw,96px); height:21px; font-size:11px; }
+.quest-art .status-banner { grid-area:1/1; width:100%; height:19px; align-self:end; z-index:1; font-size:10px; }
+#catchReveal .status-banner { width:83px; height:21px; font-size:11px; }
+@container water (width < 460px) or (height < 230px) {
+  #catchReveal .status-banner { width:68px; height:17px; font-size:10px; }
+}
+@media (max-height:490px) {
+  .detail-list .status-banner { width:86px; height:21px; font-size:11px; }
+}
+
+/* The specimen, tint and highlights share one box and one alpha shape.
+   Colour blending keeps the original scales, fins and eyes legible. */
+.fish-effect {
+  display:grid; position:relative; isolation:isolate; place-items:center;
+  width:86%; height:90%; min-height:0; min-width:0; grid-template:100% / 100%;
+  transition:transform .2s ease;
+}
+.fish-effect .fish-art { width:100%; height:100%; filter:grayscale(.7) contrast(1.12) brightness(1.12) drop-shadow(0 0 2px var(--glow)); }
+.fish-effect::after, .fish-effect > i {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  -webkit-mask:var(--portrait) center / contain no-repeat;
+  mask:var(--portrait) center / contain no-repeat;
+}
+.fish-effect::after { background:var(--spectrum); mix-blend-mode:color; opacity:.94; }
+.fish-effect > i { z-index:1; background:var(--facets); }
+.fish-effect[data-finish="ทอง"] {
+  --glow:#ffb718;
+  --spectrum:linear-gradient(165deg,#ff8500 18%,#ffed57 43%,#ffaf09 53%,#ff6a00 80%);
+  --facets:linear-gradient(155deg,transparent 30%,#ffdc5930 38%,#fff9c177 43%,#ffc61612 48%,#ff900026 66%,transparent 70%);
+}
+.fish-effect[data-finish="มรกต"] {
+  --glow:#28ee96;
+  --spectrum:linear-gradient(145deg,#009c88 20%,#43ff88 43%,#00d986 60%,#008b70 74%);
+  --facets:repeating-linear-gradient(122deg,transparent 0 7%,#9affbb40 7% 8%,#00ff761c 8% 13%);
+}
+.fish-effect[data-finish="เพชร"] {
+  --glow:#a8eaff;
+  --spectrum:linear-gradient(135deg,#287aff 22%,#b4faff 42%,#128aff 54%,#aeffff 66%,#3570ff 75%);
+  --facets:repeating-conic-gradient(from 45deg,#91f5ff33 0 45deg,transparent 45deg 90deg,#ffffff35 90deg 135deg,transparent 135deg 180deg) 50% / 15% 26%;
+}
+.fish-effect[data-finish="คริสตัล"] {
+  --glow:#df89ff;
+  --spectrum:linear-gradient(120deg,#6022ff 19%,#f35dff 42%,#772eff 59%,#ff73ee 76%);
+  --facets:repeating-conic-gradient(from 20deg,#f998ff33 0 60deg,#8a42ff25 60deg 120deg,#fff2ff40 120deg 180deg) 50% / 22% 60%;
+}
+.fish-effect[data-finish="สายรุ้ง"] {
+  --glow:#ffe1ff;
+  --spectrum:linear-gradient(108deg,#ff1977 15%,#ff4d21 26%,#ffe521 37%,#04ff70 46%,#00eaff 55%,#5255ff 65%,#eb38ff 74%,#ff1672 83%);
+  --facets:linear-gradient(170deg,transparent 25%,#ffffff44 42%,transparent 53%);
+}
+.swimmer .fish-effect, .row-art .fish-effect, .landed-art .fish-effect { width:100%; height:100%; }
+.collection-grid .art-pad .fish-effect { max-height:225px; }
+.tank-grid .fish-effect { width:100%; height:62px; }
+.angler-record .fish-effect { height:clamp(55px,18vw,83px); }
+.quest-art .fish-effect { grid-area:1/1; }
+.specimen:hover .fish-effect .fish-art { transform:none; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=low]) .specimen:hover .fish-effect { transform:translateY(-3px) rotate(-3deg); }
+  html:not([data-motion=low]) .fish-effect > i::before {
+    content:""; position:absolute; left:38%; top:38%; width:10%; aspect-ratio:1;
+    background:#fff; clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);
+    animation:prism-star 3.5s ease-out infinite;
+  }
+}
+.status-banner[data-status="สายรุ้ง"] { position:relative; overflow:hidden; isolation:isolate; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=low]) .status-banner[data-status="สายรุ้ง"]::after,
+  html:not([data-motion=low]) .fish-effect[data-finish="สายรุ้ง"] > i::after {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(112deg,transparent 36%,#ff669966 41%,#fff37299 45%,#ffffffef 49%,#64ffe6a6 52%,#9181ff70 56%,transparent 62%) 132% center / 300% 100% no-repeat;
+    animation:prism-sweep 3.5s ease-in-out infinite;
+  }
+  html:not([data-motion=low]) .status-banner[data-status="สายรุ้ง"]::after { z-index:-1; }
+  html:not([data-motion=low]) .status-banner[data-status="สายรุ้ง"]::before {
+    content:""; position:absolute; width:13%; height:53%; top:12%; right:9%; background:white;
+    clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);
+    animation:prism-star 3.5s ease-out infinite;
+  }
+}
+@keyframes prism-sweep {
+  0% { background-position:112% center; }
+  52%,100% { background-position:-12% center; }
+}
+@keyframes prism-star {
+  0%,23%,52%,100% { transform:scale(0); opacity:0; }
+  34% { transform:scale(1.18) rotate(45deg); opacity:1; }
+}

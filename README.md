@@ -39,6 +39,18 @@ Uncaught species appear as black silhouettes using the original transparent WebP
 
 Tap the species count on the dock or in the museum to open progress by location. Completing a water unlocks its title, including on older saves. Tap an unlocked title to wear it or remove it. Titles and the single pin follow the save.
 
+Use **วางแผนล่า** in a guide entry to compare rod and lure pairs for the next fresh cast. It shows the highest encounter chance, the best chance per unit of bait in regular waters, and the best compatible pair you own. If none of your pairs can reach the species, it quotes the smallest additional purchase. Open the fitting room to confirm a purchase or equipment change. A pinned target stays accessible on the dock even when the preview grid is hidden.
+
+**วิธีตกปลา → สถานะปลา** compares six finishes on the same specimen. The banner and the portrait show the status rolled for a catch. Gold, emerald, diamond, crystal and rainbow use the original portrait as a mask. Low motion or the system reduced-motion setting keeps the colours and stops the glints. The museum tracks the highest status per species, even after automatic sales. For older saves the game recovers known statuses from stored fish, recent catches and the weight record. Sold specimens with no surviving record cannot be reconstructed.
+
+## Island, aquarium and friends
+
+Open **เกาะฉัน** on the dock. Upgrade the house, pier and garden for cosmetic changes. The aquarium can display up to six different discovered species without taking fish from storage. Feeding is free once per Bangkok day. Use **ร้านสกินตู้ปลา** in the tank or the tackle shop to preview backgrounds. Reef is free. Kelp, ruins and treasure cost 750, 4,500 and 25,000 G respectively. Buy once and switch between owned themes for free.
+
+Claim daily gold in **รางวัล** before midnight Bangkok time. Consecutive days 7 and 30 unlock permanent moon and aurora themes. The calendar repeats after 30 days. Missing a day resets the streak and keeps unlocked themes. Collection and catch milestones use existing progress and pay once each. These rewards, island levels and aquarium choices travel with the save.
+
+**เพื่อน** uses the ranking Worker and the same browser-specific guest identity as the leaderboard. Accounts on one browser share that friend list. Sharing is opt-in. Create a code, exchange it with a friend, then accept the invitation. Pending requests show names and avatars. Accepted friends can visit the last shared island and aquarium and compare server-verified season results. Tap **อัปเดตเกาะที่แชร์** to publish changes. Disabling sharing removes the code, shared snapshot, invitations and friendships, keeping local progress and scores. The Worker creates the `islands` and `friendships` tables in the existing ranking Durable Object. Offline play supports all local island features.
+
 ## Weather and companions
 
 The scene runs on Bangkok time. Day starts at 06:00 and night at 18:00. The forecast changes every 30 minutes across regular waters. Tap the weather beside the location to view four slots and the companion album. Rain, fog, storms and the full moon each have a different companion. A fresh cast during one of these conditions has a 1 in 8 chance of bringing that companion home with a successful catch. A retry keeps the roll. Clear skies and the Forbidden Sea have no companion roll. Choose any discovered companion to swim by the float. Companions have a separate collection and leave the 597 species, their odds, inventory and rank payouts unchanged. Low motion and the system reduced-motion preference stop the new animation.
@@ -340,7 +352,7 @@ Large cloud snapshots (64 KiB or more) use gzip and base64 with the prefix `cc-g
 
 ## Tests
 
-Run `node scripts/test-waters.mjs` for guide probabilities, weather, titles, retries and cloud compression. `node scripts/test-online.mjs` includes replay-verified shared raids, late submissions and rollover.
+Run `node scripts/test-waters.mjs` for guide probabilities, weather, titles, retries and cloud compression. Run `node scripts/test-island.mjs` for hunt plans, check-ins, cosmetic ownership and reward receipts. `node scripts/test-online.mjs` covers friend permissions and season scores as well as replay-verified shared raids, late submissions and rollover.
 
 GitHub Actions validates the static build and starts browser tests for pull requests and pushes to `main`. The Chromium suite exercises casts, retries, sales, saved games, sound and tournament progress. Layout checks run in Chromium, Firefox and WebKit across 30 viewport sizes, including rotated phones, small tablets and ultrawide displays.
 

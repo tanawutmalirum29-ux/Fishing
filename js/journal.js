@@ -1,4 +1,4 @@
-import { equipped, rods } from "./equipment.js";
+import { castBaitCost, equipped, lures, rods } from "./equipment.js";
 import { fishAt, fishingPool, locationList, waterById } from "./locations.js";
 import { riftWater } from "./rift.js";
 import { companionIds, BOSS_HP, bossAwards } from "./waters.js";
@@ -49,4 +49,30 @@ export function compareRods(species,tackle,buff,boosts) {
     const chances = speciesChances(fishingPool(species.location,rod,lure,buff,boosts));
     return {rod,owned:tackle.ownedRods.includes(rod.id),count:chances.size,chance:chances.get(species.name)||0};
   }).sort((a,b) => a.rod.price-b.rod.price);
+}
+
+// Compare fresh draws only. Retrying keeps the same fish. A rift cast costs
+// one attempt regardless of rod, so there is no bait-efficiency ranking there.
+export function targetPlans(fish,tackle,buff,boosts) {
+  const rift = fish.location === riftWater.id;
+  const options = [];
+  for (const model of rods) {
+    const {rod} = equipped({...tackle,rod:model.id});
+    for (const lure of lures) {
+      const pool = fishingPool(fish.location,rod,lure,buff,boosts);
+      const chance = speciesChances(pool).get(fish.name);
+      if (!chance) continue;
+      const bait = rift ? 0 : castBaitCost(rod);
+      const cost = (tackle.ownedRods.includes(rod.id) ? 0 : rod.price)
+        + (tackle.ownedLures.includes(lure.id) ? 0 : lure.price);
+      options.push({rod,lure,chance,bait,cost});
+    }
+  }
+  const best = (a,b) => b.chance-a.chance || a.cost-b.cost || a.bait-b.bait;
+  options.sort(best);
+  const highest = options[0];
+  const owned = options.find(item => !item.cost);
+  const cheapest = options.reduce((a,b) => !a || b.cost < a.cost ? b : a,undefined);
+  const efficient = rift ? null : options.sort((a,b) => b.chance/b.bait - a.chance/a.bait || best(a,b))[0];
+  return {highest,owned,cheapest,efficient};
 }

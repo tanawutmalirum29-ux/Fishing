@@ -2,13 +2,14 @@ import { card, esc, icon, num, rarityOptions } from "./art.js";
 import { syncStyledSelect } from "./controls.js";
 import { equipped, gearImage } from "./equipment.js";
 import { activeBoosts } from "./items.js";
-import { collectionAt, compareRods, hasCaught, oddsText, speciesChances, titleOf, waters } from "./journal.js";
+import { visitWater } from "../game.js";
+import { collectionAt, targetPlans, compareRods, hasCaught, oddsText, speciesChances, titleOf, waters } from "./journal.js";
 import { activeBuff, compareGuideFish, fishAt, fishingPool, speciesByName, waterById } from "./locations.js";
 import { rankNow } from "./online.js";
-import { riftWater } from "./rift.js";
+import { riftOpen, riftWater } from "./rift.js";
 import { changeSave, game } from "./save.js";
 import { showFitting } from "./shop.js";
-import { horizontalPanel, panel, showFish, toast } from "./ui.js";
+import { closePanel, horizontalPanel, panel, showFish, toast } from "./ui.js";
 
 // The dialog is shared. Keep updates scoped to its current mounted content.
 let liveGuide;
@@ -24,7 +25,7 @@ function watchOdds(root,location,render) {
     const buff = active?.water.id === location ? active : null;
     const boosts = activeBoosts(game.bag);
     const key = [buff?.round,...boosts,game.tackle.rod,game.tackle.lure,
-      JSON.stringify(game.tackle.skinByRod),game.pinnedFish,game.totalCasts.value].join("/");
+      JSON.stringify(game.tackle.skinByRod),game.tackle.ownedRods,game.tackle.ownedLures,game.pinnedFish,game.totalCasts.value].join("/");
     if (previous === key) return;
     previous = key;
     render(buff,boosts);
@@ -82,12 +83,13 @@ export function guideDetail(name,back = null) {
   const body = showFish(fish,back,{closeReturnsToBack:true});
   const section = document.createElement("section");
   section.className = "guide-tip";
-  section.innerHTML = `<div class="tip-head"><strong>โอกาสเจอต่อครั้ง</strong>
+  section.innerHTML = `<div class="tip-head"><button class="soft-btn" id="targetPlan">${icon("bullseye")} วางแผนล่า</button>
       <button type="button" id="pinFish" class="soft-btn"></button></div>
     <div id="rodPreview"></div>
     <div class="tip-summary" aria-live="polite"></div>
     <button type="button" class="primary-btn" id="fitGuideRod"></button>`;
   body.append(section);
+  section.querySelector("#targetPlan").onclick = () => hunt(fish,() => guideDetail(name,back));
   const pin = section.querySelector("#pinFish");
   const preview = section.querySelector("#rodPreview");
   const fit = section.querySelector("#fitGuideRod");
@@ -111,7 +113,7 @@ export function guideDetail(name,back = null) {
       </button>`).join("");
     const advice = !recommended ? "ไม่มีโอกาสช่วงนี้ · รอให้บัพหมด" : !active.chance
       ? "แนะนำคัน" + recommended.rod.name : "พบได้ " + active.count + " จาก " + fishAt(fish.location).length + " ชนิด";
-    section.querySelector(".tip-summary").innerHTML = `<div><b>${esc(oddsText(active.chance))}</b> · ${esc(advice)}</div>
+    section.querySelector(".tip-summary").innerHTML = `<div><b>${esc(oddsText(active.chance))}</b> ต่อครั้ง · ${esc(advice)}</div>
       <small>${active === current ? "ใช้อยู่" : "ทดลอง"} · ${esc(conditions)}</small>`;
     fit.hidden = !recommended;
     const choice = active.chance ? active : recommended;
@@ -178,4 +180,47 @@ export async function wearTitle(button,id) {
     }
   } catch { toast("บันทึกฉายาไม่สำเร็จ"); }
   finally { button.disabled = false; }
+}
+
+function hunt(fish,back) {
+  const rift = fish.location === riftWater.id;
+  const water = waterById(fish.location);
+  const body = panel("ล่า" + fish.name,`<section id="hunt">
+    <p id="huntWater"></p><div id="huntChoices"></div>
+    <p>โอกาสเจอก่อนเย่อต่อการเหวี่ยงใหม่${rift ? " · ใช้ 1 โอกาสในรอบ" : " · ประหยัดเหยื่อเทียบจากโอกาสเจอหารด้วยเหยื่อที่ใช้"}</p>
+    <button class="primary-btn" id="goHunt">${icon("map")} ${rift ? "ไปยังทางเข้า" : "ไปตกที่"}${esc(water.name)}</button>
+    </section>`,{back});
+  const root = body.querySelector("#hunt");
+  root.querySelector("#goHunt").onclick = () => {
+    closePanel();
+    if (rift && !riftOpen(game.rift)) location.hash = "tournament";
+    else visitWater(fish.location);
+  };
+  watchOdds(root,fish.location,(buff,boosts) => {
+    const plans = targetPlans(fish,game.tackle,buff,boosts);
+    root.querySelector("#huntWater").textContent = [water.name,rift ? "ใช้ตั๋วเข้ารอบ" :
+      buff ? "บัพ Lv." + buff.level : "ไม่มีบัพ",boosts.length ? "น้ำยา " + boosts.length + " ชนิด" : ""].filter(Boolean).join(" · ");
+    const choices = root.querySelector("#huntChoices");
+    const labels = {owned:"ดีที่สุดที่มี",cheapest:"ซื้อเพิ่มน้อยที่สุด",highest:"โอกาสสูงสุด",efficient:"ประหยัดเหยื่อที่สุด"};
+    const keys = [plans.owned ? "owned" : "cheapest","highest",...(rift ? [] : ["efficient"])];
+    // One card can win more than one comparison.
+    const cards = keys.filter((key,i) => keys.findIndex(k => plans[k] === plans[key]) === i);
+    choices.innerHTML = !plans.highest ? "<p>บัพปัจจุบันทำให้เจอปลานี้ไม่ได้ ลองอีกครั้งเมื่อบัพหมด</p>" :
+      (plans.owned ? "" : "<p>ยังไม่มีชุดที่ตกได้ ลองเปรียบเทียบก่อนซื้อ</p>") + cards.map(key => {
+      const plan = plans[key];
+      const {rod,lure,cost,bait,chance} = plan;
+      const titles = keys.filter(k => plans[k] === plan).map(k => labels[k]);
+      const worn = rod.id === game.tackle.rod && lure.id === game.tackle.lure;
+      return `<button data-plan="${key}">
+        <img src="${gearImage("rod",rod.id)}" alt=""><img src="${gearImage("lure",lure.id)}" alt="">
+        <span><b>${titles.join(" · ")}</b>
+          <span>${esc(rod.name)} + ${esc(lure.name)} · ${esc(oddsText(chance))}</span>
+          <small>${bait ? bait+" เหยื่อ · " : ""}${worn ? "ใช้อยู่" : "ลองจัดชุด"}${cost ? " · ซื้อเพิ่ม "+num(cost)+" G" : ""} ›</small>
+        </span></button>`;
+    }).join("");
+    choices.onclick = event => {
+      const plan = plans[event.target.closest("[data-plan]")?.dataset.plan];
+      if (plan) showFitting("rod",plan.rod.id,fish.location,null,{lure:plan.lure.id,back:() => hunt(fish,back)});
+    };
+  });
 }

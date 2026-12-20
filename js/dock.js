@@ -1,7 +1,7 @@
 import { POTION_MINUTES } from "./items.js";
-import { deadPricePercent } from "./fish-rules.js";
+import { deadPricePercent, fishStatuses } from "./fish-rules.js";
 import { sound } from "./audio.js";
-import { esc, fishArt, icon, num } from "./art.js";
+import { esc, fishArt, statusBanner, icon, num } from "./art.js";
 import { buffSchedule, fishAt, locationList, rarities, sceneUrl, speciesByName, waterById } from "./locations.js";
 import { questFishName } from "./quest/questData.js";
 import { quests, reroll, rerollRemaining } from "./progression.js";
@@ -10,6 +10,7 @@ import { closePanel, horizontalPanel, panel } from "./ui.js";
 
 const $ = id => document.getElementById(id);
 export function showHelp() {
+  const sample = game.recentCatches[0] || game.inventory[0] || {name:"ปลานิล"};
   panel("วิธีตกปลา", `<ol class="how-to">
     <li><b>เลือกจุดตกปลา</b><p>แตะ “เปลี่ยนจุด” เพื่อเลือกแหล่งน้ำ แต่ละแห่งมีปลาให้ค้นพบต่างกัน</p></li>
     <li><b>เหวี่ยงเบ็ดแล้วรอทุ่นจม</b><p>กดปุ่มเหวี่ยงเบ็ดหรือ Space ใช้เหยื่อกินตามคันเบ็ด (ทั่วไป 1 ชิ้น สายฟาร์ม 2–5 ชิ้น) ปลาหลุดแล้วลองตัวเดิมได้ด้วยเหยื่อ 5 ชิ้น</p></li>
@@ -18,8 +19,13 @@ export function showHelp() {
     <li><b>อ่านอาการปลา</b><p>สายพุ่งกระชากต้องรีบผ่อน สายพละกำลังให้รอช่วงอ่อนแรง สายเจ้าเล่ห์จะแกล้งนิ่งก่อนพุ่ง ส่วนบอสจะสลับท่าและดิ้นแรงขึ้นเมื่อใกล้ฝั่ง ดูสายของปลาแต่ละชนิดได้ในคู่มือปลา</p></li>
     <li><b>Perfect Counter</b><p>เมื่อคันเบ็ดสั่นและขึ้นคำว่า “ปล่อย!” ให้ปล่อยปุ่ม รอจนปลาหยุดพุ่งแล้วกดดึงทันทีเพื่อรับโบนัสความคืบหน้า และ XP จากปลาตัวนั้น +5% ต่อครั้ง (สูงสุด +30% เมื่อจับได้)</p></li>
     <li><b>เลือกคันเบ็ดให้เหมาะกับปลา</b><p>พลังช่วยดึงเร็วขึ้น ความยืดหยุ่นช่วยซับแรงกระชากและลดการเสียเลือด ความทนช่วยยืดเวลาก่อนสายขาด และรอกช่วยคุมแรงดึงกับผ่อนสาย ดูค่าที่หน้า “ลองจัดชุด” ซื้อของแต่งได้ที่ร้าน ใช้ได้ทุกคันทีละ 1 ชิ้น เลือกสายถนอมปลาเพื่อลดการเสียเลือด ไกด์นำสายเพื่อขยายแถบเขียว หรือรอกกำลังเพื่อดึงเร็วขึ้น</p></li>
+    <li><b>สถานะปลา</b><p>ตัวคูณน้ำหนักจากน้ำหนักธรรมดา สถานะสุ่มแยกจากระดับความหายาก</p>
+      <div class="status-guide">${fishStatuses.map(([name,factor]) => `<div>
+        <span class="status-sample">${fishArt({...sample,status:name},true)}</span>
+        ${statusBanner(name)}<span>×${factor}</span></div>`).join("")}</div></li>
     <li><b>ค้นพบปลาใหม่</b><p>เงาดำคือปลาที่ยังไม่เคยจับ แตะดูรางวัลครั้งแรกได้ในคู่มือ เมื่อจับสำเร็จจะเห็นภาพสีพร้อมป้าย NEW และได้รับเงินตามความหายากทันที ชนิดละหนึ่งครั้ง แม้เปิดขายอัตโนมัติ</p></li>
-    <li><b>ตามหาปลาและฉายา</b><p>เปอร์เซ็นต์ในคู่มือคือโอกาสเจอก่อนเย่อด้วยชุดที่สวมอยู่ ✓ คือเคยจับแล้ว ★ คือหมุดที่ติดตาม แตะรูปเพื่อเทียบคันเบ็ดและปักหมุด แตะจำนวนชนิดที่ท่าหรือพิพิธภัณฑ์เพื่อเลือกฉายาเมื่อสะสมครบ</p></li>
+    <li><b>ตามหาปลาและฉายา</b><p>เปอร์เซ็นต์ในคู่มือคือโอกาสเจอก่อนเย่อด้วยชุดที่สวมอยู่ ✓ คือเคยจับแล้ว ★ คือหมุดที่ติดตาม แตะรูปเพื่อเทียบคันเบ็ดและปักหมุด เลือก “วางแผนล่า” เพื่อเทียบชุดที่มี ชุดโอกาสสูงสุด และชุดประหยัดเหยื่อ แตะจำนวนชนิดที่ท่าหรือพิพิธภัณฑ์เพื่อเลือกฉายาเมื่อสะสมครบ</p></li>
+    <li><b>เกาะฉัน</b><p>แตะปุ่มรูปต้นไม้เพื่ออัปเกรดบ้าน ท่าเรือ และสวน จัดตู้ปลาจากพิพิธภัณฑ์ เช็กอินทุกวัน และรับรางวัลสะสม เปิดแชร์ในหน้าเพื่อนเพื่อเยี่ยมเกาะกันและแข่งคะแนนฤดูกาล</p></li>
     <li><b>อากาศและคู่หู</b><p>แตะสภาพอากาศในฉากเพื่อดูพยากรณ์และเลือกคู่หู กลางวันเริ่ม 06:00 น. กลางคืนเริ่ม 18:00 น. ตามเวลาไทย</p></li>
     <li><b>World Boss</b><p>เปิดหน้าแข่งขันเพื่อดูบอสประจำชั่วโมง ทุกคนที่จับปลาสำเร็จออนไลน์ในแหล่งน้ำปกติช่วยลด HP บอสได้ เมื่อชนะให้เปิดหน้าบอสเพื่อเลือกใช้ของตกแต่ง</p></li>
     <li><b>เก็บปลาหรือขาย</b><p>ปลาที่จับได้จะเข้าคลังและบันทึกในพิพิธภัณฑ์ นำเงินจากการขายปลาไปซื้อคันเบ็ด เหยื่อล่อ หรือเหยื่อกินในร้านค้า</p></li>
@@ -79,7 +85,7 @@ function questCard(q) {
   else if (q.rarity) art = fishArt(fishAt("river").find(f => f.rarity === tier) || {},true,game.museum);
   else if (q.status) art = fishArt({name:"ปลากระดี่",status:q.status},true,game.museum);
   return `<article class="quest-item ${tone}">
-    <div class="quest-art">${art}</div>
+    <div class="quest-art">${art}${q.status ? statusBanner(q.status) : ""}</div>
     <div class="quest-goal">
       <span>${icon("geo-alt")} ${location ? waterById(location).name : "ทุกแหล่งน้ำ"}</span>
       <h3>${title}</h3>

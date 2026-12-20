@@ -67,6 +67,9 @@ if (["localhost","127.0.0.1"].includes(new URL(base).hostname)) {
   assert.equal(board.place,0);
   assert.equal(board.season.rp,0);
   assert.ok(board.board.every(p => !p.self));
+  const profile = await (await post("friends",{key,op:"publish",name:"ตัวอย่าง"})).json();
+  assert.match(profile.code,/^[A-F0-9]{12}$/);
+  assert.deepEqual(await (await post("friends",{key,op:"disable"})).json(),{code:null});
   const cast = await post("cast",{key,water:"river",rod:"bamboo",lure:"wood",mod:"shell"});
   assert.equal(cast.status,200);
   const {ticket} = await cast.json();

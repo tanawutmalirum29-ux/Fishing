@@ -87,12 +87,21 @@ for (const species of speciesByName.values()) {
   assert.doesNotMatch(portrait,/silhouette/);
   assert.equal(portrait.match(/src="[^"]+"/)[0],shadow.match(/src="[^"]+"/)[0]);
   const repeat = save.recordCatch(album,{...fish,status:"ทอง",hp:100,weight:species.maxWeight*1.4});
+  assert.equal(album.museum[fish.name].bestStatus,"ทอง");
   assert.ok(!repeat.first && repeat.record && !isNewCatch(album,fish));
   assert.equal(repeat.discoveryGold,0);
   assert.equal(album.money,before+result.discoveryGold);
 }
 assert.equal(album.money,754950);
 console.log("PASS",speciesByName.size,"first catches, silhouette sources and repeat catches",album.money,"G");
+const rainbow = {...speciesByName.get("ปลานิล"),weight:10,status:"สายรุ้ง",hp:100};
+assert.doesNotMatch(fishArt(rainbow,true,{}),/fish-effect/);
+album.autoSell = {enabled:true,maxRarity:"cosmic"};
+const kept = album.inventory.length;
+assert.ok(save.recordCatch(album,rainbow).autoSale>0);
+save.recordCatch(album,{...rainbow,status:"ธรรมดา"});
+assert.equal(album.museum[rainbow.name].bestStatus,"สายรุ้ง");
+assert.equal(album.inventory.length,kept);
 await save.configureAutoSell({enabled:true,maxRarity:"cosmic"});
 const ticket = {companion:"mist",gear:{rod:"bamboo",lure:"wood",mod:"standard"},
   fish:{name:"ปลานิล",rarity:"common",status:"ธรรมดา",weight:25,location:"river",barSpeed:201}};
