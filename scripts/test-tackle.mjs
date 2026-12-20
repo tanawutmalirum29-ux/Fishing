@@ -1,6 +1,8 @@
+import { rodEconomy } from "./rod-economy.mjs";
 import assert from "node:assert/strict";
 import { BAIT_INTERVAL, MIN_BAIT_INTERVAL, baitRefillInterval, baitLimit, readTackle, settleBait, catalog, rods, lures, castBaitCost } from "../js/equipment.js";
 import { priceOf } from "../js/economy.js";
+import { publicCatch } from "../js/profiles.js";
 import { fishStatuses, maximumBaseWeight, maxCatchWeightByStatus } from "../js/fish-rules.js";
 import { locationList, fishingPool, drawFish, rarityKeys, fishingOdds, displayOdds, simulationBuff, activeBuff, buffSchedule, buffTierForRound, BUFF_ROUND_MS, BUFF_ACTIVE_MS } from "../js/locations.js";
 
@@ -27,10 +29,10 @@ assert.equal(save.game.tackle.rod, "fiber");
 assert.equal(save.game.tackle.lure, "silver");
 assert.deepEqual(await save.purchaseLoadout(selection, 15000), {ok:true,cost:0});
 assert.equal(save.game.money, 85000);
-assert.deepEqual(await save.purchaseLoadout({rod:"carbon",lure:"silver"}, 50000), {ok:true,cost:50000});
-assert.equal(save.game.money, 35000);
-assert.deepEqual(await save.purchaseLoadout({rod:"titanium",lure:"gold"}, 280000), {ok:false,cost:0});
-assert.equal(save.game.money, 35000);
+assert.deepEqual(await save.purchaseLoadout({rod:"carbon",lure:"silver"}, 45000), {ok:true,cost:45000});
+assert.equal(save.game.money, 40000);
+assert.deepEqual(await save.purchaseLoadout({rod:"titanium",lure:"gold"}, 230000), {ok:false,cost:0});
+assert.equal(save.game.money, 40000);
 assert.ok(!save.game.tackle.ownedLures.includes("gold"));
 assert.equal(save.game.tackle.rod, "carbon");
 assert.deepEqual(await save.purchaseLoadout({rod:"invalid",lure:"wood"}, 0), {ok:false,cost:0});
@@ -41,7 +43,7 @@ assert.equal(await save.buyItem("mod","guide"), true);
 assert.equal(await save.buyItem("mod","guide"), false);
 assert.deepEqual(await save.purchaseLoadout({...selection,mod:"cushion"},2499), {ok:false,cost:0});
 assert.deepEqual(await save.purchaseLoadout({...selection,mod:"cushion"},2500), {ok:true,cost:2500});
-assert.equal(save.game.money,28000);
+assert.equal(save.game.money,33000);
 const injured = await save.beginCast("river");
 assert.equal(injured.fish.hp,100);
 assert.equal(injured.mod.id,"cushion");
@@ -199,16 +201,16 @@ assert.equal(await save.claimEmergencyBait(), false);
 
 let seed = 37;
 const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
-const multipliers = { "ธรรมดา": 5, "ทอง": 7, "มรกต": 10, "เพชร": 14, "คริสตัล": 19, "สายรุ้ง": 25 };
+const multipliers = { "ธรรมดา": 1, "ทอง": 1.4, "มรกต": 2, "เพชร": 2.8, "คริสตัล": 3.8, "สายรุ้ง": 5 };
 assert.deepEqual(Object.fromEntries(fishStatuses.map(([status, multiplier]) => [status, multiplier])), multipliers);
 assert.deepEqual(fishStatuses.map(row => row[2]), [80, 6, 5, 3.999, 1, 0.001]);
 assert.equal(maximumBaseWeight, 6666);
-assert.deepEqual(Object.values(maxCatchWeightByStatus), [33330, 46662, 66660, 93324, 126654, 166650]);
+assert.deepEqual(Object.values(maxCatchWeightByStatus), [6666, 9332.4, 13332, 18664.8, 25330.8, 33330]);
 const expectedRodRanges = {
-  bamboo: [0, 500], fiber: [0, 2000], carbon: [0, 5000], titanium: [0, 15000],
-  dragon: [0, 33330], abyss: [0, 66660], celestial: [0, 126654], cosmic: [0, 166650],
-  hunter: [100, 5000], titan: [500, 15000], leviathan: [1500, 33330], sovereign: [3000, 66660],
-  jade: [0, 1100], phoenix: [0, 9500]
+  bamboo: [0, 100], fiber: [0, 400], carbon: [0, 1000], titanium: [0, 3000],
+  dragon: [0, 6666], abyss: [0, 13332], celestial: [0, 25330.8], cosmic: [0, 33330],
+  hunter: [20, 1000], titan: [100, 3000], leviathan: [300, 6666], sovereign: [600, 13332],
+  jade: [0, 220], phoenix: [0, 1900]
 };
 assert.deepEqual(Object.fromEntries(rods.map(rod => [rod.id, [rod.min, rod.max]])), expectedRodRanges);
 assert.deepEqual(rods.map(castBaitCost), [1,1,1,1,1,1,1,1,2,3,4,5,1,1]);
@@ -224,6 +226,22 @@ for (let i=1; i<catalog.lure.length; i++) {
   assert.ok(next.effect ? !prev.effect || prev.price <= next.price : !prev.effect && prev.luck <= next.luck, next.id);
 }
 const cosmicRod = rods.find(rod => rod.id === "cosmic");
+// The old normal catch remains displayable and sellable at its original rate.
+const historical = {name:"ปลาน้ำแข็งจิ๋ว",status:"ธรรมดา",weight:4};
+assert.deepEqual(publicCatch(historical),historical);
+assert.equal(publicCatch({...historical,weightVersion:2}),null);
+assert.equal(priceOf(historical),6 * 4 ** .85);
+assert.equal(priceOf({...historical,weightVersion:2,weight:.8}),30 * .8 ** .85);
+const ice = fishingPool("frostlake",rods[0],lures[0],null);
+const index = ice.pairs.findIndex(p=>p.fish.name === historical.name && p.status === "ธรรมดา");
+assert.ok(index >= 0);
+const start = index ? ice.pairs[index-1].cumulative : 0;
+for (const [quantile,expected] of [[0,.2],[.5,.5],[1-Number.EPSILON,.8]]) {
+  const draws = [(start+ice.pairs[index].cumulative)/2/ice.total, quantile];
+  const fish = drawFish(ice,()=>draws.shift());
+  assert.equal(fish.weight,expected);
+  assert.equal(fish.weightVersion,2);
+}
 // Exercise every status at the actual upper endpoint in each map, rather than
 // depending on a random draw to find the very rare rainbow state.
 for (const water of locationList) {
@@ -237,7 +255,8 @@ for (const water of locationList) {
     const draws = [ticket, 1 - Number.EPSILON];
     const caught = drawFish(pool, () => draws.shift());
     assert.equal(caught.status, status);
-    assert.equal(caught.weight, maximumBaseWeight * multiplier);
+    assert.equal(caught.weightVersion, 2);
+    assert.equal(caught.weight, Number((maximumBaseWeight * multiplier).toFixed(2)));
   }
 }
 let combinations = 0;
@@ -290,28 +309,10 @@ for (const {id} of locationList) for (const lure of lures) for (let level=0;leve
     balanceCases++;
   }
 }
-// Deterministic conditional midpoint quadrature, not a lucky Monte Carlo run.
-// The farming advantage is measured per purchased bait (not just per catch).
-function netPerBait(rod) {
-  let net=0;
-  for (const {id} of locationList) {
-    const pool=fishingPool(id,rod,lures[0],null);
-    let previous=0,sales=0;
-    for (const pair of pool.pairs) {
-      const mass=pair.cumulative-previous;
-      const ticket=(previous+mass/2)/pool.total;
-      previous=pair.cumulative;
-      for(let i=0;i<16;i++){
-        const draws=[ticket,(i+.5)/16];
-        sales+=mass*priceOf(drawFish(pool,()=>draws.shift()))/16;
-      }
-    }
-    net+=sales/pool.total/castBaitCost(rod)-100;
-  }
-  return net/locationList.length;
-}
+// Compare net income per paid bait using the same quadrature as the report.
 for (const [standard,farm] of pairedRods) {
-  const ratio=netPerBait(farm)/netPerBait(standard);
+  assert.equal(standard.price,farm.price);
+  const ratio=rodEconomy(farm).netPerBait/rodEconomy(standard).netPerBait;
   assert.ok(ratio>1 && ratio<2.5, farm.id+" net per bait ratio "+ratio);
   console.log(standard.id,farm.id,"net per bait ratio",ratio.toFixed(2));
 }
@@ -379,7 +380,7 @@ assert.deepEqual(finish.fish,attempt.fish);
 assert.equal(await save.finishCast(attempt.id, () => ++progress),null);
 assert.equal(save.game.totalCasts.value,before+1);
 assert.equal(progress,1);
-assert.equal((await save.beginCast(water,attempt.fish)).error,attempt.fish.weight>500?"range":"stale");
+assert.equal((await save.beginCast(water,attempt.fish)).error,attempt.fish.weight>100?"range":"stale");
 // Specialist charges are paid once, insufficient bait cannot create a cast,
 // switching back to an owned standard rod still permits a one-bait cast.
 await save.changeSave(s=>{
@@ -395,7 +396,7 @@ const farmAttempt=await save.beginCast("river");
 assert.equal(farmAttempt.cost,5);
 assert.equal(farmAttempt.snapshot.baitCost,5);
 assert.equal(stock(),5);
-assert.ok(farmAttempt.fish.weight>=3000 && farmAttempt.fish.weight<=66660);
+assert.ok(farmAttempt.fish.weight>=600 && farmAttempt.fish.weight<=13332);
 assert.equal(await save.escapeCast(farmAttempt.id),true);
 const farmRetry=await save.beginCast("river",farmAttempt.fish);
 assert.equal(farmRetry.cost,5);

@@ -378,6 +378,31 @@ await asyncCheck("rift active receipts survive reloads and cannot duplicate catc
   assert.equal(results.find(Boolean).rank,null);
 });
 
+await asyncCheck("pre-update rift fight, retry and sale retain the paid weight and old price",async()=>{
+  await reset(readyRift);
+  await save.openRift();
+  await save.beginCast("rift");
+  const legacy = JSON.parse(localStorage.getItem("gameData"));
+  const {fish,rod} = legacy.rift.attempt;
+  delete fish.weightVersion;
+  Object.assign(fish,{name:"ซีลาแคนท์โอปอลจักรวาล",rarity:"cosmic",status:"สายรุ้ง",weight:65000});
+  rod.max = 166650;
+  localStorage.setItem("gameData",JSON.stringify(legacy));
+  const resumed = await other.beginCast("rift");
+  assert.equal(resumed.id,legacy.rift.attempt.id);
+  assert.equal(resumed.fish.weight,65000);
+  assert.equal(other.game.rift.left,9);
+  await other.escapeCast(resumed.id,92);
+  const retry = await save.beginCast("rift",{...resumed.fish,hp:92});
+  assert.equal(retry.rod.max,166650);
+  assert.equal(save.game.rift.left,8);
+  assert.ok(await other.finishCast(retry.id));
+  const stored = other.game.inventory.at(-1);
+  assert.equal(stored.weight,65000);
+  assert.equal((await save.sellFish([stored.id])).earnings,5 * 65000 ** .85);
+  assert.equal((await save.beginCast("rift")).fish.weightVersion,2);
+});
+
 await asyncCheck("partial rift saves preserve paid chances and discard unusable receipts",async()=>{
   await reset(readyRift);
   await save.openRift();

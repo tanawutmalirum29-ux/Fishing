@@ -112,7 +112,7 @@ await save.changeSave(s => { s.museum = {}; });
 assert.equal(await save.claimExpeditionReward(1),false);
 assert.equal(await save.savePlayerProfile("ชาวประมง","turtle"),false);
 for (const [i,fish] of expeditionFish.entries()) {
-  await save.changeSave(s => save.recordCatch(s,{ ...fish, weight:fish.minWeight*5, status:"ธรรมดา" }));
+  await save.changeSave(s => save.recordCatch(s,{ ...fish, weight:fish.minWeight, status:"ธรรมดา" }));
   assert.equal(discoveries(save.game.museum),i+1);
   if (![1,3,6].includes(i+1)) continue;
   const before = save.game.money;

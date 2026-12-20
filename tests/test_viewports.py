@@ -119,6 +119,47 @@ class ScreenLayouts(unittest.TestCase):
         }""", selectors)
         self.assertEqual(issues, [])
 
+    def test_fish_details_and_profile_fit_without_scrolling(self):
+        page = self.page
+        page.goto(self.url)
+        expect(page.locator("#actionButton")).to_be_enabled()
+        page.evaluate("document.fonts.ready")
+
+        def check(*buttons):
+            for width, height in VIEWPORTS + [(1280, 747), (1024, 588)]:
+                with self.subTest(width=width, height=height, controls=buttons):
+                    self.resize(width, height)
+                    self.assert_fits(("#dialogClose", *buttons))
+                    self.assertEqual(page.evaluate("""() => {
+                      const nodes = document.querySelectorAll('#clubDialog, #dialogBody, .fish-facts, .guide-tip, .player-summary, .player-options');
+                      return [...nodes].filter(el => el.scrollHeight > el.clientHeight + 1 ||
+                        el.scrollWidth > el.clientWidth + 1 || el.scrollTop > 0).map(el => [
+                        el.id || el.className, el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+                    }"""), [])
+
+        page.evaluate("""async () => {
+          const {changeSave} = await import('./js/save.js');
+          await changeSave(s => {
+            s.tackle.ownedRods.push('sovereign');
+            s.tackle.rod = 'sovereign';
+            s.tackle.ownedLures.push('mutant');
+            s.tackle.lure = 'mutant';
+            s.museum['ปลาน้ำแข็งจิ๋ว'] = {count:311,heaviest:4,lastCaught:'2026-12-18'};
+            s.heaviestFish.value = {name:'อสูรผู้ยิ่งใหญ่แห่งหลุมดำใต้สมุทร',weight:166650};
+          });
+          (await import('./js/guide.js')).guideDetail('ปลาน้ำแข็งจิ๋ว');
+        }""")
+        expect(page.locator(".fish-facts")).to_contain_text("0.2–0.8 กก.")
+        expect(page.locator(".tip-summary b")).to_have_text("0%")
+        check("#pinFish", "#rodPreview button", "#fitGuideRod")
+        page.locator("#dialogClose").click()
+        page.locator("#profileButton").click()
+        check("#editProfile", "#googleLoginBtn", "#settingMusic", "#settingVolume",
+              "#settingMotion + .club-select-trigger")
+        page.locator("#editProfile").click()
+        page.locator('[aria-controls="frameGrid"]').click()
+        check("#saveProfile", "#frameGrid button", "#playerName")
+
     def test_fitting_room_fits_without_scrolling(self):
         self.page.goto(self.url + "shop.html")
         expect(self.page.locator("#tryLoadout")).to_be_visible()
@@ -129,7 +170,7 @@ class ScreenLayouts(unittest.TestCase):
         self.page.locator('[data-fit="lure"]').select_option("eclipse")
         self.page.locator("#fitWater").select_option("mooncrater")
         self.page.locator("#fitBuff").select_option("3")
-        expect(self.page.locator("#wearSet")).to_have_attribute("data-cost", "135000000")
+        expect(self.page.locator("#wearSet")).to_have_attribute("data-cost", "95000000")
         for width, height in VIEWPORTS:
             with self.subTest(viewport=(width,height)):
                 self.resize(width,height)

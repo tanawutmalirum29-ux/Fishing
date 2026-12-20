@@ -4,7 +4,7 @@ import { collectionAt, titleOf } from "./js/journal.js";
 import { skies } from "./js/waters.js";
 import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
-import { deadPricePercent, fishHP } from "./js/fish-rules.js";
+import { deadPricePercent, fishHP, rodForCatch } from "./js/fish-rules.js";
 import { buffSchedule, compareGuideFish, fishAt, rarities, rarityKeys, sceneUrl, speciesByName, waterById } from "./js/locations.js";
 import { beginCast, openRift, changeSave, claimAdminGift, adminGiftPending, ADMIN_GIFT_POTIONS, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
@@ -517,7 +517,7 @@ function renderOutfit() {
   setRod(rod);
 }
 function renderRetry() {
-  const rod = equipped(game.tackle).rod;
+  const rod = hooked && rodForCatch(equipped(game.tackle).rod,hooked);
   const fits = hooked && hooked.weight >= rod.min && hooked.weight <= rod.max;
   const button = $("retryButton");
   if (inRift()) {

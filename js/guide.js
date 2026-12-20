@@ -1,7 +1,6 @@
 import { card, esc, icon, num, rarityOptions } from "./art.js";
 import { syncStyledSelect } from "./controls.js";
-import { equipped } from "./equipment.js";
-import { fishStatuses } from "./fish-rules.js";
+import { equipped, gearImage } from "./equipment.js";
 import { activeBoosts } from "./items.js";
 import { collectionAt, compareRods, oddsText, speciesChances, titleOf, waters } from "./journal.js";
 import { activeBuff, compareGuideFish, fishAt, fishingPool, speciesByName, waterById } from "./locations.js";
@@ -83,14 +82,12 @@ export function guideDetail(name,back = null) {
   const body = showFish(fish,back,{closeReturnsToBack:true});
   const section = document.createElement("section");
   section.className = "guide-tip";
-  const base = fishStatuses[0][1];
   section.innerHTML = `<div class="tip-head"><strong>โอกาสเจอต่อครั้ง</strong>
       <button type="button" id="pinFish" class="soft-btn"></button></div>
-    <div>สถานะธรรมดา · ${num(fish.minWeight*base)}–${num(fish.maxWeight*base)} กก.</div>
     <div id="rodPreview"></div>
     <div class="tip-summary" aria-live="polite"></div>
     <button type="button" class="primary-btn" id="fitGuideRod"></button>`;
-  body.querySelector(".detail-list").before(section);
+  body.append(section);
   const pin = section.querySelector("#pinFish");
   const preview = section.querySelector("#rodPreview");
   const fit = section.querySelector("#fitGuideRod");
@@ -106,9 +103,12 @@ export function guideDetail(name,back = null) {
     const picks = [...new Set([current,recommended,...possible.filter(r=>r.chance>current.chance),...rows])]
       .filter(Boolean).slice(0,3);
     if (!picks.includes(active)) picks[picks.length-1] = active;
-    preview.innerHTML = picks.map(({rod}) =>
+    preview.innerHTML = picks.map(({rod,chance}) =>
       `<button type="button" data-rod="${rod.id}" aria-pressed="${rod.id === selected}">
-      ${esc(rod.name)}<small>${num(rod.min)}–${num(rod.max)} กก.</small></button>`).join("");
+        <img src="${gearImage("rod",rod.id)}" alt="">
+        <span>${esc(rod.name)}<small>${num(rod.min)}–${num(rod.max)} กก.</small></span>
+        <b>${esc(oddsText(chance))}</b>
+      </button>`).join("");
     const advice = !recommended ? "ไม่มีโอกาสช่วงนี้ · รอให้บัพหมด" : !active.chance
       ? "แนะนำคัน" + recommended.rod.name : "พบได้ " + active.count + " จาก " + fishAt(fish.location).length + " ชนิด";
     section.querySelector(".tip-summary").innerHTML = `<div><b>${esc(oddsText(active.chance))}</b> · ${esc(advice)}</div>

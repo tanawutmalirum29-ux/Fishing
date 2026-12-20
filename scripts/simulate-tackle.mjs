@@ -17,7 +17,7 @@ for (const rod of rods) {
     // Compare sets with the same draws at each water, including the optional
     // second weight roll. Rare outliers then do not favor one set by chance.
     seed = 20261210;
-    let weight = 0, sales = 0, xp = 0, oldXP = 0, distant = 0, special = 0;
+    let weight = 0, sales = 0, xp = 0, distant = 0, special = 0;
     for (const { id } of locationList) {
       const pool = fishingPool(id, rod, lure, null);
       assert.ok(pool.pairs.length, [id, rod.id, lure.id].join("/"));
@@ -29,20 +29,19 @@ for (const rod of rods) {
         weight += fish.weight;
         sales += priceOf(fish);
         xp += catchXP(fish);
-        oldXP += Math.max(1, Math.floor(fish.weight / 2)) * ({ common: 4, rare: 3, epic: 2 }[fish.rarity] || 1);
         distant += Number(fish.rarity === "secret" || fish.rarity === "cosmic");
         special += Number(fish.status !== "ธรรมดา");
       }
     }
     const count = locationList.length * samples;
+    const cost = castBaitCost(rod)*baitPacks[0].price/baitPacks[0].quantity;
     rows.push({ rod: rod.id, lure: lure.id, kg: Math.round(weight/count),
-      netG: Math.round(sales/count - castBaitCost(rod)*baitPacks[0].price/baitPacks[0].quantity),
+      netG: Math.round(sales/count - cost),
       bait: castBaitCost(rod), netPerBait: Math.round(sales/count/castBaitCost(rod)-baitPacks[0].price/baitPacks[0].quantity),
-      xp: Math.round(xp/count), oldXP: Math.round(oldXP/count), secretCosmicPct: +(100*distant/count).toFixed(2),
-      specialPct: +(100*special/count).toFixed(1),
-      castsFor50t: +(50000/(weight/count)).toFixed(1) });
+      xp: Math.round(xp/count), net80: Math.round(.8*sales/count-cost), secretCosmicPct: +(100*distant/count).toFixed(2),
+      specialPct: +(100*special/count).toFixed(1) });
   }
 }
-console.log(rows.length * locationList.length * samples, "landed fish. Net G includes 100 G per bait and each rod’s actual bait cost. 50t = daily 50,000 kg target / mean kg.");
+console.log(rows.length * locationList.length * samples, "landed fish. Net G includes 100 G per bait and each rod’s actual bait cost. net80 assumes 80% success and pays for every cast.");
 console.table(process.argv.includes("--all") ? rows : rows.filter(r => r.lure === "wood"
   || (r.rod === "cosmic" && ["cosmos","giant","mutant","eclipse"].includes(r.lure))));

@@ -92,6 +92,8 @@ jobs:
         run: node scripts/test-catalog.mjs
       - name: Check tackle, bait regeneration and catch ranges
         run: node scripts/test-tackle.mjs
+      - name: Check rod prices, net of bait and XP progression
+        run: node scripts/analyze-economy.mjs
       - name: Check bag purchases, timers, gear sets and expedition rewards
         run: node scripts/test-bag.mjs
       - name: Check safe automatic updates
