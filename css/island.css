@@ -214,7 +214,6 @@ dialog:has(#skinMarket) { width:min(660px,100% - 16px); max-height:calc(var(--ap
 .art-pad > .status-banner { position:absolute; top:3px; right:3px; }
 body[data-page=storage] [data-density=full] .art-pad > .status-banner { display:none; }
 .card-facts .status-banner, .art-pad > .status-banner { width:min(62cqw,96px); height:21px; font-size:11px; }
-.quest-art .status-banner { grid-area:1/1; width:100%; height:19px; align-self:end; z-index:1; font-size:10px; }
 #catchReveal .status-banner { width:83px; height:21px; font-size:11px; }
 @container water (width < 460px) or (height < 230px) {
   #catchReveal .status-banner { width:68px; height:17px; font-size:10px; }

@@ -241,6 +241,52 @@ class ScreenLayouts(unittest.TestCase):
         self.page.keyboard.press("Escape")
         expect(self.page.locator("#clubDialog")).not_to_be_visible()
 
+    def test_dock_quest_art_matches_the_goal_and_shortcuts_keep_progress(self):
+        page = self.page
+        page.evaluate("""() => {
+          const tasks = [
+            {type:"catchCount",description:"จับปลาชนิดใดก็ได้ 3 ตัว"},
+            {type:"catchLocation",location:"clocktower",description:"จับปลาที่หอนาฬิกาโบราณ 3 ตัว"},
+            {type:"catchRarity",rarity:"legendary",description:"จับปลาระดับตำนาน 3 ตัว"},
+            {type:"catchStatus",status:"คริสตัล",description:"จับปลาสถานะคริสตัล 3 ตัว"},
+            {type:"catchWeight",minWeight:10,description:"จับปลาหนัก 10 กก. ขึ้นไป"},
+            {type:"multi",conditions:[{field:"weight",op:">=",value:20}],description:"สะสมน้ำหนัก"},
+            {type:"catchFishName",fishName:"ปลาสะสมเวลา",description:"จับปลาสะสมเวลา 3 ตัว"},
+            {type:"catchFishName",fishName:"ปลาสิงโตน้ำจืด",description:"จับปลาสิงโตน้ำจืด 3 ตัว"}
+          ];
+          localStorage.setItem("quests", JSON.stringify(tasks.map((q,i) =>
+            ({...q,id:"fixture/"+i,target:3,progress:1,rewardMoney:2040,rewardXP:357}))));
+          localStorage.setItem("gameData",JSON.stringify({museum:{"ปลาสิงโตน้ำจืด":{count:1,heaviest:2}}}));
+          localStorage.setItem("lastLocation","river");
+        }""")
+        self.resize(375, 667)
+        page.goto(self.url)
+        page.locator("#questButton").click()
+        before = page.evaluate("localStorage.quests")
+        cards = page.locator(".quest-item")
+        expect(cards).to_have_count(8)
+        for index, key in [(0,"count"), (2,"legendary"), (3,"คริสตัล"), (4,"weight"), (5,"multi")]:
+            symbol = cards.nth(index).locator(".quest-symbol")
+            expect(symbol).to_have_attribute("data-symbol", key)
+            expect(cards.nth(index).locator("img.fish-art")).to_have_count(0)
+            self.assertGreater(symbol.bounding_box()["width"], 40)
+        expect(cards.nth(2).locator(".rarity.legendary")).to_have_text("ตำนาน")
+        expect(cards.nth(3).locator(".status-banner")).to_have_text("คริสตัล")
+        self.assertIn("/clocktower.webp", cards.nth(1).locator(".quest-scene").get_attribute("src"))
+        expect(cards.nth(6).locator(".silhouette")).to_have_count(1)
+        expect(cards.last.locator(".fish-art:not(.silhouette)")).to_have_count(1)
+        cards.last.locator("[data-guide-fish]").click()
+        expect(page.locator("#dialogTitle")).to_have_text("ปลาสิงโตน้ำจืด")
+        expect(page.locator("#targetPlan")).to_be_visible()
+        page.locator("#dialogClose").click()
+        expect(cards.last).to_be_in_viewport()
+        cards.nth(1).locator("[data-visit-water]").click()
+        page.wait_for_function("localStorage.lastLocation === 'clocktower'")
+        page.locator("#questButton").click()
+        expect(cards.nth(1).locator(".quest-here")).to_be_visible()
+        expect(cards.nth(1).locator("[data-visit-water]")).to_have_count(0)
+        self.assertEqual(page.evaluate("localStorage.quests"), before)
+
     def test_each_season_tab_fits_mobile_tablet_and_desktop(self):
         self.page.goto(self.url + "tournament.html")
         for tab, card, count in [("standings", ".standing.empty-board", 1),
