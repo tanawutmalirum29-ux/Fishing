@@ -16,7 +16,7 @@ dialog:has(.fish-facts,.player-summary) .dialog-head { padding:calc(var(--pad) *
   padding:var(--pad);
   line-height:1.35;
 }
-:is(.fish-facts,.player-summary) .detail-list { margin:var(--space) 0 0; }
+:is(.fish-facts,.player-summary) .detail-list { margin:var(--space) 0 0; padding-bottom:3px; }
 :is(.fish-facts,.player-summary) .detail-list div {
   padding:clamp(3px,1vh,8px) 0;
   gap:6px;
@@ -118,7 +118,7 @@ dialog:has(.fish-facts,.player-summary) .dialog-head { padding:calc(var(--pad) *
   #dialogBody:has(.fish-facts,.player-summary) { font-size:13px; line-height:1.25; }
   #dialogBody .guide-tip { padding:5px; }
   .fish-facts .detail-list div, .player-summary .detail-list div { padding:2px 0; }
-  .fish-portrait .detail-art { height:clamp(54px,calc(44dvh - 75px),78px); }
+  .fish-portrait .detail-art { height:clamp(54px,calc(40dvh - 140px),85px); }
   .fish-portrait .detail-art + .rarity { font-size:11px; left:4px; top:4px; }
   #rodPreview { gap:4px; }
   #rodPreview button { padding:3px 2px; }
