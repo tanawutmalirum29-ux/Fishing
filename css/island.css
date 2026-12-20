@@ -219,6 +219,11 @@ body[data-page=storage] [data-density=full] .art-pad > .status-banner { display:
 @container water (width < 460px) or (height < 230px) {
   #catchReveal .status-banner { width:68px; height:17px; font-size:10px; }
 }
+/* Leave clearance below the map buttons even when the status wraps
+   onto its own line beside all four potion timers in landscape. */
+@container water (height < 155px) {
+  #catchReveal { padding-block:2px; line-height:1.25; }
+}
 @media (max-height:490px) {
   .detail-list .status-banner { width:86px; height:21px; font-size:11px; }
 }
