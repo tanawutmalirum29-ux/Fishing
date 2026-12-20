@@ -10,7 +10,7 @@ import { riftOpen, RIFT_ATTEMPTS, RIFT_COST, RIFT_DURATION } from "../js/rift.js
 import { cleanPlayerName, readPlayerProfile, portraits, canWearPortrait, frames, canWearFrame } from "../js/profiles.js";
 import { rarityKeys } from "../js/locations.js";
 import { rarityLabel } from "../js/art.js";
-import { priceOf } from "../js/economy.js";
+import { firstCatchGold, priceOf } from "../js/economy.js";
 
 let checks = 0;
 function check(name, run) {
@@ -368,8 +368,10 @@ await asyncCheck("rift active receipts survive reloads and cannot duplicate catc
   assert.deepEqual(resumed.snapshot,attempt.snapshot);
   assert.equal(other.game.rift.left,9);
   assert.equal(other.game.tackle.bait,0);
+  const before=save.game.money;
   const results=await Promise.all([save.finishCast(attempt.id),other.finishCast(attempt.id)]);
   assert.equal(results.filter(Boolean).length,1);
+  assert.equal(other.game.money,before+firstCatchGold[attempt.fish.rarity]);
   assert.equal(other.game.totalCasts.value,1);
   assert.equal(other.game.inventory.length,1);
   assert.equal(other.game.season.rp,0);

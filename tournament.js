@@ -191,7 +191,7 @@ function anglerHighlights(player) {
   return `<div class="angler-highlights">
     <section class="angler-record ${species?.rarity || ""}">
       <h4>ตัวที่หนักที่สุด</h4>
-      ${fish ? `${fishArt(fish,true)}<strong>${esc(fish.name)}</strong>
+      ${fish ? `${fishArt(fish,true,player.self ? null : game.museum)}<strong>${esc(fish.name)}</strong>
         <b>${num(fish.weight)} กก.</b>${rarityLabel(species.rarity)}
         ${fish.status !== "ธรรมดา" ? `<small>สถานะ${esc(fish.status)}</small>` : ""}` : empty}
     </section>

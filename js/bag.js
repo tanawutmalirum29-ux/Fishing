@@ -1,4 +1,5 @@
-import { coin, esc, fishArt, icon, num } from "./art.js";
+import { coin, esc, fishArt, icon, newRibbon, num } from "./art.js";
+import { hasCaught, isNewCatch } from "./journal.js";
 import { sound } from "./audio.js";
 import { portraitSrc, portraits } from "./profiles.js";
 import { gearImage } from "./equipment.js";
@@ -30,10 +31,11 @@ function potionCard({id, name, effect}, now) {
 }
 
 function targetCard(fish) {
-  const found = game.museum[fish.name]?.count > 0;
+  const found = hasCaught(game.museum,fish.name);
   return `<button class="target ${fish.rarity}" type="button" data-target="${fish.questIndex}"
     aria-label="${esc(fish.name)} · ${found ? "จับแล้ว" : "ยังไม่พบ"}" aria-haspopup="dialog">
-    ${fishArt(fish, true)}<span>${waterById(fish.location).name}</span>${found ? icon("check-circle") : ""}
+    ${fishArt(fish, true, game.museum)}<span>${waterById(fish.location).name}</span>${found ? icon("check-circle") : ""}
+    ${isNewCatch(game,fish) ? newRibbon : ""}
   </button>`;
 }
 

@@ -1,5 +1,6 @@
 import { fishPortrait } from "./portraits.js";
-import { fishHP } from "./fish-rules.js";
+import { deadPricePercent, fishHP } from "./fish-rules.js";
+import { hasCaught, isNewCatch } from "./journal.js";
 import { rarities, rarityKeys } from "./locations.js";
 
 export const icon = name => `<i class="icon i-${name}" aria-hidden="true"></i>`;
@@ -8,14 +9,17 @@ const formatter = new Intl.NumberFormat("th-TH", {maximumFractionDigits: 2});
 export const num = value => formatter.format(Number(value) || 0);
 export const coin = '<img src="./assets/ui/coin.png" class="coin" alt="">';
 
-export function fishArt(fish, eager = false) {
+// Catalogue previews use the original WebP's alpha. Physical catches (even
+// specimens from very old saves) are always shown in their own colours.
+export function fishArt(fish, eager = false, museum = null) {
   const portrait = fishPortrait(fish);
   if (!portrait) return "";
+  const hidden = museum && !hasCaught(museum,fish.name);
   const tones = { "ทอง": "sepia(.65) saturate(1.8)", "มรกต": "hue-rotate(65deg) saturate(1.25)",
     "เพชร": "saturate(.55) brightness(1.16)", "คริสตัล": "hue-rotate(45deg) saturate(1.4)",
     "สายรุ้ง": "hue-rotate(100deg) saturate(1.65)" };
   const tint = tones[fish.status] || "saturate(1)";
-  return `<img class="fish-art" src="./assets/fish/${portrait}.webp" alt="" decoding="async"${eager ? "" : ' loading="lazy"'} style="--tint:${tint}">`;
+  return `<img class="fish-art${hidden ? " silhouette" : ""}" src="./assets/fish/${portrait}.webp" alt="${hidden ? "ยังไม่เคยจับ" : ""}" decoding="async"${eager ? "" : ' loading="lazy"'} style="--tint:${tint}">`;
 }
 // The same 12-pixel emblems and ribbon are used everywhere, including filters.
 // Each sprite has a tier-colored silhouette and a small enamel highlight.
@@ -35,13 +39,29 @@ export function rarityLabel(rarity = "common", label = "") {
   const text = label ? `<span><span class="rarity-prefix">${esc(label)} · </span>${rarities[key]}</span>` : rarities[key];
   return `<span class="rarity ${key}">${crest}${text}</span>`;
 }
-export function card(fish, detail = "", action = "", eager = false, overlay = "") {
+export const newRibbon = '<b class="catch-badge new-ribbon">NEW</b>';
+
+export function catchSummary({fish, first, discoveryGold, record, autoSale}) {
+  const art = fishArt(fish,true);
+  const hp = fishHP(fish);
+  const condition = hp ? `ปลาเป็น · ${hp} HP` : `ปลาตาย · ราคา ${deadPricePercent}%`;
+  const award = first ? `<span class="discovery-banner">${newRibbon} <span>รางวัลจับครั้งแรก</span>
+    <b class="discovery-gold">${coin} +${num(discoveryGold)} G</b></span>` : "";
+  const mark = record ? '<b class="catch-badge">สถิติใหม่</b>' : icon("check-circle");
+  return `${art || award ? `<div class="landed-art">${art}${award}</div>` : ""}<div>
+    <span class="catch-label">${mark} ${autoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"} · ${condition}</span>
+    <strong>${esc(fish.name)}</strong><span>${rarityLabel(fish.rarity)} · ${num(fish.weight)} กก.${fish.status !== "ธรรมดา" ? " · " + esc(fish.status) : ""}</span></div>`;
+}
+
+export function card(fish, state, {detail = "", action = "", eager = false, overlay = ""} = {}) {
   const rarity = Object.hasOwn(rarities, fish.rarity) ? fish.rarity : "common";
-  const art = fishArt(fish, eager);
+  const art = fishArt(fish, eager, fish.weight == null ? state.museum : null);
   const life = fish.weight != null ? (fishHP(fish) ? "ปลาเป็น" : "ปลาตาย") : "";
+  const fresh = isNewCatch(state,fish);
+  const label = fresh ? "จับครั้งแรก" : !life && !hasCaught(state.museum,fish.name) ? "ยังไม่เคยจับ" : "";
   return `<article class="fish-card ${rarity}${art ? "" : " no-portrait"}">
-    <button class="specimen" data-species="${esc(fish.name)}" ${fish.id ? `data-id="${esc(fish.id)}"` : ""} aria-label="ดูข้อมูล ${esc(fish.name)}${life ? " · " + life : ""}">
-      ${art ? `<span class="art-pad">${art}${overlay}</span>` : ""}
+    <button class="specimen" data-species="${esc(fish.name)}" ${fish.id ? `data-id="${esc(fish.id)}"` : ""} aria-label="ดูข้อมูล ${esc(fish.name)}${life ? " · " + life : ""}${label ? " · " + label : ""}">
+      ${art ? `<span class="art-pad">${art}${overlay}${fresh ? newRibbon : ""}</span>` : ""}
       <span class="caption"><strong>${esc(fish.name)}</strong>${rarityLabel(rarity)}
         ${life ? `<small class="fish-life" data-dead="${!fishHP(fish)}">${life}</small>` : ""}</span>
     </button>${detail}${action}</article>`;

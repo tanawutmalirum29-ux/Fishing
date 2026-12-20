@@ -14,6 +14,8 @@ from play_battle import land_fish
 
 
 ROOT = Path(__file__).resolve().parents[1]
+FIRST_CATCH_GOLD = {"common": 25, "rare": 50, "epic": 150, "legendary": 500,
+                    "mythical": 1500, "secret": 5000, "cosmic": 15000}
 
 
 class StaticFiles(SimpleHTTPRequestHandler):
@@ -209,7 +211,12 @@ class FishingFlows(unittest.TestCase):
         self.page.keyboard.press("Space")
         self.land_fish()
         state = self.saved()
-        self.assertEqual(state["money"], 1600)
+        reward = FIRST_CATCH_GOLD[state["inventory"][0]["rarity"]]
+        self.assertEqual(state["money"], 1600 + reward)
+        expect(self.page.locator("#catchReveal .new-ribbon")).to_have_text("NEW")
+        expect(self.page.locator("#catchReveal .discovery-gold")).to_contain_text(f"+{reward:,} G")
+        expect(self.page.locator("#liveCast")).to_contain_text("รางวัลจับครั้งแรก")
+        expect(self.page.locator("#catchReveal .silhouette")).to_have_count(0)
         self.assertEqual(state["completedDockQuests"], 1)
         self.page.locator("#profileButton").click()
         self.page.locator("#editProfile").click()
@@ -225,6 +232,7 @@ class FishingFlows(unittest.TestCase):
         self.assertGreaterEqual(state["season"]["rp"], 5)
         self.page.locator("#recentButton").click()
         expect(self.page.locator("#recentList")).to_contain_text(fish["name"])
+        expect(self.page.locator("#recentList .new-ribbon")).to_have_text("NEW")
         self.page.keyboard.press("Escape")
         self.page.locator('nav a[href*="storage"]').click()
         self.page.locator("[data-sell]").click()
@@ -233,8 +241,9 @@ class FishingFlows(unittest.TestCase):
         self.page.locator("#sellBatch").click()
         self.page.locator("#confirmSale").click()
         expect(self.page.locator(".collection-empty")).to_be_visible()
-        self.assertGreater(self.saved()["money"], 1600)
+        self.assertGreater(self.saved()["money"], 1600 + reward)
         self.page.locator('nav a[href*="museum"]').click()
+        expect(self.page.locator("#collectionGrid .new-ribbon")).to_be_visible()
         self.page.locator("#collectionGrid [data-species]").first.click()
         expect(self.page.locator("#dialogTitle")).to_have_text(fish["name"])
         expect(self.page.locator("#dialogBody")).to_contain_text("วันที่ทำสถิติ")
@@ -398,17 +407,23 @@ class FishingFlows(unittest.TestCase):
         escaped_name = self.page.locator("#phaseHint").inner_text().split(" หลุด")[0]
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.quests)[0].progress"), 0)
         self.assertEqual(self.saved()["money"], 5000)
+        self.assertNotIn(escaped_name, self.saved()["museum"])
+        expect(self.page.locator("#catchReveal")).to_be_hidden()
         self.assertEqual(self.saved()["tackle"]["bait"], 9)
         injury = next(iter(self.saved()["pendingFishing"].values()))["fish"]["hp"]
         self.assertLess(injury, 100)
         self.page.locator("#retryButton").click()
         expect(self.page.locator("#fishHealth")).to_have_attribute("aria-valuenow", str(injury))
         self.land_fish()
-        self.assertLessEqual(self.saved()["inventory"][0]["hp"], injury)
+        state = self.saved()
+        fish = state["inventory"][0]
+        self.assertLessEqual(fish["hp"], injury)
         self.assertEqual(self.page.evaluate("JSON.parse(localStorage.quests)[0].progress"), 1)
-        self.assertEqual(self.saved()["money"], 5000)
-        self.assertEqual(self.saved()["tackle"]["bait"], 4)
-        self.assertEqual(self.saved()["inventory"][0]["name"], escaped_name)
+        self.assertEqual(state["money"], 5000 + FIRST_CATCH_GOLD[fish["rarity"]])
+        self.assertEqual(state["tackle"]["bait"], 4)
+        self.assertEqual(fish["name"], escaped_name)
+        self.assertEqual(state["museum"][escaped_name]["count"], 1)
+        expect(self.page.locator("#catchReveal .new-ribbon")).to_be_visible()
 
     def test_dead_fish_freezes_the_meter_until_pulled_ashore(self):
         page = self.page
