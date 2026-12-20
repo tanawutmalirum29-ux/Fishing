@@ -1,3 +1,5 @@
+import { CLOUD_LIMIT } from "./cloud-codec.js";
+import { titleOf } from "./journal.js";
 import "../auth.js";
 import { fishProfile, styles } from "./battle.js";
 import { deadPricePercent, fishHP } from "./fish-rules.js";
@@ -74,6 +76,8 @@ export function initUI() {
   };
   $("profileButton").onclick = profile;
   document.addEventListener("club-profile", () => { updateIdentity(); renderAccount(); });
+  document.addEventListener("club-profile", updateCapacity);
+  updateCapacity();
   document.addEventListener("club-save", updateIdentity);
   updateIdentity();
   document.addEventListener("club-save", updateWallet);
@@ -177,8 +181,8 @@ const profileLabel = () => game.anglerProfile.name || window.gameAuth?.profile?.
 
 // The ornament is a background behind the portrait. No frame can paint
 // over the face, even when scaled down to the navigation button.
-export function portraitBadge({avatar,frame}, imageId = "") {
-  return `<span class="portrait-badge" data-frame-id="${publicFrame(frame)}">
+export function portraitBadge({avatar,frame,aura}, imageId = "") {
+  return `<span class="portrait-badge" data-aura="${!!aura}" data-frame-id="${publicFrame(frame)}">
     <img ${imageId ? `id="${imageId}"` : ""} src="${esc(portraitSrc(avatar))}" alt=""></span>`;
 }
 
@@ -186,10 +190,11 @@ function updateIdentity() {
   const src = portraitSrc(game.anglerProfile.avatar);
   for (const image of document.querySelectorAll("#profileButton img, #profilePortrait")) {
     if (image.getAttribute("src") !== src) image.src = src;
+    image.parentElement.dataset.aura = String(game.journal.aura);
     const frame = game.anglerProfile.frame || "";
     if (image.parentElement.dataset.frameId !== frame) image.parentElement.dataset.frameId = frame;
   }
-  $("profileButton").title = profileLabel();
+  $("profileButton").title = [profileLabel(),titleOf(game.journal.title)].filter(Boolean).join(" · ");
   if ($("profileName")) $("profileName").textContent = profileLabel();
 }
 
@@ -329,6 +334,14 @@ export function showWelcome() {
   $("googleLoginBtn")?.focus({preventScroll:true});
 }
 
+function updateCapacity() {
+  const warning = window.gameAuth?.bytes >= CLOUD_LIMIT * .8;
+  const button = $("profileButton");
+  if (warning && !button.hasAttribute("data-full"))
+    toast("พื้นที่เซฟคลาวด์ใกล้เต็ม · ตรวจสอบที่โปรไฟล์");
+  button.toggleAttribute("data-full",warning);
+}
+
 function renderAccount() {
   const box = $("cloudSave");
   if (!box || !$("clubDialog").open) return;
@@ -358,6 +371,11 @@ function renderAccount() {
     </div>
     ${profile ? `<small class="google-user">${esc(profile.email || profile.username)}</small>` : ""}
     <p role="status" id="authStatus">${esc(hint)}</p>
+    ${profile && account.bytes != null ? `<div class="cloud-meter">
+      <progress max="${CLOUD_LIMIT}" value="${account.bytes}" aria-label="พื้นที่เซฟคลาวด์"></progress>
+      <small>ขนาดเซฟ ${num(Math.ceil(account.bytes/1000))} / ${CLOUD_LIMIT/1000} KB</small>
+      ${account.bytes >= CLOUD_LIMIT*.8 ? '<b>พื้นที่ใกล้เต็ม · ขายปลาในคลังเพื่อเพิ่มพื้นที่</b>' : ""}
+    </div>` : ""}
     <div class="cloud-actions">${profile ? conflict
       ? `${account.canRestore ? '<button type="button" id="useCloud">ใช้เซฟคลาวด์</button>' : ""}
          <button type="button" id="useDevice">ใช้เซฟเครื่องนี้</button>`
@@ -390,7 +408,7 @@ function profile() {
   const { enabled, ambience, music, volume } = settings();
   const body = panel("โปรไฟล์และการตั้งค่า", `<button type="button" class="profile-heading" id="editProfile">
     ${portraitBadge(game.anglerProfile,"profilePortrait")}
-    <span><strong id="profileName">${esc(profileLabel())}</strong><small class="mono">${esc(game.playerId)}</small></span>
+    <span><strong id="profileName">${esc(profileLabel())}</strong><small class="angler-title">${esc(titleOf(game.journal.title))}</small><small class="mono">${esc(game.playerId)}</small></span>
     <b>แก้ไข ${icon("chevron-right")}</b></button>
     <section id="cloudSave" aria-label="เซฟบนคลาวด์"></section>
     ${game.adminGift?.received ? `<div class="gift-receipt">
@@ -406,6 +424,7 @@ function profile() {
     <label class="setting">เสียงน้ำรอบตัว<input type="checkbox" id="settingWater" ${ambience ? "checked" : ""}></label>
     <label class="setting">ความดัง<input type="range" id="settingVolume" min="0" max="100" value="${Math.round(volume*100)}"></label>
     <label class="setting">เอฟเฟกต์ภาพ<select id="settingMotion"><option value="system">ตามอุปกรณ์</option><option value="high">เต็มรูปแบบ</option><option value="medium">ปานกลาง</option><option value="low">ลดการเคลื่อนไหว</option></select></label>`);
+  updateIdentity();
   renderAccount();
   $("editProfile").onclick = editProfile;
   body.querySelector("#settingSound").onchange = e => {

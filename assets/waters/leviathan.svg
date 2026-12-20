@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 128">
+<defs>
+<linearGradient id="o" x2="0" y2="1"><stop stop-color="#172252"/><stop offset=".69" stop-color="#b83e5b"/><stop offset=".7" stop-color="#334a82"/><stop offset="1" stop-color="#122443"/></linearGradient>
+<linearGradient id="s" x2="0" y2="1"><stop stop-color="#38d4de"/><stop offset=".36" stop-color="#267fae"/><stop offset="1" stop-color="#191b4c"/></linearGradient>
+<pattern id="w" width="41" height="11" patternUnits="userSpaceOnUse"><path d="M4 2h12m8 5h8" stroke="#cfefff" stroke-width="1.5" opacity=".36"/></pattern>
+</defs>
+<path fill="url(#o)" d="M0 0h320v128H0z"/>
+<circle cx="147" cy="66" r="48" fill="#ff8d6b" opacity=".3"/><circle cx="147" cy="66" r="40" fill="#ffd69d"/>
+<path fill="#1d214e" d="M0 48l28 14 10-6 35 20 10-9 30 22H0zM320 52l-30 19-14-6-10 13-8-5-22 16h84z"/>
+<path fill="url(#w)" d="M0 88h320v40H0z"/>
+<g stroke-linejoin="round" stroke="#151939" stroke-width="3">
+<path fill="url(#s)" d="M92 95Q114 67 171 87Q208 99 237 70L224 44L251 57L282 38L265 69L278 81L251 79Q228 123 158 106L104 110Z"/>
+<path fill="#317d9b" d="M114 93Q122 75 177 90L212 99L175 110L137 103Z"/>
+<path fill="#ff9170" d="M94 99L73 70L94 75L72 38L106 52L97 18L142 48L155 31L168 70Z"/>
+<path fill="url(#s)" d="M74 102Q99 92 99 72L91 50L118 59L112 33L142 51L167 39L157 57L181 51L193 68L201 72L196 81L172 80L157 91L185 90L196 85L194 98L165 109L122 106Z"/>
+<path fill="#ffac63" d="M141 62L103 57L124 72L118 83L151 68ZM157 57L169 28L179 21L174 38L196 29L179 47Z"/>
+<path fill="#130e2b" d="M156 62L180 65L165 73L151 70Z"/>
+</g>
+<path fill="#fff6cb" d="M161 65L175 66L166 70L162 69ZM183 81h6l-3 6ZM172 81h6l-3 7ZM162 90l3-5 3 5ZM121 78l17-5-12 12ZM128 86l18-8-12 13ZM242 67l19-10-10 13Z"/>
+<path fill="#7de4ea" d="M0 107h29l16-8 19 7 8-16 16 13 12-9 11 11 24-4-33 12H69l-17-4-22 4H0ZM141 113l19-10 10 3 28-10-5 9 24-5 14-10 4 11 16-8-11 15-62 6ZM263 103l20-5 10 4 16-3 11 2v5h-27Z"/>
+<path stroke="#fdf2ce" stroke-width="2" d="M10 118h22m23-1h26m53 4h20m61-4h28m32-8h17M56 24h3m168-10h3m62 18h3M31 39h2m38 43h3m182-63h2"/>
+</svg>

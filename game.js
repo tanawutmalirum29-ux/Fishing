@@ -1,14 +1,18 @@
+import { guide, guideDetail, showCollection, refreshGuide } from "./js/guide.js";
+import { renderWeather, showWeather } from "./js/events.js";
+import { collectionAt, titleOf } from "./js/journal.js";
+import { skies } from "./js/waters.js";
 import { RIFT_ATTEMPTS, riftOpen, riftWater } from "./js/rift.js";
 import { fishPortrait } from "./js/portraits.js";
 import { deadPricePercent, fishHP } from "./js/fish-rules.js";
-import { buffSchedule, compareGuideFish, fishAt, rarities, rarityKeys, sceneUrl, waterById } from "./js/locations.js";
+import { buffSchedule, compareGuideFish, fishAt, rarities, rarityKeys, sceneUrl, speciesByName, waterById } from "./js/locations.js";
 import { beginCast, openRift, changeSave, claimAdminGift, adminGiftPending, ADMIN_GIFT_POTIONS, claimTimeBonus, escapeCast, finishCast, game, saveReady, xpForLevel } from "./js/save.js";
 import { progressCatch, quests } from "./js/progression.js";
 import { baitRefillInterval, castBaitCost, RETRY_BAIT, baitLimit, equipped, gearImage, skinArt, skinHue } from "./js/equipment.js";
 import { card, esc, fishArt, icon, num, rarityLabel } from "./js/art.js";
 import { setHabitat, sound, unlockAudio } from "./js/audio.js";
 import { initUI, closePanel, panel, reducedMotion, showFish, toast } from "./js/ui.js";
-import { chooseLocation, guide, showHelp, showQuests, updateTimers } from "./js/dock.js";
+import { chooseLocation, showHelp, showQuests, updateTimers } from "./js/dock.js";
 
 import { requestTicket, startRanking, submitCatch } from "./js/online.js";
 import { advanceBattle, createBattle, rankedBattle, setPull } from "./js/battle.js";
@@ -291,25 +295,31 @@ async function settleBattle(outcome) {
   landedXP = result.xp;
   landedPerfectPercent = result.perfectPercent;
   const completed = result.completed;
+  const badge = result.first ? "NEW" : result.record ? "สถิติใหม่" : "";
   const condition = hooked.hp ? `ปลาเป็น · ${hooked.hp} HP` : `ปลาตาย · ราคา ${deadPricePercent}%`;
   $("catchReveal").dataset.dead = String(!hooked.hp);
-  $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${icon("check-circle")} ${landedAutoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"} · ${condition}</span>
+  $("catchReveal").innerHTML = `${fishPortrait(hooked) ? `<div class="landed-art">${fishArt(hooked, true)}</div>` : ""}<div><span class="catch-label">${badge ? `<b class="catch-badge">${badge}</b>` : icon("check-circle")} ${landedAutoSale > 0 ? "ขายอัตโนมัติ" : "จับได้แล้ว"} · ${condition}</span>
     <strong>${esc(hooked.name)}</strong><span>${rarityLabel(hooked.rarity)} · ${num(hooked.weight)} กก.${hooked.status !== "ธรรมดา" ? " · " + esc(hooked.status) : ""}</span></div>`;
   setPhase("caught"); splash(true); sound("catch", rarityKeys.indexOf(hooked.rarity));
   const found = discoveries(game.museum);
+  const news = [];
+  if (result.titleUnlocked) news.push("ปลดล็อกฉายา" + titleOf(hooked.location));
+  if (result.companion) news.push("พบคู่หู " + skies[result.companion].fish);
+  if (landedRank?.damage) news.push("บอส −" + landedRank.damage + " HP");
   if (found > foundBefore) {
     const reward = expeditionRewards.some(r => r.goal === found);
-    toast(`ภารกิจหกสายน้ำ · ${found}/${expeditionFish.length} ชนิด${reward ? " · รับรางวัลในกระเป๋า" : ""}`);
+    news.push(`ภารกิจหกสายน้ำ · ${found}/${expeditionFish.length} ชนิด${reward ? " · รับรางวัลในกระเป๋า" : ""}`);
     sound("reward");
   } else if (landedRank?.promoted) {
-    toast("เลื่อนแรงค์เป็น " + landedRank.promoted);
+    news.push("เลื่อนแรงค์เป็น " + landedRank.promoted);
     sound("podium");
     if (!reducedMotion()) $("catchReveal").animate([{filter:"brightness(1.65)"},{filter:"brightness(1)"}],{duration:650});
   } else if (completed) {
     sound("reward");
-    toast(game.completedDockQuests === completed ? "ภารกิจสำเร็จ · ปลดล็อกรูปโปรไฟล์หมึกมงกุฎ"
+    news.push(game.completedDockQuests === completed ? "ภารกิจสำเร็จ · ปลดล็อกรูปโปรไฟล์หมึกมงกุฎ"
       : `ทำภารกิจสำเร็จ ${num(completed)} รายการ รับรางวัลแล้ว`);
   }
+  if (news.length) toast(news.join(" · "));
 }
 function act() {
   unlockAudio();
@@ -416,17 +426,33 @@ function renderWater() {
   $("waterName").textContent = water.name;
   $("waterType").textContent = water.habitat;
   $("sceneImage").src = sceneUrl(locationId);
+  renderWeather(inRift());
+  renderTeasers();
+  renderBuff();
+}
+let teaserKey;
+function renderTeasers() {
+  const {found,total} = collectionAt(game.museum,locationId);
+  const key = [locationId,game.pinnedFish,found].join("/");
+  if (teaserKey === key) return;
+  teaserKey = key;
   const fish = fishAt(locationId);
   const illustrated = fish.filter(f => fishPortrait({ ...f, location:locationId }));
   const featured = expeditionFish.find(f => f.location === locationId);
   const picks = ["common","rare","epic","legendary"].map(rarity =>
     featured?.rarity === rarity ? featured : illustrated.find(f => f.rarity === rarity)).filter(Boolean);
   const previews = [...new Set([...picks, ...illustrated])].slice(0,4).sort(compareGuideFish);
+  const pin = speciesByName.get(game.pinnedFish);
+  if (pin) {
+    const existing = previews.findIndex(f=>f.name === pin.name);
+    previews.splice(existing >= 0 ? existing : 3,1);
+    previews.unshift(pin);
+  }
   $("teasers").innerHTML = previews.length
-    ? previews.map(f => card({ ...f, location:locationId }, "", "", true)).join("")
+    ? previews.map(f => card({location:locationId,...f},"","",true,f === pin ?
+      `<span class="pinned-label">★ ${esc(waterById(f.location).name)}</span>` : "")).join("")
     : '<p class="empty-text">ยังไม่มีภาพปลาประจำแหล่งน้ำนี้</p>';
-  $("waterCount").textContent = num(fish.length) + " ชนิด";
-  renderBuff();
+  $("waterCount").textContent = found + "/" + total + " ชนิด ›";
 }
 function setArt(element, source) {
   if (element.getAttribute("src") !== source) element.src = source;
@@ -479,7 +505,7 @@ function renderOutfit() {
   setArt($("dockModArt"), gearImage("mod", mod.id));
   const rodArt = $("dockRodArt");
   setArt(rodArt, rod.skin ? skinArt(rod.skin) : gearImage("rod", rod.id));
-  rodArt.style.filter = rod.skin ? `hue-rotate(${skinHue(rod.skin.season)}deg)` : "";
+  rodArt.style.filter = game.journal.tint ? "sepia(1) saturate(4) hue-rotate(142deg) brightness(1.25)" : rod.skin ? `hue-rotate(${skinHue(rod.skin.season)}deg)` : "";
   setArt($("dockLureArt"), gearImage("lure", lure.id));
   $("dockRod").parentElement.title = `คันเบ็ด${rod.name} · ${rarities[rod.rarity]}${rod.skin ? " · สกิน" + rarities[rod.skin.tier] : ""} · ดูโอกาสตกปลา`;
   $("dockLure").parentElement.title = "เหยื่อล่อ · " + lure.name;
@@ -504,6 +530,8 @@ function renderRetry() {
   button.innerHTML = fits ? `${icon("arrow-repeat")} เย่อปลาตัวเดิม · ${RETRY_BAIT} เหยื่อ` : "เปลี่ยนคันเบ็ดเพื่อเย่อตัวเดิม";
 }
 function renderBook() {
+  renderTeasers();
+  renderWeather(inRift());
   $("levelDisplay").textContent = `เลเวล ${num(game.currentLevel)}`;
   $("xpDisplay").textContent = `${num(game.currentXP)} / ${num(xpForLevel(game.currentLevel))} XP`;
   $("xpBar").max = xpForLevel(game.currentLevel); $("xpBar").value = game.currentXP;
@@ -610,6 +638,8 @@ document.addEventListener("click", event => {
 button.onclick = () => act();
 $("retryButton").onclick = () => cast(true);
 $("helpButton").onclick = showHelp;
+$("weatherButton").onclick = showWeather;
+$("waterCount").onclick = showCollection;
 $("locationButton").onclick = () => chooseLocation(locationId, changeLocation);
 $("buffButton").onclick = () => chooseLocation(locationId, changeLocation, true);
 $("dockOdds").onclick = () => showFitting(null, null, locationId, !idle() ? castAttempt : null);
@@ -618,7 +648,7 @@ $("questButton").onclick = showQuests;
 $("recentButton").onclick = showRecent;
 $("teasers").onclick = e => {
   const btn = e.target.closest("[data-species]");
-  if (btn) showFish({ ...fishAt(locationId).find(f => f.name === btn.dataset.species), location:locationId });
+  if (btn) guideDetail(btn.dataset.species);
 };
 document.addEventListener("keydown", e => {
   if (fishingLocked() && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -665,6 +695,8 @@ function refillIfDue() {
 function tick() {
   renderBuff();
   updateTimers();
+  refreshGuide();
+  renderWeather(inRift());
   refreshRiftStatus();
   refillIfDue();
   renderBoosts();

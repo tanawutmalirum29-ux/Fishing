@@ -35,13 +35,13 @@ export function rarityLabel(rarity = "common", label = "") {
   const text = label ? `<span><span class="rarity-prefix">${esc(label)} · </span>${rarities[key]}</span>` : rarities[key];
   return `<span class="rarity ${key}">${crest}${text}</span>`;
 }
-export function card(fish, detail = "", action = "", eager = false) {
+export function card(fish, detail = "", action = "", eager = false, overlay = "") {
   const rarity = Object.hasOwn(rarities, fish.rarity) ? fish.rarity : "common";
   const art = fishArt(fish, eager);
   const life = fish.weight != null ? (fishHP(fish) ? "ปลาเป็น" : "ปลาตาย") : "";
   return `<article class="fish-card ${rarity}${art ? "" : " no-portrait"}">
     <button class="specimen" data-species="${esc(fish.name)}" ${fish.id ? `data-id="${esc(fish.id)}"` : ""} aria-label="ดูข้อมูล ${esc(fish.name)}${life ? " · " + life : ""}">
-      ${art ? `<span class="art-pad">${art}</span>` : ""}
+      ${art ? `<span class="art-pad">${art}${overlay}</span>` : ""}
       <span class="caption"><strong>${esc(fish.name)}</strong>${rarityLabel(rarity)}
         ${life ? `<small class="fish-life" data-dead="${!fishHP(fish)}">${life}</small>` : ""}</span>
     </button>${detail}${action}</article>`;

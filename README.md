@@ -29,6 +29,22 @@ Use the speaker to mute the game. The angler profile has independent music and h
 
 First-time visitors choose Google sign-in or temporary guest play. Guests keep a local save and can connect later from the profile. [Cloudflare Google setup](docs/google-login.md) uses the Worker bindings `CLIENT_ID` and `CLIENT_SECRET`, with `/api/auth/callback` as the Google redirect path. A standalone static deployment can opt into [Firebase](docs/firebase.md).
 
+## Guide and collection
+
+At the dock, **คู่มือปลา** shows the chance per new cast, before fighting the fish. The guide sums the same species/status intervals used for the draw, including equipped skins, bait, location buffs, potions and ticketed sea restrictions. Tiny nonzero rates display as <0.0001%. A check means discovered and a star means pinned. **ยังขาด** narrows the search to unseen species. Tap a fish to compare three rods or open the fitting room. Comparing costs nothing. The recommendation prefers an owned compatible rod, then the cheapest viable model.
+
+Tap the species count on the dock or in the museum to open progress by location. Completing a water unlocks its title, including on older saves. Tap an unlocked title to wear it or remove it. A first catch shows NEW and later, strictly heavier catches show **สถิติใหม่**. Auto-sales count toward both. Titles and the single pin follow the save.
+
+## Weather and companions
+
+The scene runs on Bangkok time. Day starts at 06:00 and night at 18:00. The forecast changes every 30 minutes across regular waters. Tap the weather beside the location to view four slots and the companion album. Rain, fog, storms and the full moon each have a different companion. A fresh cast during one of these conditions has a 1 in 8 chance of bringing that companion home with a successful catch. A retry keeps the roll. Clear skies and the Forbidden Sea have no companion roll. Choose any discovered companion to swim by the float. Companions have a separate collection and leave the 597 species, their odds, inventory and rank payouts unchanged. Low motion and the system reduced-motion preference stop the new animation.
+
+## World Boss
+
+Open **แข่งขัน → World Boss**. All players using the same Workers leaderboard fight one 600 HP boss per UTC hour. A server-verified regular catch deals 10, 15, 20, 25, 30, 35 or 40 damage from Common to Cosmic, capped by the remaining HP. A catch must be drawn and verified in the same round. Retries retain the original round, repeated receipts cannot deal damage twice and local practice never sends damage. The static site can display saved rewards but has no shared boss.
+
+After a win the best contribution in any single won round unlocks permanent cosmetics. Use the boss panel to toggle the title at 1 damage, portrait ring at 50 and rod finish at 120. No combat bonus or currency is awarded. The server remembers absent contributors by the existing device ranking identity. Cosmetics sync with the save once the device next connects. The existing FishingRanks Durable Object creates the two tables on startup. No extra bindings or scheduler are needed.
+
 ## Fish Battle
 
 Hold the action button or Space to pull. Release to reduce tension and let the fish swim back. Progress reaches 100% for a catch. The right side of the striped green band gives the fastest pull. Above 90% tension the line can break, and below 12% the fish can slip off. A red bar shows how much of the grace period has elapsed. Browse other screens while casting or waiting. A bite closes any open panel, returns to the dock and locks navigation until the catch or escape has been saved. During a fight you can hold anywhere on the game screen to reel. The ticketed sea's real-time expiry still applies.
@@ -314,7 +330,11 @@ changes the selected portrait, equipped frame or potion count.
 
 Guest progress is local to this browser and origin. [Google sign-in](docs/google-login.md) stores revision-checked saves in a private Durable Object per player. Conflicting versions require a choice before replacing a save. Signing out leaves local progress in place. Online ranking credentials and pending submissions remain device-specific. Cloudflare Pages redirects previous Thai HTML paths to English page addresses using `_redirects`.
 
+Large cloud snapshots (64 KiB or more) use gzip and base64 with the prefix `cc-gzip-1:` when the browser supports both compression and decompression and the resulting payload is smaller. The limit applies to the stored UTF-8 payload. The profile displays the payload size and warns at 80% of 900,000 bytes. Local browser storage still has a separate quota. Uncompressed saves remain readable. Loading a compressed save requires a browser with DecompressionStream. A failed read leaves local progress intact.
+
 ## Tests
+
+Run `node scripts/test-waters.mjs` for guide probabilities, weather, titles, retries and cloud compression. `node scripts/test-online.mjs` includes replay-verified shared raids, late submissions and rollover.
 
 GitHub Actions validates the static build and starts browser tests for pull requests and pushes to `main`. The Chromium suite exercises casts, retries, sales, saved games, sound and tournament progress. Layout checks run in Chromium, Firefox and WebKit across 30 viewport sizes, including rotated phones, small tablets and ultrawide displays.
 

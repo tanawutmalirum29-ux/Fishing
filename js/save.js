@@ -1,3 +1,5 @@
+import { companionIds, companionRoll } from "./waters.js";
+import { readJournal, collectionAt } from "./journal.js";
 import { cleanPlayerName, portraits, canWearPortrait, canWearFrame, readPlayerProfile } from "./profiles.js";
 import { settleSeason, creditCatch, readRankWallet, readSeason } from "./rank-season.js";
 import { RIFT_COST, RIFT_DURATION, RIFT_ATTEMPTS, riftOpen, riftWater } from "./rift.js";
@@ -87,6 +89,8 @@ function load(raw = stored("gameData", {})) {
       maxRarity: rarityKeys.includes(raw.autoSell?.maxRarity) ? raw.autoSell.maxRarity : "common"
     }
   };
+  state.journal = readJournal(raw.journal,state.museum);
+  state.pinnedFish = speciesByName.has(raw.pinnedFish) ? raw.pinnedFish : "";
   state.anglerProfile = readPlayerProfile(raw.anglerProfile, state);
   return state;
 }
@@ -157,7 +161,7 @@ export const saveReady = changeSave(() => {});
 const progressFields = [
   "playerId", "anglerProfile", "money", "currentLevel", "currentXP", "inventory",
   "recentCatches", "museum", "fishStatsVersion", "totalCasts", "totalWeight", "heaviestFish",
-  "completedDockQuests", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
+  "completedDockQuests", "journal", "pinnedFish", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
 ];
 const progressKeys = ["quests","lastQuestReroll","lastLocation","lastCheckDate","lastCheckTime","lastBonusTime"];
 const progressOnly = state => Object.fromEntries(progressFields.map(key => [key, state[key]]));
@@ -422,7 +426,10 @@ export function beginCast(location, escapedFish = null, ticket = null) {
         buffRound: Math.floor(now / BUFF_ROUND_MS), lureEffect: lure.effect, lureBonus: lure.bonus,
         startedAt: now };
     }
-    const attempt = { id: makeId(), fish, snapshot, phase: "active", updatedAt: now,
+    // Lock the extra roll to the original paid cast, including across retries.
+    const companion = inRift ? null : escapedFish ? previous.companion :
+      ticket ? ticket.companion : companionRoll(now);
+    const attempt = { id: makeId(), fish, snapshot, companion, phase: "active", updatedAt: now,
       gear: { rod: rod.id, lure: lure.id, mod: mod.id, lureEffect: lure.effect, lureBonus: lure.bonus, baitCost: cost } };
     // Abandoned/reloaded documents cannot accumulate receipts indefinitely.
     for (const [key, entry] of Object.entries(state.pendingFishing)) {
@@ -460,6 +467,11 @@ export function finishCast(id, onCatch = () => 0, hp, proof = null, perfects = 0
     const fish = attempt.fish;
     fish.hp = Math.min(fishHP(fish), fishHP({hp}));
     const autoSale = autoSellEligible(state.autoSell, fish.rarity) ? priceOf(fish) : 0;
+    const old = state.museum[fish.name];
+    const first = !old?.count;
+    const record = !first && fish.weight > old.heaviest;
+    const companion = companionIds.includes(attempt.companion) ? attempt.companion : null;
+    if (companion) state.journal.companions[companion]++;
     const xp = recordCatch(state, { ...fish, fishingSnapshot: { ...attempt.snapshot, finalGear: attempt.gear } }, perfects);
     const perfectPercent = perfectXPPercent(perfects);
     const perfectXP = xp - catchXP(fish);
@@ -471,7 +483,8 @@ export function finishCast(id, onCatch = () => 0, hp, proof = null, perfects = 0
       else if (!state.onlineRank) rank = creditCatch(state.season,fish,now);
       delete state.pendingFishing[castSession];
     }
-    return { fish, xp, autoSale, completed, rank, perfectPercent, perfectXP };
+    const titleUnlocked = first && collectionAt(state.museum,fish.location).complete;
+    return { fish, xp, autoSale, completed, rank, perfectPercent, perfectXP, first, record, companion, titleUnlocked };
   });
 }
 

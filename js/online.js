@@ -36,7 +36,7 @@ async function request(action,fields = {}) {
     };
     const response = await fetch("./api/rank/" + action,{
       method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
-      body:JSON.stringify({key:guestKey(),...game.anglerProfile,showcase,...fields}),signal:controller.signal
+      body:JSON.stringify({key:guestKey(),...game.anglerProfile,title:game.journal.title,aura:game.journal.aura,showcase,...fields}),signal:controller.signal
     });
     if ([404,405,501].includes(response.status)) unavailable = true; // Static build
     if (response.status === 409 || response.status === 429) return {error:true};
@@ -62,8 +62,9 @@ async function applyBoard(data,proof) {
   await changeSave(state => {
     if (proof && proof.ticket === state.rankPending?.ticket) delete state.rankPending;
     if (data.error || state.onlineRank?.now > data.now) return;
-    const {now,season,board,place,cutoff} = data;
-    state.onlineRank = {now,season,board,place,cutoff};
+    const {now,season,board,place,cutoff,boss} = data;
+    state.onlineRank = {now,season,board,place,cutoff,boss};
+    if (Number.isSafeInteger(boss?.best)) state.journal.best = Math.max(state.journal.best,boss.best);
     for (const finished of data.closed) paySeason(state,finished,finished.place);
   });
 }
