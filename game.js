@@ -1,4 +1,4 @@
-import { signalPhase } from "./js/room-ui.js";
+import { roomBusy, signalPhase } from "./js/room-ui.js";
 import { refreshIsland, showIsland } from "./js/island-ui.js";
 import { guide, guideDetail, showCollection, refreshGuide } from "./js/guide.js";
 import { renderWeather, showWeather } from "./js/events.js";
@@ -82,7 +82,7 @@ function updateFishingLock() {
 }
 let phaseChangedAt = performance.now();
 export function canReloadGame() {
-  return idle() && !changingScene && !checkingGift && pointer === null && key === null
+  return idle() && !roomBusy() && !changingScene && !checkingGift && pointer === null && key === null
     && performance.now() - phaseChangedAt >= 1800;
 }
 

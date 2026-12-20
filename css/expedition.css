@@ -73,3 +73,7 @@ body[data-fishing-locked] :is(#crewWater,#roomHud) {visibility:hidden}
   html:not([data-motion=low],[data-motion=medium]) [data-weather=storm]:not([data-state=reeling]) .bolt {animation:distant-bolt 8s infinite}
   html:not([data-motion=low],[data-motion=medium]) [data-night=true] .shimmer {animation:moon-path 3s ease-in-out infinite alternate}
 }
+.collection-grid .sale-row .sell-btn:disabled {color:var(--muted);background:var(--raised)}
+#albumSearch,#joinRoom input {border:1px solid var(--line);border-radius:9px;background:var(--paper);padding:8px 10px;min-width:0}
+#albumSearch::placeholder,#joinRoom input::placeholder {color:var(--muted)}
+.recovery {margin:15vh auto;padding:20px;width:min(420px,90vw);display:grid;gap:16px}

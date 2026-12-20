@@ -174,3 +174,16 @@ assert.ok(restored.inventory.every(f=>f.locked));
 assert.equal(restored.voyage.chests,3);
 assert.equal(restored.museum[fish.name].finishes.length,6);
 console.log("PASS automatic sale exclusions, manual locks, all finishes, single album payment and backup");
+
+// A pre-album player can already have all six colors in storage. Loading
+// a second time must not grant another completion award.
+const legacy=JSON.parse(localStorage.getItem("gameData"));
+delete legacy.finishVersion;
+legacy.museum[fish.name]={count:6,heaviest:9};
+legacy.inventory=fishStatuses.map(([status],index)=>({...fish,status,id:String(index)}));
+localStorage.setItem("gameData",JSON.stringify(legacy));
+await save.changeSave(()=>{});
+await save.changeSave(()=>{});
+assert.equal(save.game.voyage.chests,legacy.voyage.chests+3);
+assert.equal(save.game.money,legacy.money+25000);
+console.log("PASS legacy six-color collections migrate and earn exactly once");

@@ -65,7 +65,7 @@ export async function collection(museum, root = document) {
         overlay:statusBanner(f.status),
         detail:`<div class="card-facts"><span>น้ำหนัก <b>${num(f.weight)} กก.</b></span><span>สถานะ ${statusBanner(f.status)}</span></div>`,
         action:`<div class="sale-row"><button class="fish-lock" data-lock="${esc(f.id)}" aria-pressed="${!!f.locked}" aria-label="${f.locked ? "ปลดล็อก" : "ล็อก"} ${esc(f.name)}">${f.locked ? "🔒" : "🔓"}</button>
-          <button data-sell="${esc(f.id)}" class="sell-btn" ${f.locked ? "disabled" : ""}>ขาย ${coin} ${num(priceOf(f))} G${Array.isArray(f.boosts) && f.boosts.includes("money") ? '<img class="sale-boost" src="./assets/tackle/boost-money.webp" title="รวมบูสต์เงินแล้ว" alt="รวมบูสต์เงินแล้ว">' : ""}</button></div>`
+          <button data-sell="${esc(f.id)}" class="sell-btn" ${f.locked ? "disabled" : ""}>${f.locked ? "ล็อกแล้ว" : "ขาย"} ${coin} ${num(priceOf(f))} G${Array.isArray(f.boosts) && f.boosts.includes("money") ? '<img class="sale-boost" src="./assets/tackle/boost-money.webp" title="รวมบูสต์เงินแล้ว" alt="รวมบูสต์เงินแล้ว">' : ""}</button></div>`
       });
     }).join("");
   }

@@ -84,6 +84,24 @@ class Expeditions(unittest.TestCase):
         expect(p.locator("#actionButton")).to_be_enabled()
         self.assertEqual(p.evaluate("async()=> (await import('./js/save.js')).game.inventory.length"),10000)
 
+    def test_missing_inventory_does_not_reset_progress(self):
+        p = self.page
+        p.evaluate("""async () => {
+          const save = await import('./js/save.js');
+          const vault = await import('./js/vault.js');
+          await save.changeSave(s=>{s.money=32123});
+          await vault.backup(save.game.playerId,save.cloudSnapshot());
+          const raw=JSON.parse(localStorage.gameData);
+          delete raw.inventory;
+          raw.inventorySlot={key:'fish-a',id:'missing'};
+          localStorage.gameData=JSON.stringify(raw);
+        }""")
+        p.once("dialog", lambda dialog: dialog.accept())
+        p.reload()
+        expect(p.locator("#actionButton")).to_be_enabled()
+        self.assertEqual(p.evaluate("JSON.parse(localStorage.gameData).money"),32123)
+        self.assertFalse(p.evaluate("!!JSON.parse(localStorage.gameData).inventorySlot"))
+
     def test_lock_after_offer_and_filter_protections(self):
         p, other = self.page, self.new_page()
         p.evaluate("""async () => {

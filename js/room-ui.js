@@ -23,6 +23,7 @@ const online = p=>p.phase!=="offline";
 const status = () => !state.end ? "รอเริ่มแข่ง" : remaining() ? clock(remaining()) : "จบรอบ";
 
 const emotes = () => emojis.map(e=>`<button data-emoji="${e}">${e}</button>`).join("");
+export const roomBusy = () => connecting || !!(state && (!state.end || remaining()));
 export function signalPhase(phase) {
   if (state && Object.hasOwn(phases,phase)) send({op:"phase",phase});
 }
@@ -130,7 +131,7 @@ export function showRoom(back=null) {
   const root=roomRoot=body.querySelector("#roomPanel");
   let lastNote="";
   renderPanel=note=>{
-    if (note) lastNote=note;
+    if (note || lastNote==="กำลังเข้าห้อง…") lastNote=note;
     const info=lastNote ? `<p class="island-note" role="status">${esc(lastNote)}</p>` : "";
     if (!state) {
       root.innerHTML=`${info}

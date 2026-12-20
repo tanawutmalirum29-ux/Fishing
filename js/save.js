@@ -1,4 +1,4 @@
-import { hydrate, unpackLocal, writeLocal } from "./vault.js";
+import { hydrate, unpackLocal, writeLocal, readBackup } from "./vault.js";
 import { findChest, payAlbum, readVoyage, rememberFinish } from "./expeditions.js";
 import { readIsland } from "./island.js";
 import { companionIds, companionRoll } from "./waters.js";
@@ -67,7 +67,6 @@ function readRift(raw) {
 const FISH_STATS_VERSION = 1;
 // The museum keeps the highest status seen for each species, independently
 // of its weight record. Old saves may still have specimens even after sales.
-
 function rememberStatus(entry,fish) {
   const status = fish.status || "ธรรมดา";
   rememberFinish(entry,status);
@@ -107,6 +106,9 @@ function load(raw) {
     for (const fish of [...state.inventory,...state.recentCatches,state.heaviestFish.value]) {
       if (fish) rememberStatus(state.museum[fish.name],fish);
     }
+    for (const entry of Object.values(state.museum)) {
+      if (entry?.finishes?.length === fishStatuses.length) payAlbum(state,entry);
+    }
   }
   state.island = readIsland(raw.island,state.museum);
   state.journal = readJournal(raw.journal,state.museum);
@@ -116,19 +118,14 @@ function load(raw) {
 }
 
 function localData() {
-  const raw = localStorage.getItem("gameData");
-  if (!raw) return {};
-  try { return JSON.parse(raw) || {}; }
-  catch {
-    localStorage.setItem("club.damagedSave",raw);
-    return {};
-  }
+  // A parse error must not turn into a fresh save that overwrites the original.
+  return JSON.parse(localStorage.getItem("gameData") || "null") || {};
 }
 function currentLocal() {
   const raw = localData();
   return raw.inventorySlot ? hydrate(raw) : raw;
 }
-export let game = load(await currentLocal());
+
 async function persist() {
   await writeLocal(game);
   window.gameAuth?.syncGameState?.(game);
@@ -172,6 +169,74 @@ function withSaveLock(change) {
     tx.onerror = () => reject(tx.error);
   }));
 }
+// A portable save contains progress only. The ranking capability, leaderboard,
+// pending proofs and per-document fishing receipts belong to this browser.
+const progressFields = [
+  "playerId", "anglerProfile", "money", "currentLevel", "currentXP", "inventory",
+  "recentCatches", "museum", "fishStatsVersion", "totalCasts", "totalWeight", "heaviestFish",
+  "completedDockQuests", "finishVersion", "voyage", "island", "journal", "pinnedFish", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
+];
+const progressKeys = ["quests","lastQuestReroll","lastLocation","lastCheckDate","lastCheckTime","lastBonusTime"];
+const progressOnly = state => Object.fromEntries(progressFields.map(key => [key, state[key]]));
+async function installProgress(next,extras) {
+  const before = Object.fromEntries(progressKeys.map(key => [key, localStorage.getItem(key)]));
+  const writeExtras = values => {
+    for (const key of progressKeys) {
+      if (values[key] === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, values[key]);
+    }
+  };
+  try {
+    writeExtras(extras);
+    await writeLocal(next);
+  } catch (error) {
+    writeExtras(before);
+    throw error;
+  }
+}
+
+function unsettled(state) {
+  return state.rankPending || Object.values(state.pendingFishing || {}).some(cast =>
+    cast?.phase === "active" && Date.now() - cast.updatedAt < 300000);
+}
+
+// Never initialize an unreadable inventory as an empty one. Resolve the
+// reference under the writer lock, and release it before asking for recovery.
+async function startup() {
+  const raw = localData();
+  if (!raw.inventorySlot) return load(raw);
+  try { return load(await withSaveLock(currentLocal)); }
+  catch (error) {
+    const point = await readBackup(raw.playerId).catch(()=>null);
+    const saved = localData();
+    if (saved.inventorySlot?.id !== raw.inventorySlot.id) return load(await withSaveLock(currentLocal));
+    if (point && !unsettled(saved)) {
+      const {progress,extras} = readCloudSnapshot(point.data);
+      const stamp = new Date(point.time).toLocaleString("th-TH");
+      if (progress.playerId === raw.playerId &&
+          confirm("เปิดคลังปลาไม่ได้ ต้องการแทนที่ความคืบหน้าด้วยจุดกู้คืน "+stamp+" หรือไม่?")) {
+        return withSaveLock(async () => {
+          const current = localData();
+          if (current.inventorySlot?.id !== raw.inventorySlot.id) return load(await currentLocal());
+          const next = load(progress);
+          await installProgress(next,extras);
+          return next;
+        });
+      }
+    }
+    throw error;
+  }
+}
+export let game = await startup().catch(error=>{
+  // Do not issue new casts or automatic saves over a failed read.
+  const message = document.createElement("section");
+  message.className = "panel recovery";
+  message.innerHTML = '<h2>เปิดเซฟไม่ได้</h2><p>หยุดบันทึกเพื่อรักษาข้อมูลเดิม ลองปิดเกมแท็บอื่นแล้วตรวจสอบพื้นที่และสิทธิ์จัดเก็บข้อมูลก่อนลองอีกครั้ง</p><button class="primary-btn">ลองอีกครั้ง</button>';
+  message.querySelector("button").onclick = () => location.reload();
+  document.body.replaceChildren(message);
+  throw error;
+});
+
 // Serialize wallet/inventory changes across tabs and always read the latest balance.
 let pendingWrites = 0;
 export const saveWritesPending = () => pendingWrites > 0;
@@ -199,15 +264,6 @@ export function changeSave(edit) {
 }
 export const saveReady = changeSave(() => {});
 
-// A portable save contains progress only. The ranking capability, leaderboard,
-// pending proofs and per-document fishing receipts belong to this browser.
-const progressFields = [
-  "playerId", "anglerProfile", "money", "currentLevel", "currentXP", "inventory",
-  "recentCatches", "museum", "fishStatsVersion", "totalCasts", "totalWeight", "heaviestFish",
-  "completedDockQuests", "finishVersion", "voyage", "island", "journal", "pinnedFish", "adminGift", "tackle", "bag", "season", "rankWallet", "rift", "autoSell"
-];
-const progressKeys = ["quests","lastQuestReroll","lastLocation","lastCheckDate","lastCheckTime","lastBonusTime"];
-const progressOnly = state => Object.fromEntries(progressFields.map(key => [key, state[key]]));
 export function cloudSnapshot() {
   const state = unpackLocal(stored("gameData",null));
   if (!state?.playerId) throw new Error("Local save unavailable");
@@ -232,25 +288,10 @@ export function restoreCloudSnapshot(data, previous, isCurrent) {
   return withSaveLock(async () => {
     const current = load(await currentLocal());
     // Recheck after waiting for the lock, including casts in other tabs.
-    if (!isCurrent() || saveWritesPending() || current.rankPending || cloudSnapshot() !== previous ||
-        !["ready","caught","escaped"].includes(document.getElementById("scene")?.dataset.state) ||
-        Object.values(current.pendingFishing).some(cast =>
-          cast.phase === "active" && Date.now() - cast.updatedAt < 300000)) return false;
+    if (!isCurrent() || saveWritesPending() || unsettled(current) || cloudSnapshot() !== previous ||
+        !["ready","caught","escaped"].includes(document.getElementById("scene")?.dataset.state)) return false;
     const next = load(progress);
-    const before = Object.fromEntries(progressKeys.map(key => [key, localStorage.getItem(key)]));
-    const writeExtras = values => {
-      for (const key of progressKeys) {
-        if (values[key] === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, values[key]);
-      }
-    };
-    try {
-      writeExtras(extras);
-      await writeLocal(next);
-    } catch (error) {
-      writeExtras(before);
-      throw error;
-    }
+    await installProgress(next,extras);
     game = next;
     return true;
   });
