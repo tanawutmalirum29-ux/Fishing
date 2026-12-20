@@ -383,7 +383,10 @@ class FishingFlows(unittest.TestCase):
         expect(page.locator("body")).to_have_attribute("data-page", "bag")
 
     def test_escape_and_retry_charge_once(self):
-        self.seed({"gameData": {"money": 5000}})
+        # A random one-fish quest can pay out on the retry and mask the cost.
+        self.seed({"gameData": {"money": 5000},
+                   "quests": [{"id": "catchCount/3", "type": "catchCount", "description": "จับปลา 3 ตัว",
+                               "target": 3, "progress": 0, "rewardMoney": 45, "rewardXP": 6}]})
         self.home()
         self.page.locator("#actionButton").click()
         self.page.wait_for_selector('#scene[data-state="reeling"]')
@@ -393,6 +396,7 @@ class FishingFlows(unittest.TestCase):
         self.page.keyboard.up("Space")
         expect(self.page.locator("#retryButton")).to_be_visible()
         escaped_name = self.page.locator("#phaseHint").inner_text().split(" หลุด")[0]
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.quests)[0].progress"), 0)
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 9)
         injury = next(iter(self.saved()["pendingFishing"].values()))["fish"]["hp"]
@@ -401,6 +405,7 @@ class FishingFlows(unittest.TestCase):
         expect(self.page.locator("#fishHealth")).to_have_attribute("aria-valuenow", str(injury))
         self.land_fish()
         self.assertLessEqual(self.saved()["inventory"][0]["hp"], injury)
+        self.assertEqual(self.page.evaluate("JSON.parse(localStorage.quests)[0].progress"), 1)
         self.assertEqual(self.saved()["money"], 5000)
         self.assertEqual(self.saved()["tackle"]["bait"], 4)
         self.assertEqual(self.saved()["inventory"][0]["name"], escaped_name)
